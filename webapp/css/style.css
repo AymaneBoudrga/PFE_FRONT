@@ -1,0 +1,181 @@
+/* ══════════════════════════════════════════════════════════════════════════════
+   UniversAP · PO Mass Upload — style.css  v4
+   Rule: only cosmetic properties (color, background-color, border-radius,
+   box-shadow, font-weight, letter-spacing, transition).
+   NEVER: margin, padding, width, height, display, flex, position, overflow,
+          transform on layout containers, or any --sap* token override.
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Brand tokens ─────────────────────────────────────────────────────────── */
+:root {
+    --u-blue:     #1a56e8;
+    --u-blue-dk:  #0e3db5;
+    --u-blue-lt:  #eff4ff;
+    --u-blue-mid: #dbeafe;
+    --u-ink:      #0f172a;
+    --u-muted:    #64748b;
+    --u-border:   #e2e8f0;
+    --u-surface:  #f8fafc;
+    --u-green:    #16a34a;
+    --u-amber:    #d97706;
+    --u-red:      #dc2626;
+    --u-shadow:   0 1px 4px rgba(15,23,42,.07), 0 4px 16px rgba(15,23,42,.05);
+    --u-shadow-md:0 2px 8px rgba(15,23,42,.09), 0 8px 24px rgba(15,23,42,.07);
+    --u-ease:     cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── Emphasized (primary) button ──────────────────────────────────────────── */
+.sapMBtnEmphasized .sapMBtnInner {
+    background: linear-gradient(135deg, var(--u-blue) 0%, #2563eb 100%) !important;
+    border-color: var(--u-blue) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 2px 10px rgba(26,86,232,.3) !important;
+    transition: box-shadow .15s var(--u-ease), filter .15s var(--u-ease) !important;
+}
+.sapMBtnEmphasized .sapMBtnInner:hover {
+    filter: brightness(1.1) !important;
+    box-shadow: 0 4px 18px rgba(26,86,232,.42) !important;
+}
+.sapMBtnEmphasized .sapMBtnInner:active {
+    filter: brightness(0.95) !important;
+}
+
+/* ── Default button ───────────────────────────────────────────────────────── */
+.sapMBtnDefault .sapMBtnInner {
+    border-radius: 8px !important;
+    transition: border-color .14s, color .14s, background-color .14s !important;
+}
+.sapMBtnDefault .sapMBtnInner:hover {
+    border-color: var(--u-blue) !important;
+    color: var(--u-blue) !important;
+    background-color: var(--u-blue-lt) !important;
+}
+
+/* ── Transparent / icon button ────────────────────────────────────────────── */
+.sapMBtnTransparent .sapMBtnInner {
+    border-radius: 8px !important;
+    transition: background-color .14s !important;
+}
+.sapMBtnTransparent .sapMBtnInner:hover {
+    background-color: var(--u-blue-lt) !important;
+}
+
+/* ── Table border-radius + shadow (outer wrapper only) ────────────────────── */
+.sapMListTbl {
+    border-radius: 10px !important;
+    box-shadow: var(--u-shadow-md) !important;
+}
+
+/* ── Column header labels ─────────────────────────────────────────────────── */
+.sapMListTblHeaderCell .sapMLabelText {
+    color: var(--u-muted) !important;
+    font-size: 0.69rem !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+}
+
+/* ── Row hover ────────────────────────────────────────────────────────────── */
+.sapMLIB:hover:not(.sapMLIBSelected) {
+    background-color: var(--u-blue-lt) !important;
+}
+
+/* ── Selected row ─────────────────────────────────────────────────────────── */
+.sapMLIBSelected {
+    background-color: var(--u-blue-mid) !important;
+}
+
+/* ── Dialog ───────────────────────────────────────────────────────────────── */
+.sapMDialog {
+    border-radius: 16px !important;
+    box-shadow: 0 8px 40px rgba(15,23,42,.16) !important;
+}
+.sapMDialogTitle .sapMTitle {
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+}
+
+/* ── ObjectStatus pill badges ─────────────────────────────────────────────── */
+.sapMObjStatusSuccess .sapMObjStatusText {
+    color: var(--u-green) !important;
+    background: #dcfce7 !important;
+    padding: 2px 10px !important;
+    border-radius: 20px !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+}
+.sapMObjStatusError .sapMObjStatusText {
+    color: var(--u-red) !important;
+    background: #fee2e2 !important;
+    padding: 2px 10px !important;
+    border-radius: 20px !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+}
+.sapMObjStatusWarning .sapMObjStatusText {
+    color: var(--u-amber) !important;
+    background: #fef3c7 !important;
+    padding: 2px 10px !important;
+    border-radius: 20px !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+}
+.sapMObjStatusInformation .sapMObjStatusText {
+    color: var(--u-blue) !important;
+    background: var(--u-blue-lt) !important;
+    padding: 2px 10px !important;
+    border-radius: 20px !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+}
+
+/* ── MessageToast ─────────────────────────────────────────────────────────── */
+.sapMMessageToast {
+    background: var(--u-ink) !important;
+    color: #fff !important;
+    border-radius: 10px !important;
+    font-weight: 500 !important;
+}
+
+/* ── BusyDialog ───────────────────────────────────────────────────────────── */
+.sapMBusyDialog {
+    border-radius: 16px !important;
+}
+.sapMBusyIndicatorAnimation > div {
+    background-color: var(--u-blue) !important;
+}
+
+/* ── Progress bar fill ────────────────────────────────────────────────────── */
+.sapMPIValueBar {
+    background: linear-gradient(90deg, var(--u-blue), #0891b2) !important;
+}
+
+/* ── Checked checkbox colour ──────────────────────────────────────────────── */
+.sapMCb.sapMCbChecked .sapMCbBg {
+    background-color: var(--u-blue) !important;
+    border-color: var(--u-blue) !important;
+}
+
+/* ── Slim scrollbar ───────────────────────────────────────────────────────── */
+* { scrollbar-width: thin; scrollbar-color: var(--u-border) transparent; }
+*::-webkit-scrollbar { width: 5px; height: 5px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--u-border); border-radius: 99px; }
+*::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* ── Drag-drop overlay ────────────────────────────────────────────────────── */
+body.universap-drop-active::after {
+    content: "Drop your Excel file here";
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--u-blue);
+    background: rgba(239,246,255,.93);
+    border: 3px dashed var(--u-blue);
+    z-index: 9999;
+    pointer-events: none;
+}

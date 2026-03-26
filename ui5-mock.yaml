@@ -1,0 +1,15 @@
+specVersion: "4.0"
+metadata:
+  name: com.universap.po.purchase_order_pfe
+type: application
+server:
+  customMiddleware:
+    - name: sap-fe-mockserver
+      afterMiddleware: compression
+      configuration:
+        mountPath: /
+        services:
+          - urlPath: /sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001
+            metadataPath: ./webapp/localService/mainService/metadata.xml
+            mockdataPath: ./webapp/localService/mainService/mockdata
+            generateMockData: true

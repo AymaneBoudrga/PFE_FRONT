@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://sap.github.io/ui5-tooling/schema/ui5.yaml.json
+
+specVersion: "4.0"
+metadata:
+  name: com.universap.po.purchaseorderpfe
+type: application
+
+builder:
+  resources:
+    excludes:
+      - /test/**
+      - /localService/**
+  customTasks:
+    - name: deploy-to-abap
+      afterTask: generateCachebusterInfo
+      configuration:
+        target:
+          destination: MY_ABAP_SYSTEM
+          url: https://my405095-api.s4hana.cloud.sap/
+          client: '080'
+          scp: true
+        app:
+          name: AYMANE_NADA
+          package: $TMP
+          transport: ''
+        exclude:
+          - /test/
+
+server:
+  customMiddleware:
+    - name: fiori-tools-proxy
+      afterMiddleware: compression
+      configuration:
+        ignoreCertErrors: false

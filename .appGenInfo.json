@@ -1,0 +1,32 @@
+{
+  "generationParameters": {
+    "generationDate": "Mon Mar 16 2026 12:21:42 GMT+0000 (Coordinated Universal Time)",
+    "generatorPlatform": "SAP Business Application Studio",
+    "serviceType": "OData URL",
+    "metadataFilename": "",
+    "serviceUrl": "https://my405095-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/",
+    "appName": "purchase_order_pfe",
+    "appTitle": "purchase_order_app",
+    "appDescription": "Purchase Order Mass Upload via Excel",
+    "appNamespace": "com.universap.po",
+    "ui5Theme": "sap_horizon",
+    "ui5Version": "1.142.7",
+    "enableEslint": false,
+    "enableTypeScript": false,
+    "showMockDataInfo": true,
+    "generatorVersion": "1.20.4",
+    "template": "List Report Page V4",
+    "generatorName": "SAP Fiori Application Generator",
+    "entityRelatedConfig": [
+      {
+        "type": "Main Entity",
+        "value": "PurchaseOrder"
+      },
+      {
+        "type": "Navigation Entity",
+        "value": "_PurchaseOrderItem"
+      }
+    ],
+    "launchText": "To launch the generated application, run the following from the generated application root folder:\n\n```\n    npm start\n```"
+  }
+}
