@@ -43,8 +43,8 @@ sap.ui.define([
     // CONFIGURATION
     // ═══════════════════════════════════════════════════════════════
 
-    var TEMPLATE_FILENAME = "PO_Template.xlsx";
-    var TEMPLATE_PATH = "assets/Template/PO_Template.xlsx";
+    var TEMPLATE_FILENAME = "PO_Upload_Template Final.xlsx";
+    var TEMPLATE_PATH = "assets/Template/PO_Upload_Template Final.xlsx";
 
     var COLUMN_MAP = {
         "Purchase Order": "PurchaseOrder",
@@ -311,173 +311,107 @@ sap.ui.define([
             tryNextCdn();
         });
     }
- function _parseExcel(oFile) {
-    return new Promise(function(resolve, reject) {
+function _parseExcel(oFile) {
+    return new Promise(function (resolve, reject) {
         var oReader = new FileReader();
-        oReader.onload = function(e) {
+
+        oReader.onload = function (e) {
             try {
-                var data = new Uint8Array(e.target.result);
-                var workbook = XLSX.read(data, { type: 'array' });
+                var oData     = new Uint8Array(e.target.result);
+                var oWorkbook = XLSX.read(oData, { type: "array", cellDates: true });
 
-                // Find the correct sheet
-                var sheetName = "PO Data";
-                var sheet = workbook.Sheets[sheetName];
-                if (!sheet) {
-                    var foundSheet = workbook.SheetNames.find(function(name) {
-                        return name.toLowerCase().includes("po") && name.toLowerCase().includes("data");
-                    });
-                    sheetName = foundSheet || workbook.SheetNames[0];
-                    sheet = workbook.Sheets[sheetName];
-                    _log("Using sheet: " + sheetName);
-                }
+                _log("Sheets: " + oWorkbook.SheetNames.join(", "));
 
-                // Get raw data as array of arrays
-                var rawData = XLSX.utils.sheet_to_json(sheet, {
-                    header: 1,
-                    defval: "",
-                    raw: false
+                var SHEET_MAP = {
+                    "1 - PurchaseOrder":     "PurchaseOrder",
+                    "2 - PurchaseOrderItem": "PurchaseOrderItem",
+                    "3 - ScheduleLine":      "ScheduleLine",
+                    "4 - AccountAssignment": "AccountAssignment",
+                    "5 - PONote":            "PONote",
+                    "6 - ItemNote":          "ItemNote",
+                    "7 - SupplierAddress":   "SupplierAddress"
+                };
+
+                var bIsTemplate = oWorkbook.SheetNames.some(function (n) {
+                    return SHEET_MAP.hasOwnProperty(n);
                 });
 
-                _log("Total rows in sheet: " + rawData.length);
-
-                if (!rawData || rawData.length < 2) {
-                    reject(new Error("Excel file appears to be empty or has too few rows."));
-                    return;
-                }
-
-                // ── SMART HEADER DETECTION ──────────────────────────────
-                // Scan rows 0-9 to find which row has the most non-empty cells.
-                // That is almost certainly the true header row.
-                var headerRowIndex = 0;
-                var maxNonEmpty = 0;
-                var scanLimit = Math.min(10, rawData.length);
-
-                for (var r = 0; r < scanLimit; r++) {
-                    var row = rawData[r];
-                    if (!row) continue;
-                    var nonEmpty = row.filter(function(c) {
-                        return c !== null && c !== undefined && String(c).trim() !== "";
-                    }).length;
-                    if (nonEmpty > maxNonEmpty) {
-                        maxNonEmpty = nonEmpty;
-                        headerRowIndex = r;
-                    }
-                }
-
-                _log("Detected header row index: " + headerRowIndex + " (" + maxNonEmpty + " columns)");
-
-                // Extract headers from detected row
-                var headerRow = rawData[headerRowIndex];
-                var aHeaders = [];
-                var aHeaderColIndices = []; // track which column indices have real headers
-
-                for (var i = 0; i < headerRow.length; i++) {
-                    var cell = headerRow[i];
-                    if (cell && typeof cell === 'object') {
-                        cell = cell.v || cell.w || "";
-                    }
-                    var sHeader = cell ? String(cell).trim() : "";
-                    if (sHeader) {
-                        aHeaders.push(sHeader);
-                        aHeaderColIndices.push(i);
-                    }
-                }
-
-                if (aHeaders.length === 0) {
-                    reject(new Error("Could not detect any column headers in the first 10 rows."));
-                    return;
-                }
-
-                _log("Headers detected: " + aHeaders.length);
-                _log("First 10: " + aHeaders.slice(0, 10).join(", "));
-
-                // ── SMART DATA ROW DETECTION ────────────────────────────
-                // Skip any rows immediately after the header that look like
-                // metadata (e.g. "HI", "HEADER (55 fields)", section markers).
-                // A "metadata row" is one where EVERY non-empty cell is either:
-                //   - Very short (≤ 10 chars), OR
-                //   - Matches a known marker pattern
-                var MARKER_RE = /^(HI|H|I|header|item|\*.*fields.*)/i;
-
-                function isMetaRow(row) {
-                    var nonEmptyCells = aHeaderColIndices.map(function(ci) {
-                        return row[ci] !== undefined ? String(row[ci]).trim() : "";
-                    }).filter(function(v) { return v !== ""; });
-
-                    if (nonEmptyCells.length === 0) return true; // blank row → skip
-
-                    // If every non-empty cell matches the marker pattern → metadata
-                    return nonEmptyCells.every(function(v) {
-                        return MARKER_RE.test(v) || v.length <= 4;
+                if (!bIsTemplate) {
+                    _log("Generic file — row 1 = headers, row 2+ = data");
+                    var oSheet   = oWorkbook.Sheets[oWorkbook.SheetNames[0]];
+                    var aGeneric = XLSX.utils.sheet_to_json(oSheet, {
+                        header: 1, defval: "", raw: false
                     });
+                    if (!aGeneric || aGeneric.length < 2) {
+                        reject(new Error("File is empty or has no data rows."));
+                        return;
+                    }
+                    resolve({ _generic: true, rows: aGeneric });
+                    return;
                 }
 
-                var dataStartIndex = headerRowIndex + 1;
-                while (dataStartIndex < rawData.length && isMetaRow(rawData[dataStartIndex])) {
-                    _log("Skipping metadata row " + dataStartIndex + ": " +
-                        aHeaderColIndices.slice(0, 5).map(function(ci) {
-                            return rawData[dataStartIndex][ci];
-                        }).join(", "));
-                    dataStartIndex++;
-                }
+                // Row 4 (index 3) = SAP technical names = headers
+                // Row 8+ (index 7+) = user data
+                var HEADER_ROW_IDX = 3;
+                var DATA_START_IDX = 7;
 
-                _log("Data starts at row index: " + dataStartIndex);
+                var oResult    = {};
+                var iTotalRows = 0;
 
-                // ── EXTRACT DATA ROWS ───────────────────────────────────
-                var aDataRows = [];
+                oWorkbook.SheetNames.forEach(function (sName) {
+                    var sKey = SHEET_MAP[sName];
+                    if (!sKey) { return; } // skip Instructions + unknown sheets
 
-                for (var i = dataStartIndex; i < rawData.length; i++) {
-                    var row = rawData[i];
-                    if (!row || row.length === 0) continue;
+                    var oSheet = oWorkbook.Sheets[sName];
+                    if (!oSheet) { return; }
 
-                    var cleanRow = [];
-                    var bEmpty = true;
+                    var aRaw = XLSX.utils.sheet_to_json(oSheet, {
+                        header: 1, defval: "", raw: false
+                    });
 
-                    for (var j = 0; j < aHeaderColIndices.length; j++) {
-                        var ci = aHeaderColIndices[j];
-                        var cellValue = row[ci];
+                    var aHeaders = (aRaw[HEADER_ROW_IDX] || []).map(function (h) {
+                        return h ? String(h).trim() : "";
+                    });
 
-                        if (cellValue && typeof cellValue === 'object') {
-                            cellValue = cellValue.v || cellValue.w || "";
+                    _log(sName + ": " + aHeaders.filter(Boolean).length + " cols");
+
+                    var aRows = [];
+                    for (var i = DATA_START_IDX; i < aRaw.length; i++) {
+                        var aRow   = aRaw[i] || [];
+                        var oRow   = {};
+                        var bEmpty = true;
+                        for (var j = 0; j < aHeaders.length; j++) {
+                            if (!aHeaders[j]) { continue; }
+                            var sVal = String(aRow[j] || "").trim();
+                            oRow[aHeaders[j]] = sVal;
+                            if (sVal) { bEmpty = false; }
                         }
-
-                        var sVal = (cellValue !== undefined && cellValue !== null)
-                            ? String(cellValue).trim()
-                            : "";
-
-                        cleanRow.push(sVal);
-                        if (sVal !== "") bEmpty = false;
+                        if (!bEmpty) { aRows.push(oRow); }
                     }
 
-                    if (!bEmpty) {
-                        aDataRows.push(cleanRow);
-                    }
-                }
+                    _log(sName + ": " + aRows.length + " data rows");
+                    oResult[sKey] = aRows;
+                    iTotalRows   += aRows.length;
+                });
 
-                _log("Data rows extracted: " + aDataRows.length);
-
-                if (aDataRows.length === 0) {
+                if (iTotalRows === 0) {
                     reject(new Error(
-                        "No data rows found after row " + (dataStartIndex + 1) + ".\n" +
-                        "Headers were detected in row " + (headerRowIndex + 1) + ".\n" +
-                        "Please ensure your data rows are filled in below the header."
+                        "No data found in the template.\n\n" +
+                        "Fill in your data starting from row 8 on each sheet, then upload again."
                     ));
                     return;
                 }
 
-                // Return [headers, ...dataRows]
-                var result = [aHeaders].concat(aDataRows);
-                _log("Total result rows (incl. header): " + result.length);
-                resolve(result);
+                resolve(oResult);
 
-            } catch (err) {
-                _err("Excel parse error", err);
-                reject(err);
+            } catch (oErr) {
+                _err("Excel parse error", oErr);
+                reject(oErr);
             }
         };
 
-        oReader.onerror = function() {
-            reject(new Error("Failed to read the Excel file."));
+        oReader.onerror = function () {
+            reject(new Error("Could not read the file."));
         };
 
         oReader.readAsArrayBuffer(oFile);
@@ -488,20 +422,11 @@ sap.ui.define([
     // ═══════════════════════════════════════════════════════════════
 
     function _buildTemplateUrl() {
-        var sNamespacePath = "com/universap/po/purchaseorderpfe/" + TEMPLATE_PATH;
-        var sUrl = sap.ui.require.toUrl(sNamespacePath);
-
-        _log("Template URL: " + sUrl);
-
-        if (!sUrl || sUrl === sNamespacePath) {
-            var sBaseUrl = window.location.href.split('/').slice(0, -1).join('/');
-            sUrl = sBaseUrl + "/" + TEMPLATE_PATH;
-            _log("Template URL (fallback): " + sUrl);
-        }
-
-        return sUrl;
-    }
-
+    // BAS serves the app under /test/ — files in webapp/ are at /test/
+    var sUrl = window.location.origin + "/assets/Template/PO_Upload_Template Final.xlsx";
+    _log("Template URL: " + sUrl);
+    return sUrl;
+}
     function _downloadFile(sUrl, sFilename) {
         _log("Downloading from: " + sUrl);
         MessageToast.show("Starting download...", { duration: 2000 });
@@ -1143,6 +1068,311 @@ sap.ui.define([
                 MessageBox.error("Unexpected error:\n\n" + (e.message || String(e)));
             });
     }
+    // ================================================================
+// REPLACE the entire _onTemplateParsed function
+// with this one. Everything else stays the same.
+// ================================================================
+
+function _onTemplateParsed(oResult, sFileName, oView, oController) {
+
+    var aEntityConfig = [
+        { key: "PurchaseOrder",     label: "PO Header",       icon: "sap-icon://document" },
+        { key: "PurchaseOrderItem", label: "Line Items",       icon: "sap-icon://list" },
+        { key: "ScheduleLine",      label: "Schedule Lines",   icon: "sap-icon://calendar" },
+        { key: "AccountAssignment", label: "Acct Assignment",  icon: "sap-icon://account" },
+        { key: "PONote",            label: "PO Notes",         icon: "sap-icon://notes" },
+        { key: "ItemNote",          label: "Item Notes",       icon: "sap-icon://notes" },
+        { key: "SupplierAddress",   label: "Supplier Address", icon: "sap-icon://map" }
+    ];
+
+    // Only include entities that actually have data
+    var aActiveEntities = aEntityConfig.filter(function (e) {
+        return (oResult[e.key] || []).length > 0;
+    });
+
+    var iTotalRows = aActiveEntities.reduce(function (n, e) {
+        return n + oResult[e.key].length;
+    }, 0);
+
+    if (!iTotalRows) {
+        MessageBox.warning(
+            "No data rows found in '" + sFileName + "'.\n\n" +
+            "Fill in data starting from row 8 on each sheet, then upload again."
+        );
+        return;
+    }
+
+    // ── Helper: escape HTML ────────────────────────────────────────
+    function esc(s) {
+        if (s === null || s === undefined) { return ""; }
+        return String(s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    // ── Helper: build an HTML table for one entity's rows ──────────
+    function buildTable(aRows) {
+        if (!aRows || !aRows.length) {
+            return '<p style="padding:16px;color:#888;">No data rows on this sheet.</p>';
+        }
+
+        // Get only columns that have at least one non-empty value
+        var allCols = Object.keys(aRows[0]);
+        var activeCols = allCols.filter(function (col) {
+            return aRows.some(function (r) { return r[col] && r[col] !== ""; });
+        });
+
+        if (!activeCols.length) {
+            return '<p style="padding:16px;color:#888;">All columns are empty.</p>';
+        }
+
+        var sb = [];
+        sb.push('<div style="overflow:auto;max-height:380px;">');
+        sb.push('<table style="border-collapse:collapse;white-space:nowrap;font-size:12px;font-family:Arial,sans-serif;width:100%;">');
+
+        // Header
+        sb.push('<thead>');
+        sb.push('<tr style="position:sticky;top:0;z-index:2;">');
+        sb.push('<th style="background:#1A56E8;color:#fff;padding:7px 10px;border:1px solid #1248c2;text-align:center;min-width:36px;">#</th>');
+        activeCols.forEach(function (col) {
+            sb.push(
+                '<th style="background:#1A56E8;color:#fff;padding:7px 10px;border:1px solid #1248c2;' +
+                'text-align:left;min-width:100px;max-width:200px;white-space:nowrap;" title="' + esc(col) + '">' +
+                esc(col) + '</th>'
+            );
+        });
+        sb.push('</tr>');
+        sb.push('</thead>');
+
+        // Rows
+        sb.push('<tbody>');
+        aRows.forEach(function (oRow, idx) {
+            var bg = idx % 2 === 0 ? "#ffffff" : "#f5f7fa";
+            sb.push('<tr style="background:' + bg + '">');
+            sb.push('<td style="padding:5px 8px;border:1px solid #e2e8f0;color:#94a3b8;text-align:center;font-size:11px;">' + (idx + 1) + '</td>');
+            activeCols.forEach(function (col) {
+                var val     = oRow[col] || "";
+                var display = val.length > 35 ? val.slice(0, 35) + "…" : val;
+                sb.push(
+                    '<td style="padding:5px 10px;border:1px solid #e2e8f0;max-width:200px;' +
+                    'overflow:hidden;text-overflow:ellipsis;" title="' + esc(val) + '">' +
+                    esc(display) + '</td>'
+                );
+            });
+            sb.push('</tr>');
+        });
+        sb.push('</tbody>');
+        sb.push('</table>');
+        sb.push('</div>');
+        return sb.join("");
+    }
+
+    // ── IconTabBar — one tab per entity with data ──────────────────
+    var oIconTabBar = new sap.m.IconTabBar({
+        expandable:   false,
+        stretchContentHeight: true,
+        items: aActiveEntities.map(function (oEnt) {
+            var aRows = oResult[oEnt.key];
+            return new sap.m.IconTabFilter({
+                text:  oEnt.label,
+                count: String(aRows.length),
+                icon:  oEnt.icon,
+                content: [
+                    new sap.ui.core.HTML({
+                        content:         buildTable(aRows),
+                        preferDOM:       true,
+                        sanitizeContent: false
+                    })
+                ]
+            });
+        })
+    });
+
+    // ── Summary strip at top ───────────────────────────────────────
+    var aPORows  = oResult.PurchaseOrder || [];
+    var iCreates = aPORows.filter(function (r) { return !r.PurchaseOrder; }).length;
+    var iUpdates = aPORows.filter(function (r) { return  r.PurchaseOrder; }).length;
+
+    var oSummary = new HBox({
+        justifyContent: "SpaceBetween",
+        wrap:           "Wrap",
+        width:          "100%",
+        items: [
+            new VBox({ items: [
+                new Label({ text: "File" }),
+                new Text({ text: sFileName })
+            ]}),
+            new VBox({ items: [
+                new Label({ text: "Sheets with data" }),
+                new ObjectStatus({ text: String(aActiveEntities.length), state: "Information" })
+            ]}),
+            new VBox({ items: [
+                new Label({ text: "Total rows" }),
+                new ObjectStatus({ text: String(iTotalRows), state: "Success" })
+            ]}),
+            new VBox({ items: [
+                new Label({ text: "CREATE" }),
+                new ObjectStatus({ text: String(iCreates), state: "Information" })
+            ]}),
+            new VBox({ items: [
+                new Label({ text: "UPDATE" }),
+                new ObjectStatus({
+                    text:  String(iUpdates),
+                    state: iUpdates > 0 ? "Warning" : "None"
+                })
+            ]})
+        ]
+    });
+
+    var oInfoStrip = new sap.m.MessageStrip({
+        text:     "Review your data below. Click a tab to check each sheet. When ready, click Upload to SAP.",
+        type:     "Information",
+        showIcon: true
+    });
+
+    // ── Dialog ─────────────────────────────────────────────────────
+    var oDialog = new Dialog({
+        title:               "Data Preview — " + sFileName,
+        contentWidth:        "90%",
+        contentHeight:       "580px",
+        resizable:           true,
+        draggable:           true,
+        verticalScrolling:   false,
+        horizontalScrolling: false,
+        content: [
+            new VBox({
+                width: "100%",
+                items: [
+                    oSummary,
+                    new VBox({ height: "10px" }),
+                    oInfoStrip,
+                    new VBox({ height: "8px" }),
+                    oIconTabBar
+                ]
+            })
+        ],
+        beginButton: new Button({
+            type:    "Emphasized",
+            text:    "Upload to SAP (" + iTotalRows + " rows)",
+            press:   function () {
+                oDialog.close();
+                _sendMultiEntityBatch(oResult, oView, oController);
+            }
+        }),
+        endButton: new Button({
+            text:  "Cancel",
+            press: function () { oDialog.close(); }
+        }),
+        afterClose: function () { oDialog.destroy(); }
+    });
+
+    if (oView && oView.addDependent) { oView.addDependent(oDialog); }
+    oDialog.open();
+}
+
+function _sendMultiEntityBatch(oResult, oView, oController) {
+    var oModel = oView ? oView.getModel() : null;
+    if (!oModel) { MessageBox.error("Could not access the OData model."); return; }
+
+    var aEntityConfig = [
+        { key: "PurchaseOrder",     set: "PurchaseOrder",                  keyField: "PurchaseOrder" },
+        { key: "PurchaseOrderItem", set: "PurchaseOrderItem",              keyField: "PurchaseOrder" },
+        { key: "ScheduleLine",      set: "PurchaseOrderScheduleLine",      keyField: "PurchaseOrder" },
+        { key: "AccountAssignment", set: "PurchaseOrderAccountAssignment", keyField: "PurchaseOrder" },
+        { key: "PONote",            set: "PurchaseOrderNote",              keyField: "PurchaseOrder" },
+        { key: "ItemNote",          set: "PurchaseOrderItemNote",          keyField: "PurchaseOrder" },
+        { key: "SupplierAddress",   set: "PurchaseOrderSupplierAddress",   keyField: "PurchaseOrder" }
+    ];
+
+    var iTotalRows = aEntityConfig.reduce(function (n, c) {
+        return n + (oResult[c.key] || []).length;
+    }, 0);
+
+    if (!iTotalRows) { MessageBox.warning("No data rows to upload."); return; }
+
+    _openProgressDlg(oView, iTotalRows);
+
+    var iDone   = 0;
+    var aFailed = [];
+    var BATCH   = "poMultiBatch";
+
+    aEntityConfig.reduce(function (pChain, cfg) {
+        return pChain.then(function () {
+            var aRows    = oResult[cfg.key] || [];
+            if (!aRows.length) { return Promise.resolve(); }
+
+            var aCreates = aRows.filter(function (r) { return !r[cfg.keyField]; });
+            var aUpdates = aRows.filter(function (r) { return  r[cfg.keyField]; });
+            var aPromises = [];
+
+            if (aCreates.length) {
+                var oLB = oModel.bindList("/" + cfg.set, null, [], [], { $$updateGroupId: BATCH });
+                aCreates.forEach(function (r) {
+                    var oClean = {};
+                    Object.keys(r).forEach(function (k) { if (r[k] !== "") { oClean[k] = r[k]; } });
+                    oLB.create(oClean, true, { groupId: BATCH });
+                });
+                aPromises.push(
+                    oModel.submitBatch(BATCH)
+                        .then(function () {
+                            iDone += aCreates.length;
+                            _updateProgress(iDone, iTotalRows, cfg.key + ": " + aCreates.length + " created");
+                        })
+                        .catch(function (e) {
+                            aCreates.forEach(function () {
+                                aFailed.push({ poNumber: cfg.key + " (new)", row: "—", error: e.message || String(e) });
+                            });
+                            iDone += aCreates.length;
+                            _updateProgress(iDone, iTotalRows, cfg.key + " CREATE failed");
+                        })
+                );
+            }
+
+            if (aUpdates.length) {
+                aPromises.push(Promise.all(aUpdates.map(function (r) {
+                    var sPO = r[cfg.keyField];
+                    var oCB = oModel.bindContext("/" + cfg.set + "('" + sPO + "')", null, { $$groupId: BATCH });
+                    return oCB.requestObject()
+                        .then(function () {
+                            var oB = oCB.getBoundContext();
+                            Object.keys(r).forEach(function (k) {
+                                if (k !== cfg.keyField && r[k] !== "") {
+                                    oB.setProperty(k, r[k], BATCH);
+                                }
+                            });
+                            return oModel.submitBatch(BATCH);
+                        })
+                        .then(function () {
+                            iDone++;
+                            _updateProgress(iDone, iTotalRows, cfg.key + ": updated " + sPO);
+                        })
+                        .catch(function (e) {
+                            aFailed.push({ poNumber: cfg.key + " — " + sPO, row: "—", error: e.message || String(e) });
+                            iDone++;
+                            _updateProgress(iDone, iTotalRows, cfg.key + " UPDATE failed: " + sPO);
+                        });
+                })));
+            }
+
+            return Promise.all(aPromises);
+        });
+    }, Promise.resolve())
+    .then(function () {
+        _closeProgressDlg();
+        oModel.refresh();
+        if (!aFailed.length) {
+            MessageToast.show(iTotalRows + " row(s) uploaded successfully.");
+        } else {
+            _openResultDialog(iTotalRows - aFailed.length, aFailed, oView);
+        }
+    })
+    .catch(function (e) {
+        _closeProgressDlg();
+        MessageBox.error("Unexpected error:\n\n" + (e.message || String(e)));
+    });
+}
 
     function _openResultDialog(iSuccess, aFailed, oView) {
         var oList = new List({ showNoData: false });
@@ -1351,12 +1581,15 @@ sap.ui.define([
                     _loadXlsxLibrary().then(function (XLSX) {
                         _log("SheetJS loaded, parsing Excel...");
                         return _parseExcel(oFile);
-                    }).then(function (aRaw) {
-                        bProcessingComplete = true;
-                        clearTimeout(iSafetyTimeout);
-                        _hideBusy();
-                        _log("Excel parsed: " + aRaw.length + " rows");
-                        _showVisualizationDialog(aRaw, oFile.name, oView, true, that);
+                   }).then(function (oResult) {
+    bProcessingComplete = true;
+    clearTimeout(iSafetyTimeout);
+    _hideBusy();
+    if (oResult._generic) {
+        _showVisualizationDialog(oResult.rows, oFile.name, oView, true, that);
+    } else {
+        _onTemplateParsed(oResult, oFile.name, oView, that);
+    }
                     }).catch(function (err) {
                         bProcessingComplete = true;
                         clearTimeout(iSafetyTimeout);
