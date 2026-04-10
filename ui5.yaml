@@ -19,6 +19,8 @@ server:
             - /test-resources
           url: https://ui5.sap.com
         backend:
+          - path: /odata/v4/po
+            url: http://localhost:4004
           - path: /sap
             url: https://my405095-api.s4hana.cloud.sap
 
