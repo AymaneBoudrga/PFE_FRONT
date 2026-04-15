@@ -1,4 +1,4 @@
-#yaml-language-server: $schema=https://sap.github.io/ui5-tooling/schema/ui5.yaml.json
+# yaml-language-server: $schema=https://sap.github.io/ui5-tooling/schema/ui5.yaml.json
 
 specVersion: "4.0"
 
@@ -12,15 +12,34 @@ server:
     - name: fiori-tools-proxy
       afterMiddleware: compression
       configuration:
-        ignoreCertErrors: false
+        ignoreCertErrors: true
         ui5:
           path:
             - /resources
             - /test-resources
           url: https://ui5.sap.com
         backend:
-          - path: /sap
+          - path: /sap/opu/odata4
             url: https://my405095-api.s4hana.cloud.sap
+            username: "PFE_USER"
+            password: "7(z<MD9Znr3Jw<Up~FDSsXP9D6K[BJ9dP<W>~gnT"
+            client: "080"
+            params:
+              saml2: disabled
+
+          - path: /sap/opu/odata
+            url: https://my405095-api.s4hana.cloud.sap
+            username: "PFE_USER"
+            password: "7(z<MD9Znr3Jw<Up~FDSsXP9D6K[BJ9dP<W>~gnT"
+            client: "080"
+            params:
+              saml2: disabled
+
+          - path: /sap/bc/http
+            url: https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap.eu10.hana.ondemand.com
+            username: "AYMANE7"
+            password: "=RPnh(lvFzxYrL&u&h]8xQU8R2XS%@GYa{h~A#]v"
+            scp: true
 
     - name: fiori-tools-appreload
       afterMiddleware: compression
