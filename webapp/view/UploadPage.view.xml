@@ -1,0 +1,259 @@
+<mvc:View
+    controllerName="com.universap.po.purchaseorderpfe.controller.UploadPage"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    displayBlock="true">
+
+    <Page id="uploadPage" showNavButton="false">
+        <customHeader>
+            <Bar>
+                <contentLeft>
+                    <Title text="Purchase Order Upload" />
+                </contentLeft>
+                <contentRight>
+                    <Button text="Download Template" type="Transparent" press=".onDownloadTemplate" />
+                    <Button text="Upload History" type="Transparent" press=".onShowHistory" />
+                </contentRight>
+            </Bar>
+        </customHeader>
+
+        <content>
+            <VBox class="sapUiResponsiveContentPadding uploadPageContent">
+                <VBox class="uploadHeroSection sapUiMediumMarginBottom">
+                    <Title text="Upload purchase orders" level="H2" class="uploadMainTitle" />
+                    <Text text="Select a file, review the preview inline, and import the records without leaving the page." class="uploadPageSub sapUiTinyMarginTop" />
+                </VBox>
+
+                <VBox class="uploadShellCard sapUiMediumMarginBottom">
+                    <HBox
+                        wrap="Wrap"
+                        justifyContent="SpaceBetween"
+                        alignItems="End"
+                        class="uploadControlRow sapUiMediumMarginBottom">
+                        <VBox class="uploadImportNameBlock">
+                            <Label text="Import Name" labelFor="importNameInput" />
+                            <Input
+                                id="importNameInput"
+                                placeholder="Enter a label for this upload batch"
+                                value="{upload>/importName}" />
+                        </VBox>
+                        <HBox wrap="Wrap" class="uploadActionRow">
+                            <Button
+                                text="Browse..."
+                                type="Emphasized"
+                                press=".onBrowseFile"
+                                enabled="{= !${upload>/isParsing} &amp;&amp; !${upload>/isUploading} }"
+                                class="sapUiTinyMarginEnd" />
+                            <Button
+                                text="Clear"
+                                press=".onCancelUpload"
+                                enabled="{= !!${upload>/selectedFileName} &amp;&amp; !${upload>/isParsing} &amp;&amp; !${upload>/isUploading} }" />
+                        </HBox>
+                    </HBox>
+
+                    <MessageStrip
+                        visible="{upload>/statusVisible}"
+                        text="{upload>/statusText}"
+                        type="{upload>/statusType}"
+                        showIcon="true"
+                        class="sapUiSmallMarginBottom" />
+
+                    <HBox
+                        visible="{= !!${upload>/selectedFileName} }"
+                        width="100%"
+                        alignItems="Center"
+                        renderType="Bare"
+                        class="uploadFileStrip sapUiMediumMarginBottom">
+                        <core:Icon src="sap-icon://document-text" size="1.75rem" class="uploadFileStripIcon" />
+                        <VBox class="sapUiTinyMarginBegin">
+                            <Text text="{upload>/selectedFileName}" class="uploadFileName" />
+                            <Text text="{upload>/fileMetaText}" class="uploadFileMeta" />
+                        </VBox>
+                    </HBox>
+
+                    <VBox class="uploadContentStage">
+                        <VBox
+                            id="dropZone"
+                            visible="{= ${upload>/contentState} === 'empty' }"
+                            justifyContent="Center"
+                            alignItems="Center"
+                            renderType="Bare"
+                            class="uploadDropZone">
+                            <core:Icon
+                                src="{= ${upload>/isParsing} ? 'sap-icon://process' : 'sap-icon://upload-to-cloud' }"
+                                size="3rem"
+                                class="sapUiSmallMarginBottom uploadDropIcon" />
+                            <Title
+                                text="{= ${upload>/isParsing} ? 'Preparing preview...' : 'Drop an XLSX, XLS, or CSV file here' }"
+                                level="H4"
+                                textAlign="Center" />
+                            <Text
+                                text="{= ${upload>/isParsing} ? 'Reading your file and building the inline preview.' : 'You can also click Browse to choose a file from your device.' }"
+                                class="sapUiTinyMarginTop" />
+                        </VBox>
+
+                        <VBox
+                            visible="{= ${upload>/contentState} === 'preview' }"
+                            class="uploadPreviewPanel">
+                            <HBox
+                                wrap="Wrap"
+                                justifyContent="SpaceBetween"
+                                alignItems="Center"
+                                class="sapUiSmallMarginBottom">
+                                <VBox>
+                                    <Title text="Preview" level="H4" />
+                                    <Text text="{upload>/previewSummary}" class="uploadFileMeta" />
+                                </VBox>
+                                <ObjectStatus
+                                    text="{= ${upload>/previewMode} === 'template' ? 'Template workbook' : 'Flat file preview' }"
+                                    state="Information"
+                                    icon="sap-icon://table-view" />
+                            </HBox>
+                            <VBox id="previewHost" />
+                        </VBox>
+
+                        <VBox
+                            visible="{= ${upload>/contentState} === 'error' }"
+                            justifyContent="Center"
+                            alignItems="Center"
+                            class="uploadPreviewPanel">
+                            <core:Icon src="sap-icon://alert" size="2.5rem" class="sapUiSmallMarginBottom uploadDropIcon" />
+                            <Title text="Preview could not be generated" level="H4" textAlign="Center" />
+                            <Text text="Choose another file or download the template to prepare a supported layout." class="sapUiTinyMarginTop" textAlign="Center" />
+                        </VBox>
+
+                        <VBox
+                            visible="{= ${upload>/contentState} === 'results' }"
+                            class="uploadResultsPanel">
+                            <HBox
+                                wrap="Wrap"
+                                justifyContent="SpaceBetween"
+                                alignItems="Center"
+                                class="sapUiSmallMarginBottom">
+                                <Title text="Import Results" level="H4" />
+                                <HBox wrap="Wrap" class="uploadResultStatusRow">
+                                    <ObjectStatus
+                                        text="{= ${upload>/successCount} + ' succeeded' }"
+                                        state="Success"
+                                        icon="sap-icon://accept"
+                                        class="sapUiTinyMarginEnd" />
+                                    <ObjectStatus
+                                        text="{= ${upload>/failedCount} + ' failed' }"
+                                        state="{= ${upload>/failedCount} > 0 ? 'Error' : 'None' }"
+                                        icon="sap-icon://error" />
+                                </HBox>
+                            </HBox>
+
+                            <IconTabBar expandable="false">
+                                <items>
+                                    <IconTabFilter text="Successful Rows" count="{upload>/successCount}" icon="sap-icon://accept">
+                                        <Table
+                                            items="{upload>/successRows}"
+                                            width="100%"
+                                            growing="true"
+                                            growingScrollToLoad="true"
+                                            noDataText="No successful rows to show."
+                                            class="uploadResultTable">
+                                            <columns>
+                                                <Column width="8rem">
+                                                    <Text text="Action" />
+                                                </Column>
+                                                <Column minScreenWidth="Tablet" demandPopin="true">
+                                                    <Text text="Input PO" />
+                                                </Column>
+                                                <Column minScreenWidth="Tablet" demandPopin="true">
+                                                    <Text text="Created / Updated PO" />
+                                                </Column>
+                                                <Column minScreenWidth="Desktop" demandPopin="true">
+                                                    <Text text="Sheet" />
+                                                </Column>
+                                                <Column width="6rem" minScreenWidth="Tablet" demandPopin="true">
+                                                    <Text text="Line" />
+                                                </Column>
+                                            </columns>
+                                            <items>
+                                                <ColumnListItem vAlign="Top">
+                                                    <cells>
+                                                        <Text text="{upload>action}" />
+                                                        <Text text="{upload>poInput}" />
+                                                        <Text text="{upload>poCreated}" />
+                                                        <Text text="{upload>sheet}" />
+                                                        <Text text="{upload>line}" />
+                                                    </cells>
+                                                </ColumnListItem>
+                                            </items>
+                                        </Table>
+                                    </IconTabFilter>
+
+                                    <IconTabFilter text="Failed Rows" count="{upload>/failedCount}" icon="sap-icon://error">
+                                        <VBox>
+                                            <Button
+                                                text="Export Failed Rows"
+                                                icon="sap-icon://download"
+                                                type="Transparent"
+                                                press=".onExportFailedRows"
+                                                visible="{= ${upload>/failedCount} > 0 }"
+                                                class="sapUiTinyMarginBottom" />
+                                            <Table
+                                                items="{upload>/failedRows}"
+                                                width="100%"
+                                                growing="true"
+                                                growingScrollToLoad="true"
+                                                noDataText="No failed rows to show."
+                                                class="uploadResultTable">
+                                                <columns>
+                                                    <Column minScreenWidth="Tablet" demandPopin="true">
+                                                        <Text text="Input PO" />
+                                                    </Column>
+                                                    <Column minScreenWidth="Tablet" demandPopin="true">
+                                                        <Text text="Sheet" />
+                                                    </Column>
+                                                    <Column width="6rem" minScreenWidth="Tablet" demandPopin="true">
+                                                        <Text text="Line" />
+                                                    </Column>
+                                                    <Column minScreenWidth="Tablet" demandPopin="true">
+                                                        <Text text="Field" />
+                                                    </Column>
+                                                    <Column>
+                                                        <Text text="Buyer-Friendly Error" />
+                                                    </Column>
+                                                    <Column minScreenWidth="Desktop" demandPopin="true">
+                                                        <Text text="What You Must Do" />
+                                                    </Column>
+                                                </columns>
+                                                <items>
+                                                    <ColumnListItem vAlign="Top">
+                                                        <cells>
+                                                            <Text text="{upload>poInput}" />
+                                                            <Text text="{upload>sheet}" />
+                                                            <Text text="{upload>line}" />
+                                                            <Text text="{upload>field}" />
+                                                            <Text text="{upload>error}" wrapping="true" />
+                                                            <Text text="{upload>fix}" wrapping="true" />
+                                                        </cells>
+                                                    </ColumnListItem>
+                                                </items>
+                                            </Table>
+                                        </VBox>
+                                    </IconTabFilter>
+                                </items>
+                            </IconTabBar>
+                        </VBox>
+                    </VBox>
+                </VBox>
+            </VBox>
+        </content>
+
+        <footer>
+            <OverflowToolbar>
+                <ToolbarSpacer />
+                <Button
+                    text="Import"
+                    type="Emphasized"
+                    press=".onImportFile"
+                    enabled="{= !!${upload>/selectedFileName} &amp;&amp; !${upload>/isParsing} &amp;&amp; !${upload>/isUploading} }" />
+            </OverflowToolbar>
+        </footer>
+    </Page>
+</mvc:View>

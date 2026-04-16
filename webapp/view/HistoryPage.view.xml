@@ -1,0 +1,109 @@
+<mvc:View
+    controllerName="com.universap.po.purchaseorderpfe.controller.HistoryPage"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    displayBlock="true">
+
+    <Page
+        id="historyPage"
+        title="Upload History"
+        showNavButton="true"
+        navButtonPress=".onNavBack">
+        <content>
+            <VBox class="sapUiResponsiveContentPadding historyPageContent">
+                <HBox
+                    wrap="Wrap"
+                    justifyContent="SpaceBetween"
+                    alignItems="Center"
+                    class="historyHeaderRow sapUiSmallMarginBottom">
+                    <VBox class="historyIntroBlock">
+                        <Title text="Recent upload sessions" level="H2" />
+                        <Text text="Review previous purchase order uploads without leaving the app." class="uploadPageSub" />
+                    </VBox>
+                    <HBox wrap="Wrap" class="historyStatusRow">
+                        <ObjectStatus text="{history>/summaryText}" state="Information" icon="sap-icon://history" class="sapUiTinyMarginEnd" />
+                        <ObjectStatus text="{history>/successText}" state="Success" icon="sap-icon://accept" class="sapUiTinyMarginEnd" />
+                        <ObjectStatus text="{history>/failureText}" state="{= ${history>/failureCount} > 0 ? 'Error' : 'None' }" icon="sap-icon://error" />
+                    </HBox>
+                </HBox>
+
+                <MessageStrip
+                    visible="{history>/messageVisible}"
+                    text="{history>/messageText}"
+                    type="{history>/messageType}"
+                    showIcon="true"
+                    class="sapUiSmallMarginBottom" />
+
+                <SearchField
+                    width="100%"
+                    liveChange=".onSearch"
+                    placeholder="Search by user, file, PO, action, or message"
+                    class="sapUiSmallMarginBottom" />
+
+                <Table
+                    id="historyTable"
+                    growing="true"
+                    growingScrollToLoad="true"
+                    items="{history>/sessions}"
+                    noDataText="{= ${history>/isLoading} ? 'Loading upload history...' : 'No upload history found yet.' }"
+                    class="historyTable">
+                    <columns>
+                        <Column width="11rem">
+                            <Text text="Timestamp" />
+                        </Column>
+                        <Column minScreenWidth="Tablet" demandPopin="true">
+                            <Text text="Uploaded By" />
+                        </Column>
+                        <Column minScreenWidth="Tablet" demandPopin="true">
+                            <Text text="File" />
+                        </Column>
+                        <Column width="7rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true">
+                            <Text text="Processed" />
+                        </Column>
+                        <Column width="6rem" hAlign="Center" minScreenWidth="Desktop" demandPopin="true">
+                            <Text text="Success" />
+                        </Column>
+                        <Column width="6rem" hAlign="Center" minScreenWidth="Desktop" demandPopin="true">
+                            <Text text="Errors" />
+                        </Column>
+                        <Column minScreenWidth="Desktop" demandPopin="true">
+                            <Text text="Input PO" />
+                        </Column>
+                        <Column minScreenWidth="Desktop" demandPopin="true">
+                            <Text text="Result PO" />
+                        </Column>
+                        <Column minScreenWidth="Tablet" demandPopin="true">
+                            <Text text="Action" />
+                        </Column>
+                        <Column width="8rem">
+                            <Text text="Status" />
+                        </Column>
+                        <Column minScreenWidth="Tablet" demandPopin="true">
+                            <Text text="Message" />
+                        </Column>
+                    </columns>
+                    <items>
+                        <ColumnListItem vAlign="Top">
+                            <cells>
+                                <Text text="{history>timestamp}" wrapping="false" />
+                                <Text text="{history>uploadedBy}" />
+                                <Text text="{history>fileName}" wrapping="true" />
+                                <ObjectNumber number="{history>totalProcessed}" emphasized="false" />
+                                <ObjectNumber number="{history>totalSuccess}" state="Success" emphasized="false" />
+                                <ObjectNumber number="{history>totalErrors}" state="{= ${history>totalErrors} ? 'Error' : 'None' }" emphasized="false" />
+                                <Text text="{history>purchaseOrderInput}" />
+                                <Text text="{history>purchaseOrderResult}" />
+                                <Text text="{history>action}" />
+                                <ObjectStatus
+                                    text="{history>statusText}"
+                                    state="{= ${history>success} ? 'Success' : 'Error' }"
+                                    icon="{= ${history>success} ? 'sap-icon://accept' : 'sap-icon://error' }" />
+                                <Text text="{history>message}" wrapping="true" />
+                            </cells>
+                        </ColumnListItem>
+                    </items>
+                </Table>
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

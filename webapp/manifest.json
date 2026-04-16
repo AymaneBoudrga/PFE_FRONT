@@ -57,7 +57,7 @@
       "libs": {
         "sap.m": {},
         "sap.ui.core": {},
-        "sap.fe.templates": {},
+        "sap.ui.layout": {},
         "sap.ui.unified": {}
       }
     },
@@ -89,137 +89,42 @@
         }
       ]
     },
+    "rootView": {
+      "viewName": "com.universap.po.purchaseorderpfe.view.App",
+      "type": "XML",
+      "async": true,
+      "id": "rootView"
+    },
     "routing": {
-      "config": {},
+      "config": {
+        "routerClass": "sap.m.routing.Router",
+        "viewType": "XML",
+        "viewPath": "com.universap.po.purchaseorderpfe.view",
+        "controlId": "rootApp",
+        "controlAggregation": "pages",
+        "async": true,
+        "transition": "slide"
+      },
       "routes": [
         {
-          "pattern": ":?query:",
-          "name": "PurchaseOrderList",
-          "target": "PurchaseOrderList"
+          "name": "upload",
+          "pattern": "",
+          "target": "upload"
         },
         {
-          "pattern": "PurchaseOrder({key}):?query:",
-          "name": "PurchaseOrderObjectPage",
-          "target": "PurchaseOrderObjectPage"
-        },
-        {
-          "pattern": "PurchaseOrder({key})/_PurchaseOrderItem({key2}):?query:",
-          "name": "PurchaseOrderItemObjectPage",
-          "target": "PurchaseOrderItemObjectPage"
+          "name": "history",
+          "pattern": "history",
+          "target": "history"
         }
       ],
       "targets": {
-        "PurchaseOrderList": {
-          "type": "Component",
-          "id": "PurchaseOrderList",
-          "name": "sap.fe.templates.ListReport",
-          "options": {
-            "settings": {
-              "contextPath": "/PurchaseOrder",
-              "variantManagement": "Page",
-              "initialLoad": false,
-              "navigation": {
-                "PurchaseOrder": {
-                  "detail": {
-                    "route": "PurchaseOrderObjectPage"
-                  }
-                }
-              },
-              "controlConfiguration": {
-                "@com.sap.vocabularies.UI.v1.LineItem": {
-                  "tableSettings": {
-                    "type": "ResponsiveTable",
-                    "selectionMode": "Multi",
-                    "condensedTableLayout": false
-                  },
-                  "actions": {
-                    "downloadTemplate": {
-                      "press": "com.universap.po.purchaseorderpfe.ext.controller.ListReportExt.onDownloadTemplate",
-                      "visible": true,
-                      "enabled": true,
-                      "text": "Download Template",
-                      "requiresSelection": false,
-                      "position": {
-                        "placement": "Before",
-                        "anchor": "StandardAction::Delete"
-                      }
-                    },
-                    "uploadExcel": {
-                      "press": "com.universap.po.purchaseorderpfe.ext.controller.ListReportExt.onUploadExcel",
-                      "visible": true,
-                      "enabled": true,
-                      "text": "Upload Excel / CSV",
-                      "requiresSelection": false,
-                      "position": {
-                        "placement": "Before",
-                        "anchor": "StandardAction::Delete"
-                      }
-                    },
-                    "showHistory": {
-                      "press": "com.universap.po.purchaseorderpfe.ext.controller.ListReportExt.onShowHistory",
-                      "visible": true,
-                      "enabled": true,
-                      "text": "Upload History",
-                      "requiresSelection": false,
-                      "position": {
-                        "placement": "Before",
-                        "anchor": "StandardAction::Delete"
-                      }
-                    },
-                    "processPOs": {
-                      "press": "com.universap.po.purchaseorderpfe.ext.controller.ListReportExt.onProcessPOs",
-                      "visible": true,
-                      "enabled": true,
-                      "text": "Process POs",
-                      "requiresSelection": true,
-                      "position": {
-                        "placement": "Before",
-                        "anchor": "StandardAction::Delete"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
+        "upload": {
+          "viewName": "UploadPage",
+          "viewId": "UploadPage"
         },
-        "PurchaseOrderObjectPage": {
-          "type": "Component",
-          "id": "PurchaseOrderObjectPage",
-          "name": "sap.fe.templates.ObjectPage",
-          "options": {
-            "settings": {
-              "editableHeaderContent": false,
-              "contextPath": "/PurchaseOrder",
-              "navigation": {
-                "_PurchaseOrderItem": {
-                  "detail": {
-                    "route": "PurchaseOrderItemObjectPage"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "PurchaseOrderItemObjectPage": {
-          "type": "Component",
-          "id": "PurchaseOrderItemObjectPage",
-          "name": "sap.fe.templates.ObjectPage",
-          "options": {
-            "settings": {
-              "editableHeaderContent": false,
-              "contextPath": "/PurchaseOrder/_PurchaseOrderItem"
-            }
-          }
-        }
-      }
-    },
-    "extends": {
-      "extensions": {
-        "sap.ui.controllerExtensions": {
-          "sap.fe.templates.ListReport.ListReport": {
-            "controllerName": "com.universap.po.purchaseorderpfe.ext.controller.ListReportExt"
-          }
+        "history": {
+          "viewName": "HistoryPage",
+          "viewId": "HistoryPage"
         }
       }
     }
@@ -227,10 +132,5 @@
   "sap.fiori": {
     "registrationIds": [],
     "archeType": "transactional"
-  },
-  "sap.fe": {
-    "app": {
-      "enableLazyLoading": true
-    }
   }
 }
