@@ -1,11 +1,13 @@
-sap.ui.define([], function () {
+sap.ui.define([
+    "com/universap/po/purchaseorderpfe/util/PreviewModelBuilder",
+    "com/universap/po/purchaseorderpfe/util/HistoryFormatter"
+], function (PreviewModelBuilder, HistoryFormatter) {
     "use strict";
 
     var UPLOAD_URL = "/sap/bc/http/sap/ZHTTP_PO_UPLOAD?sap-client=100";
     var HISTORY_URL = UPLOAD_URL + "&action=history";
     var TEMPLATE_FILENAME = "PO_Upload_Template Final.xlsx";
     var TEMPLATE_PATH = "assets/Template/PO_Upload_Template Final.xlsx";
-    var PREVIEW_MAX_ROWS = 50;
 
     var COLUMN_MAP = {
         "Purchase Order": "PurchaseOrder",
@@ -631,77 +633,6 @@ sap.ui.define([], function () {
         };
     }
 
-    function _buildPreviewColumns(aRows) {
-        var aPreferredColumns = Object.keys(aRows[0] || {}).filter(function (sKey) {
-            return sKey !== "__source";
-        });
-
-        return aPreferredColumns.slice(0, 10);
-    }
-
-    function _buildGenericPreview(sLabel, aRows) {
-        var aColumns = _buildPreviewColumns(aRows);
-        return {
-            mode: "generic",
-            title: sLabel,
-            summary: "Showing the first " + Math.min(aRows.length, PREVIEW_MAX_ROWS) + " of " + aRows.length + " rows.",
-            tabs: [{
-                key: "generic",
-                title: sLabel,
-                icon: "sap-icon://table-view",
-                count: aRows.length,
-                columns: aColumns,
-                rows: aRows.slice(0, PREVIEW_MAX_ROWS).map(function (oRow) {
-                    return aColumns.reduce(function (oPreviewRow, sColumn) {
-                        oPreviewRow[sColumn] = oRow[sColumn] || "";
-                        return oPreviewRow;
-                    }, {
-                        __source: oRow.__source
-                    });
-                })
-            }]
-        };
-    }
-
-    function _buildTemplatePreview(oPayload) {
-        var aTabs = Object.keys(TEMPLATE_SHEET_MAP).reduce(function (aAccumulator, sSheetName) {
-            var oSheetMeta = TEMPLATE_SHEET_MAP[sSheetName];
-            var aRows = oPayload[oSheetMeta.key] || [];
-            var aColumns;
-
-            if (!aRows.length) {
-                return aAccumulator;
-            }
-
-            aColumns = _buildPreviewColumns(aRows);
-
-            aAccumulator.push({
-                key: oSheetMeta.key,
-                title: oSheetMeta.label,
-                icon: oSheetMeta.icon,
-                count: aRows.length,
-                columns: aColumns,
-                rows: aRows.slice(0, PREVIEW_MAX_ROWS).map(function (oRow) {
-                    return aColumns.reduce(function (oPreviewRow, sColumn) {
-                        oPreviewRow[sColumn] = oRow[sColumn] || "";
-                        return oPreviewRow;
-                    }, {
-                        __source: oRow.__source
-                    });
-                })
-            });
-
-            return aAccumulator;
-        }, []);
-
-        return {
-            mode: "template",
-            title: "Template preview",
-            summary: aTabs.length + " populated sheets found. Each tab shows up to " + PREVIEW_MAX_ROWS + " rows.",
-            tabs: aTabs
-        };
-    }
-
     function _value(vValue) {
         return vValue === undefined || vValue === null ? "" : String(vValue).trim();
     }
@@ -1125,7 +1056,7 @@ sap.ui.define([], function () {
 
                 return {
                     payload: oPayloadResult.payload,
-                    preview: _buildGenericPreview("CSV preview", aRows),
+                    preview: PreviewModelBuilder.buildGenericPreview("CSV preview", aRows),
                     meta: {
                         rowCount: aRows.length,
                         validRowCount: oPayloadResult.validRowCount,
@@ -1142,7 +1073,7 @@ sap.ui.define([], function () {
                 oPayloadResult = _mapGenericRowsToPayload(oExcelResult.rows);
                 return {
                     payload: oPayloadResult.payload,
-                    preview: _buildGenericPreview(oExcelResult.sheetName || "Excel preview", oExcelResult.rows),
+                    preview: PreviewModelBuilder.buildGenericPreview(oExcelResult.sheetName || "Excel preview", oExcelResult.rows),
                     meta: {
                         rowCount: oExcelResult.rows.length,
                         validRowCount: oPayloadResult.validRowCount,
@@ -1153,7 +1084,7 @@ sap.ui.define([], function () {
 
             return {
                 payload: oExcelResult.sheets,
-                preview: _buildTemplatePreview(oExcelResult.sheets),
+                preview: PreviewModelBuilder.buildTemplatePreview(oExcelResult.sheets, TEMPLATE_SHEET_MAP),
                 meta: {
                     rowCount: Object.keys(oExcelResult.sheets).reduce(function (iTotal, sKey) {
                         return iTotal + (oExcelResult.sheets[sKey] || []).length;
@@ -1196,25 +1127,6 @@ sap.ui.define([], function () {
         });
     }
 
-    function _normalizeHistoryRecord(oRecord) {
-        var bSuccess = oRecord.success === "X" || oRecord.success === true || oRecord.success === "true";
-
-        return {
-            timestamp: oRecord.sessionTimestamp || oRecord.session_timestamp || "",
-            uploadedBy: oRecord.uploadedBy || oRecord.uploaded_by || "",
-            fileName: oRecord.fileName || oRecord.file_name || "",
-            totalProcessed: oRecord.totalProcessed || oRecord.total_processed || "",
-            totalSuccess: oRecord.totalSuccess || oRecord.total_success || "",
-            totalErrors: oRecord.totalErrors || oRecord.total_errors || "",
-            purchaseOrderInput: oRecord.purchaseOrderInput || oRecord.purchase_order_input || "",
-            purchaseOrderResult: oRecord.purchaseOrderResult || oRecord.purchase_order_result || "",
-            action: oRecord.action || "",
-            success: bSuccess,
-            statusText: bSuccess ? "Success" : "Error",
-            message: oRecord.userMessage || oRecord.user_message || oRecord.message || ""
-        };
-    }
-
     function fetchHistory() {
         return _fetchJson(HISTORY_URL, {
             method: "GET",
@@ -1222,7 +1134,12 @@ sap.ui.define([], function () {
                 "Content-Type": "application/json"
             }
         }).then(function (oData) {
-            var aSessions = (oData.sessions || []).map(_normalizeHistoryRecord);
+            var aSessions = (oData.sessions || []).map(HistoryFormatter.normalizeHistoryRecord).sort(function (oLeft, oRight) {
+                return (oRight.timestampSort || 0) - (oLeft.timestampSort || 0);
+            }).map(function (oSession, iIndex) {
+                oSession.sessionKey = String(iIndex);
+                return oSession;
+            });
             return {
                 sessions: aSessions,
                 successCount: aSessions.filter(function (oItem) {

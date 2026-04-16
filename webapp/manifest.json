@@ -115,6 +115,11 @@
           "name": "history",
           "pattern": "history",
           "target": "history"
+        },
+        {
+          "name": "historyDetail",
+          "pattern": "history/session/{sessionKey}",
+          "target": "historyDetail"
         }
       ],
       "targets": {
@@ -125,6 +130,10 @@
         "history": {
           "viewName": "HistoryPage",
           "viewId": "HistoryPage"
+        },
+        "historyDetail": {
+          "viewName": "HistoryDetailPage",
+          "viewId": "HistoryDetailPage"
         }
       }
     }

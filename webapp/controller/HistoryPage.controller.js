@@ -26,6 +26,7 @@ sap.ui.define([
 
             oModel.setData({
                 sessions: [],
+                selectedSession: null,
                 isLoading: true,
                 successCount: 0,
                 failureCount: 0,
@@ -83,6 +84,15 @@ sap.ui.define([
                 }),
                 and: false
             }));
+        },
+
+        onOpenSession: function (oEvent) {
+            var oSession = oEvent.getSource().getBindingContext("history").getObject();
+
+            this._model().setProperty("/selectedSession", oSession);
+            this.getOwnerComponent().getRouter().navTo("historyDetail", {
+                sessionKey: oSession.sessionKey
+            });
         },
 
         onNavBack: function () {

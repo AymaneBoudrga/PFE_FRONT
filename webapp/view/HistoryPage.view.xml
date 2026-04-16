@@ -43,7 +43,8 @@
                 <Table
                     id="historyTable"
                     growing="true"
-                    growingScrollToLoad="true"
+                    growingScrollToLoad="false"
+                    growingThreshold="5"
                     items="{history>/sessions}"
                     noDataText="{= ${history>/isLoading} ? 'Loading upload history...' : 'No upload history found yet.' }"
                     class="historyTable">
@@ -83,7 +84,7 @@
                         </Column>
                     </columns>
                     <items>
-                        <ColumnListItem vAlign="Top">
+                        <ColumnListItem vAlign="Top" type="Navigation" press=".onOpenSession">
                             <cells>
                                 <Text text="{history>timestamp}" wrapping="false" />
                                 <Text text="{history>uploadedBy}" />

@@ -110,7 +110,61 @@
                                     state="Information"
                                     icon="sap-icon://table-view" />
                             </HBox>
-                            <VBox id="previewHost" />
+                            <IconTabBar
+                                expandable="false"
+                                class="uploadPreviewTabs"
+                                items="{upload>/previewTabs}">
+                                <items>
+                                    <IconTabFilter
+                                        text="{upload>title}"
+                                        count="{upload>count}"
+                                        icon="{upload>icon}">
+                                        <VBox>
+                                            <Text text="{upload>tableHint}" class="uploadFileMeta sapUiSmallMarginBottom" />
+                                            <Table
+                                                items="{upload>rows}"
+                                                width="100%"
+                                                growing="true"
+                                                growingThreshold="20"
+                                                noDataText="No rows found for this section."
+                                                class="uploadResultTable">
+                                                <columns>
+                                                    <Column visible="{upload>col1Visible}">
+                                                        <Text text="{upload>col1Label}" />
+                                                    </Column>
+                                                    <Column visible="{upload>col2Visible}" minScreenWidth="Tablet" demandPopin="true">
+                                                        <Text text="{upload>col2Label}" />
+                                                    </Column>
+                                                    <Column visible="{upload>col3Visible}" minScreenWidth="Tablet" demandPopin="true">
+                                                        <Text text="{upload>col3Label}" />
+                                                    </Column>
+                                                    <Column visible="{upload>col4Visible}" minScreenWidth="Desktop" demandPopin="true">
+                                                        <Text text="{upload>col4Label}" />
+                                                    </Column>
+                                                    <Column visible="{upload>col5Visible}" minScreenWidth="Desktop" demandPopin="true">
+                                                        <Text text="{upload>col5Label}" />
+                                                    </Column>
+                                                    <Column visible="{upload>col6Visible}" minScreenWidth="Desktop" demandPopin="true">
+                                                        <Text text="{upload>col6Label}" />
+                                                    </Column>
+                                                </columns>
+                                                <items>
+                                                    <ColumnListItem vAlign="Top">
+                                                        <cells>
+                                                            <Text text="{upload>col1}" visible="{upload>col1Visible}" wrapping="true" />
+                                                            <Text text="{upload>col2}" visible="{upload>col2Visible}" wrapping="true" />
+                                                            <Text text="{upload>col3}" visible="{upload>col3Visible}" wrapping="true" />
+                                                            <Text text="{upload>col4}" visible="{upload>col4Visible}" wrapping="true" />
+                                                            <Text text="{upload>col5}" visible="{upload>col5Visible}" wrapping="true" />
+                                                            <Text text="{upload>col6}" visible="{upload>col6Visible}" wrapping="true" />
+                                                        </cells>
+                                                    </ColumnListItem>
+                                                </items>
+                                            </Table>
+                                        </VBox>
+                                    </IconTabFilter>
+                                </items>
+                            </IconTabBar>
                         </VBox>
 
                         <VBox

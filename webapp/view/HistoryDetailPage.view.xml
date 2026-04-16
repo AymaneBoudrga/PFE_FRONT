@@ -1,0 +1,68 @@
+<mvc:View
+    controllerName="com.universap.po.purchaseorderpfe.controller.HistoryDetailPage"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    displayBlock="true">
+
+    <Page
+        id="historyDetailPage"
+        title="Session Details"
+        showNavButton="true"
+        navButtonPress=".onNavBack">
+        <content>
+            <VBox class="sapUiResponsiveContentPadding historyPageContent">
+                <MessageStrip
+                    visible="{= !${history>/selectedSession} }"
+                    text="No session details are available. Return to Upload History and choose a session."
+                    type="Information"
+                    showIcon="true"
+                    class="sapUiSmallMarginBottom" />
+
+                <VBox visible="{= !!${history>/selectedSession} }">
+                    <HBox
+                        wrap="Wrap"
+                        justifyContent="SpaceBetween"
+                        alignItems="Center"
+                        class="historyHeaderRow sapUiSmallMarginBottom">
+                        <VBox class="historyIntroBlock">
+                            <Title text="History session details" level="H2" />
+                            <Text text="Review the full outcome of the selected upload session." class="uploadPageSub" />
+                        </VBox>
+                        <ObjectStatus
+                            text="{history>/selectedSession/statusText}"
+                            state="{= ${history>/selectedSession/success} ? 'Success' : 'Error' }"
+                            icon="{= ${history>/selectedSession/success} ? 'sap-icon://accept' : 'sap-icon://error' }" />
+                    </HBox>
+
+                    <VBox class="uploadShellCard sapUiMediumMarginBottom">
+                        <HBox wrap="Wrap" class="historyStatusRow sapUiSmallMarginBottom">
+                            <ObjectStatus text="{history>/selectedSession/timestamp}" state="Information" icon="sap-icon://history" class="sapUiTinyMarginEnd" />
+                            <ObjectStatus text="{history>/selectedSession/uploadedBy}" state="Information" icon="sap-icon://employee" class="sapUiTinyMarginEnd" />
+                            <ObjectStatus text="{history>/selectedSession/action}" state="Information" icon="sap-icon://activity-individual" />
+                        </HBox>
+
+                        <Title text="Summary" level="H5" class="sapUiSmallMarginBottom" />
+                        <HBox wrap="Wrap" class="historyStatusRow sapUiMediumMarginBottom">
+                            <ObjectNumber number="{history>/selectedSession/totalProcessed}" unit="Processed" />
+                            <ObjectNumber number="{history>/selectedSession/totalSuccess}" unit="Successful" state="Success" />
+                            <ObjectNumber number="{history>/selectedSession/totalErrors}" unit="Errors" state="{= ${history>/selectedSession/totalErrors} ? 'Error' : 'None' }" />
+                        </HBox>
+
+                        <Title text="Reference" level="H5" class="sapUiSmallMarginBottom" />
+                        <VBox class="sapUiSmallMarginBottom">
+                            <Label text="File" />
+                            <Text text="{history>/selectedSession/fileName}" wrapping="true" />
+                            <Label text="Input PO" class="sapUiSmallMarginTop" />
+                            <Text text="{history>/selectedSession/purchaseOrderInput}" />
+                            <Label text="Result PO" class="sapUiSmallMarginTop" />
+                            <Text text="{history>/selectedSession/purchaseOrderResult}" />
+                        </VBox>
+
+                        <Title text="Message" level="H5" class="sapUiSmallMarginBottom" />
+                        <Text text="{history>/selectedSession/message}" wrapping="true" />
+                    </VBox>
+                </VBox>
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

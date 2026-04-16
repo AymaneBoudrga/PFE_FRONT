@@ -1,30 +1,10 @@
 sap.ui.define([
     "sap/ui/core/mvc/Controller",
     "sap/m/MessageToast",
-    "sap/m/IconTabBar",
-    "sap/m/IconTabFilter",
-    "sap/m/VBox",
-    "sap/m/HBox",
-    "sap/m/Title",
-    "sap/m/Text",
-    "sap/m/ObjectStatus",
-    "sap/m/Table",
-    "sap/m/Column",
-    "sap/m/ColumnListItem",
     "com/universap/po/purchaseorderpfe/util/UploadService"
 ], function (
     Controller,
     MessageToast,
-    IconTabBar,
-    IconTabFilter,
-    VBox,
-    HBox,
-    Title,
-    Text,
-    ObjectStatus,
-    Table,
-    Column,
-    ColumnListItem,
     UploadService
 ) {
     "use strict";
@@ -55,9 +35,7 @@ sap.ui.define([
             var oInitialState = this.getOwnerComponent().getUploadInitialState();
             this._selectedFile = null;
             this._parsedPayload = null;
-            this._previewData = null;
             this._model().setData(oInitialState);
-            this._renderPreview();
         },
 
         _formatFileSize: function (iSize) {
@@ -156,7 +134,6 @@ sap.ui.define([
 
             this._selectedFile = oFile;
             this._parsedPayload = null;
-            this._previewData = null;
             this._set("/contentState", "empty");
             this._set("/successRows", []);
             this._set("/failedRows", []);
@@ -164,131 +141,40 @@ sap.ui.define([
             this._set("/failedCount", 0);
             this._set("/isParsing", true);
             this._set("/isUploading", false);
-            this._set("/previewTitle", "");
             this._set("/previewSummary", "");
             this._set("/previewMode", "");
+            this._set("/previewTabs", []);
             this._set("/selectedFileName", oFile.name);
             this._set("/fileMetaText", this._formatFileSize(oFile.size) + " · parsing preview");
             this._setStatus("Information", "Preparing an inline preview for " + oFile.name + ".", true);
-            this._renderPreview();
 
             UploadService.parseFile(oFile)
                 .then(function (oResult) {
                     that._parsedPayload = oResult.payload;
-                    that._previewData = oResult.preview;
 
                     that._setFileMeta(oFile, oResult.meta);
                     that._set("/contentState", "preview");
-                    that._set("/previewTitle", oResult.preview.title);
                     that._set("/previewSummary", oResult.preview.summary);
                     that._set("/previewMode", oResult.meta.mode);
+                    that._set("/previewTabs", oResult.preview.tabs || []);
                     that._setStatus(
                         "Success",
                         "Preview loaded automatically. Review the data below, then click Import when you are ready.",
                         true
                     );
-                    that._renderPreview(oResult.preview);
                 })
                 .catch(function (oError) {
                     that._parsedPayload = null;
-                    that._previewData = null;
                     that._set("/contentState", "error");
-                    that._set("/previewTitle", "");
                     that._set("/previewSummary", "");
                     that._set("/previewMode", "");
+                    that._set("/previewTabs", []);
                     that._set("/fileMetaText", that._formatFileSize(oFile.size) + " · preview unavailable");
                     that._setStatus("Error", oError.message || "Could not parse the selected file.", true);
-                    that._renderPreview();
                 })
                 .finally(function () {
                     that._set("/isParsing", false);
                 });
-        },
-
-        _createPreviewTable: function (oTabData) {
-            var oTable = new Table({
-                width: "100%",
-                growing: true,
-                growingThreshold: 20,
-                noDataText: "No rows found for this section.",
-                fixedLayout: false,
-                alternateRowColors: true
-            });
-
-            oTabData.columns.forEach(function (sColumn, iIndex) {
-                oTable.addColumn(new Column({
-                    header: new Text({ text: sColumn }),
-                    minScreenWidth: iIndex > 1 ? "Tablet" : "Phone",
-                    demandPopin: iIndex > 1
-                }));
-            });
-
-            oTabData.rows.forEach(function (oRow) {
-                oTable.addItem(new ColumnListItem({
-                    vAlign: "Top",
-                    cells: oTabData.columns.map(function (sColumn) {
-                        return new Text({
-                            text: oRow[sColumn] || "",
-                            wrapping: true
-                        });
-                    })
-                }));
-            });
-
-            return oTable;
-        },
-
-        _renderPreview: function (oPreviewData) {
-            var oHost = this.byId("previewHost");
-
-            if (!oHost) {
-                return;
-            }
-
-            oHost.removeAllItems();
-
-            if (!oPreviewData || !oPreviewData.tabs || !oPreviewData.tabs.length) {
-                return;
-            }
-
-            if (oPreviewData.tabs.length === 1) {
-                oHost.addItem(new VBox({
-                    width: "100%",
-                    items: [
-                        new HBox({
-                            justifyContent: "SpaceBetween",
-                            wrap: "Wrap",
-                            alignItems: "Center",
-                            class: "sapUiSmallMarginBottom",
-                            items: [
-                                new Title({ text: oPreviewData.tabs[0].title, level: "H5" }),
-                                new ObjectStatus({
-                                    text: oPreviewData.tabs[0].count + " rows",
-                                    state: "Information",
-                                    icon: "sap-icon://table-view"
-                                })
-                            ]
-                        }),
-                        this._createPreviewTable(oPreviewData.tabs[0])
-                    ]
-                }));
-                return;
-            }
-
-            oHost.addItem(new IconTabBar({
-                expandable: false,
-                class: "uploadPreviewTabs",
-                items: oPreviewData.tabs.map(function (oTabData) {
-                    return new IconTabFilter({
-                        text: oTabData.title,
-                        count: String(oTabData.count),
-                        icon: oTabData.icon,
-                        content: [
-                            this._createPreviewTable(oTabData)
-                        ]
-                    });
-                }, this)
-            }));
         },
 
         _normalizeResultRows: function (aRows) {

@@ -14,9 +14,9 @@ sap.ui.define([
         isParsing: false,
         isUploading: false,
         contentState: "empty",
-        previewTitle: "",
         previewSummary: "",
         previewMode: "",
+        previewTabs: [],
         successCount: 0,
         failedCount: 0,
         successRows: [],
@@ -25,6 +25,7 @@ sap.ui.define([
 
     var HISTORY_INITIAL_STATE = {
         sessions: [],
+        selectedSession: null,
         isLoading: false,
         successCount: 0,
         failureCount: 0,
