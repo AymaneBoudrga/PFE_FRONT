@@ -4,14 +4,18 @@
     "id": "com.universap.po.purchaseorderpfe",
     "type": "application",
     "i18n": "i18n/i18n.properties",
-    "applicationVersion": { "version": "0.0.1" },
+    "applicationVersion": {
+      "version": "0.0.1"
+    },
     "title": "{{appTitle}}",
     "description": "{{appDescription}}",
     "dataSources": {
       "annotation": {
         "type": "ODataAnnotation",
         "uri": "annotations/annotation.xml",
-        "settings": { "localUri": "annotations/annotation.xml" }
+        "settings": {
+          "localUri": "annotations/annotation.xml"
+        }
       },
       "mainService": {
         "uri": "/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/",
@@ -30,14 +34,21 @@
           "action": "massUpload",
           "title": "{{PurchaseOrder-massUpload.flpTitle}}",
           "subTitle": "{{PurchaseOrder-massUpload.flpSubtitle}}",
-          "signature": { "parameters": {}, "additionalParameters": "allowed" }
+          "signature": {
+            "parameters": {},
+            "additionalParameters": "allowed"
+          }
         }
       }
     }
   },
   "sap.ui": {
     "technology": "UI5",
-    "deviceTypes": { "desktop": true, "tablet": true, "phone": true }
+    "deviceTypes": {
+      "desktop": true,
+      "tablet": true,
+      "phone": true
+    }
   },
   "sap.ui5": {
     "flexEnabled": true,
@@ -50,27 +61,52 @@
         "sap.ui.unified": {}
       }
     },
-    "contentDensities": { "compact": true, "cozy": true },
+    "contentDensities": {
+      "compact": true,
+      "cozy": true
+    },
     "models": {
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
-        "settings": { "bundleName": "com.universap.po.purchaseorderpfe.i18n.i18n" }
+        "settings": {
+          "bundleName": "com.universap.po.purchaseorderpfe.i18n.i18n"
+        }
       },
       "": {
         "dataSource": "mainService",
-        "preload": true,
-        "settings": { "operationMode": "Server", "autoExpandSelect": true, "earlyRequests": true }
+        "preload": false,
+        "settings": {
+          "operationMode": "Server",
+          "autoExpandSelect": true,
+          "earlyRequests": false
+        }
       }
     },
     "resources": {
-      "css": [{ "uri": "css/style.css" }]
+      "css": [
+        {
+          "uri": "css/style.css"
+        }
+      ]
     },
     "routing": {
       "config": {},
       "routes": [
-        { "pattern": ":?query:", "name": "PurchaseOrderList", "target": "PurchaseOrderList" },
-        { "pattern": "PurchaseOrder({key}):?query:", "name": "PurchaseOrderObjectPage", "target": "PurchaseOrderObjectPage" },
-        { "pattern": "PurchaseOrder({key})/_PurchaseOrderItem({key2}):?query:", "name": "PurchaseOrderItemObjectPage", "target": "PurchaseOrderItemObjectPage" }
+        {
+          "pattern": ":?query:",
+          "name": "PurchaseOrderList",
+          "target": "PurchaseOrderList"
+        },
+        {
+          "pattern": "PurchaseOrder({key}):?query:",
+          "name": "PurchaseOrderObjectPage",
+          "target": "PurchaseOrderObjectPage"
+        },
+        {
+          "pattern": "PurchaseOrder({key})/_PurchaseOrderItem({key2}):?query:",
+          "name": "PurchaseOrderItemObjectPage",
+          "target": "PurchaseOrderItemObjectPage"
+        }
       ],
       "targets": {
         "PurchaseOrderList": {
@@ -81,39 +117,65 @@
             "settings": {
               "contextPath": "/PurchaseOrder",
               "variantManagement": "Page",
-              "initialLoad": true,
-              "navigation": { "PurchaseOrder": { "detail": { "route": "PurchaseOrderObjectPage" } } },
+              "initialLoad": false,
+              "navigation": {
+                "PurchaseOrder": {
+                  "detail": {
+                    "route": "PurchaseOrderObjectPage"
+                  }
+                }
+              },
               "controlConfiguration": {
                 "@com.sap.vocabularies.UI.v1.LineItem": {
-                  "tableSettings": { 
-                    "type": "ResponsiveTable", 
-                    "selectionMode": "Multi", 
-                    "condensedTableLayout": false 
+                  "tableSettings": {
+                    "type": "ResponsiveTable",
+                    "selectionMode": "Multi",
+                    "condensedTableLayout": false
                   },
                   "actions": {
                     "downloadTemplate": {
                       "press": "com.universap.po.purchaseorderpfe.ext.controller.ListReportExt.onDownloadTemplate",
-                      "visible": true, 
+                      "visible": true,
                       "enabled": true,
-                      "text": "Download Template", 
+                      "text": "Download Template",
                       "requiresSelection": false,
-                      "position": { "placement": "Before", "anchor": "StandardAction::Delete" }
+                      "position": {
+                        "placement": "Before",
+                        "anchor": "StandardAction::Delete"
+                      }
                     },
                     "uploadExcel": {
                       "press": "com.universap.po.purchaseorderpfe.ext.controller.ListReportExt.onUploadExcel",
-                      "visible": true, 
+                      "visible": true,
                       "enabled": true,
-                      "text": "Upload Excel / CSV", 
+                      "text": "Upload Excel / CSV",
                       "requiresSelection": false,
-                      "position": { "placement": "Before", "anchor": "StandardAction::Delete" }
+                      "position": {
+                        "placement": "Before",
+                        "anchor": "StandardAction::Delete"
+                      }
+                    },
+                    "showHistory": {
+                      "press": "com.universap.po.purchaseorderpfe.ext.controller.ListReportExt.onShowHistory",
+                      "visible": true,
+                      "enabled": true,
+                      "text": "Upload History",
+                      "requiresSelection": false,
+                      "position": {
+                        "placement": "Before",
+                        "anchor": "StandardAction::Delete"
+                      }
                     },
                     "processPOs": {
                       "press": "com.universap.po.purchaseorderpfe.ext.controller.ListReportExt.onProcessPOs",
-                      "visible": true, 
+                      "visible": true,
                       "enabled": true,
-                      "text": "Process POs", 
+                      "text": "Process POs",
                       "requiresSelection": true,
-                      "position": { "placement": "Before", "anchor": "StandardAction::Delete" }
+                      "position": {
+                        "placement": "Before",
+                        "anchor": "StandardAction::Delete"
+                      }
                     }
                   }
                 }
@@ -122,26 +184,32 @@
           }
         },
         "PurchaseOrderObjectPage": {
-          "type": "Component", 
+          "type": "Component",
           "id": "PurchaseOrderObjectPage",
           "name": "sap.fe.templates.ObjectPage",
           "options": {
             "settings": {
               "editableHeaderContent": false,
               "contextPath": "/PurchaseOrder",
-              "navigation": { "_PurchaseOrderItem": { "detail": { "route": "PurchaseOrderItemObjectPage" } } }
+              "navigation": {
+                "_PurchaseOrderItem": {
+                  "detail": {
+                    "route": "PurchaseOrderItemObjectPage"
+                  }
+                }
+              }
             }
           }
         },
         "PurchaseOrderItemObjectPage": {
-          "type": "Component", 
+          "type": "Component",
           "id": "PurchaseOrderItemObjectPage",
           "name": "sap.fe.templates.ObjectPage",
-          "options": { 
-            "settings": { 
-              "editableHeaderContent": false, 
-              "contextPath": "/PurchaseOrder/_PurchaseOrderItem" 
-            } 
+          "options": {
+            "settings": {
+              "editableHeaderContent": false,
+              "contextPath": "/PurchaseOrder/_PurchaseOrderItem"
+            }
           }
         }
       }
@@ -156,13 +224,13 @@
       }
     }
   },
-  "sap.fiori": { 
-    "registrationIds": [], 
-    "archeType": "transactional" 
+  "sap.fiori": {
+    "registrationIds": [],
+    "archeType": "transactional"
   },
-  "sap.fe": { 
-    "app": { 
-      "enableLazyLoading": true 
-    } 
+  "sap.fe": {
+    "app": {
+      "enableLazyLoading": true
+    }
   }
 }
