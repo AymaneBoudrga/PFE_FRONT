@@ -48,30 +48,31 @@ sap.ui.define([
     var TEMPLATE_PATH = "assets/Template/PO_Upload_Template Final.xlsx";
 
     var COLUMN_MAP = {
-        "Purchase Order": "PurchaseOrder",
-        "Company Code": "CompanyCode",
-        "Purchasing Org": "PurchasingOrganization",
-        "Purchasing Group": "PurchasingGroup",
-        "Vendor": "Supplier",
-        "Document Date": "PurchaseOrderDate",
-        "Currency": "DocumentCurrency",
-        "PO Type": "PurchaseOrderType",
-        "Payment Terms": "PaymentTerms",
-        "Incoterms": "IncotermsClassification",
-        "Item Number": "PurchaseOrderItem",
-        "Material": "Material",
-        "Short Text": "PurchaseOrderItemText",
-        "Plant": "Plant",
-        "Storage Location": "StorageLocation",
-        "Quantity": "OrderQuantity",
-        "UoM": "PurchaseOrderQuantityUnit",
-        "Net Price": "NetPriceAmount",
-        "Price Unit": "NetPriceQuantity",
-        "Delivery Date": "ScheduleLineDeliveryDate",
-        "Account Assignment": "AccountAssignmentCategory",
-        "Cost Center": "CostCenter",
-        "GL Account": "GLAccount"
-    };
+    "Purchase Order": "PurchaseOrder",
+    "Company Code": "CompanyCode",
+    "Purchasing Org": "PurchasingOrganization",
+    "Purchasing Group": "PurchasingGroup",
+    "Vendor": "Supplier",
+    "Document Date": "PurchaseOrderDate",
+    "Currency": "DocumentCurrency",
+    "PO Type": "PurchaseOrderType",
+    "Payment Terms": "PaymentTerms",
+    "Incoterms": "IncotermsClassification",
+    "Item Number": "PurchaseOrderItem",
+    "Material": "Material",
+    "Short Text": "PurchaseOrderItemText",
+    "Plant": "Plant",
+    "Storage Location": "StorageLocation",
+    "Quantity": "OrderQuantity",
+    "UoM": "PurchaseOrderQuantityUnit",
+    "Net Price": "NetPriceAmount",
+    "Price Unit": "NetPriceQuantity",
+    "Order Price Unit": "OrderPriceUnit",
+    "Delivery Date": "ScheduleLineDeliveryDate",
+    "Account Assignment": "AccountAssignmentCategory",
+    "Cost Center": "CostCenter",
+    "GL Account": "GLAccount"
+};
 
     var MANDATORY_COLUMNS = ["Company Code", "Vendor"];
     var NUMERIC_FIELDS    = ["OrderQuantity", "NetPriceAmount", "NetPriceQuantity", "PurchaseOrderItem"];
@@ -169,6 +170,103 @@ sap.ui.define([
             String(d.getMonth() + 1).padStart(2, "0") + "-" +
             String(d.getDate()).padStart(2, "0");
     }
+    function _friendlyFieldName(sField) {
+    var m = {
+        PurchaseOrder: "Purchase Order",
+        PurchaseOrderItem: "Item Number",
+        PurchaseOrderType: "PO Type",
+        CompanyCode: "Company Code",
+        PurchasingOrganization: "Purchasing Org",
+        PurchasingGroup: "Purchasing Group",
+        Supplier: "Vendor",
+        DocumentCurrency: "Currency",
+        PurchaseOrderDate: "Document Date",
+        PaymentTerms: "Payment Terms",
+        IncotermsClassification: "Incoterms",
+        IncotermsLocation1: "Incoterms Location 1",
+        Material: "Material",
+        PurchaseOrderItemText: "Short Text",
+        Plant: "Plant",
+        StorageLocation: "Storage Location",
+        OrderQuantity: "Quantity",
+        PurchaseOrderQuantityUnit: "UoM",
+        NetPriceAmount: "Net Price",
+        NetPriceQuantity: "Price Unit",
+        OrderPriceUnit: "Order Price Unit",
+        ScheduleLineDeliveryDate: "Delivery Date",
+        AccountAssignmentCategory: "Account Assignment",
+        CostCenter: "Cost Center",
+        GLAccount: "GL Account"
+    };
+    return m[sField] || sField || "—";
+}
+
+function _buildFixHint(sMsg, sField) {
+    sMsg = String(sMsg || "");
+
+    var mPair = sMsg.match(/Together with property '([^']+)' also property '([^']+)' needs to be provided/i);
+    if (mPair) {
+        return "Fill both '" + _friendlyFieldName(mPair[1]) + "' and '" + _friendlyFieldName(mPair[2]) + "' in the file.";
+    }
+
+    if (/Document contains no items/i.test(sMsg)) {
+        return "Add at least one item line for this PO in sheet '2 - PurchaseOrderItem'.";
+    }
+
+    if (/faulty items/i.test(sMsg)) {
+        return "Check Material, Plant, Quantity, UoM, Net Price, Price Unit, Order Price Unit, and Currency.";
+    }
+
+    if (/Item\s+\d{5}\s+not found in same bundle/i.test(sMsg)) {
+        return "Use the same Item Number in child sheets as the one used in the item sheet.";
+    }
+
+    if (/CSRF/i.test(sMsg) || /401/i.test(sMsg) || /403/i.test(sMsg)) {
+        return "This is not a file-content issue. Check communication user, password, and authorization.";
+    }
+
+    if (sField && sField !== "—") {
+        return "Check and correct column '" + sField + "' in the file.";
+    }
+
+    return "Check the values on this line and correct the field(s) mentioned by the error.";
+}
+
+function _normalizeBackendResult(r) {
+    var sMsg = r.userMessage || r.user_message || r.message || "Unknown error";
+    var sFieldRaw = r.sourceField || r.source_field || "";
+    var sField = sFieldRaw ? _friendlyFieldName(sFieldRaw) : "—";
+
+    if (sField === "—") {
+        var mPair = sMsg.match(/Together with property '([^']+)' also property '([^']+)' needs to be provided/i);
+        if (mPair) {
+            sField = _friendlyFieldName(mPair[1]) + " + " + _friendlyFieldName(mPair[2]);
+        } else {
+            var mSingle = sMsg.match(/Property '([^']+)'/i);
+            if (mSingle) {
+                sField = _friendlyFieldName(mSingle[1]);
+            } else if (/Document contains no items/i.test(sMsg)) {
+                sField = "Items";
+            } else if (/faulty items/i.test(sMsg)) {
+                sField = "Item data";
+            }
+        }
+    }
+
+    return {
+        success: !!r.success,
+        action: r.action || "PROCESS",
+        poInput: r.purchaseOrderInput || "(new)",
+        poCreated: r.purchaseOrderCreated || "",
+        sheet: r.sourceSheet || r.source_sheet || "—",
+        line: r.sourceLine || r.source_line || "—",
+        entity: r.sourceEntity || r.source_entity || "—",
+        item: r.sourceItem || r.source_item || "—",
+        field: sField,
+        error: sMsg,
+        fix: r.fixHint || r.fix_hint || _buildFixHint(sMsg, sField)
+    };
+}
 
     // ═══════════════════════════════════════════════════════════════
     // CSV PARSER
@@ -189,25 +287,39 @@ sap.ui.define([
     }
 
     function _parseCsv(sText) {
-        var aLines = sText.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
-        while (aLines.length && !aLines[aLines.length - 1].trim()) { aLines.pop(); }
-        if (aLines.length < 2) { throw new Error("File has fewer than 2 rows."); }
-        var aHeaders = _parseCsvLine(aLines[0]).map(function (h) { return h.trim(); });
-        var aRows = [];
-        for (var i = 1; i < aLines.length; i++) {
-            if (!aLines[i].trim()) { continue; }
-            var aVals = _parseCsvLine(aLines[i]);
-            var oRow = {}; var bEmpty = true;
-            aHeaders.forEach(function (sHdr, idx) {
-                var v = (aVals[idx] !== undefined ? aVals[idx] : "").trim();
-                oRow[sHdr] = v;
-                if (v) { bEmpty = false; }
-            });
-            if (!bEmpty) { aRows.push(oRow); }
+    var aLines = sText.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+    while (aLines.length && !aLines[aLines.length - 1].trim()) { aLines.pop(); }
+    if (aLines.length < 2) { throw new Error("File has fewer than 2 rows."); }
+
+    var aHeaders = _parseCsvLine(aLines[0]).map(function (h) { return h.trim(); });
+    var aRows = [];
+
+    for (var i = 1; i < aLines.length; i++) {
+        if (!aLines[i].trim()) { continue; }
+
+        var aVals = _parseCsvLine(aLines[i]);
+        var oRow = {};
+        var bEmpty = true;
+
+        aHeaders.forEach(function (sHdr, idx) {
+            var v = (aVals[idx] !== undefined ? aVals[idx] : "").trim();
+            oRow[sHdr] = v;
+            if (v) { bEmpty = false; }
+        });
+
+        if (!bEmpty) {
+            oRow.__source = {
+                sheet: "CSV",
+                line: i + 1,
+                entity: "Generic",
+                item: oRow["Item Number"] || ""
+            };
+            aRows.push(oRow);
         }
-        return aRows;
     }
 
+    return aRows;
+}
     // ═══════════════════════════════════════════════════════════════
     // SHEETJS LOADER
     // ═══════════════════════════════════════════════════════════════
@@ -251,63 +363,104 @@ sap.ui.define([
     // EXCEL PARSER  (reads the multi-sheet template)
     // ═══════════════════════════════════════════════════════════════
     function _parseExcel(oFile) {
-        return new Promise(function (resolve, reject) {
-            var oReader = new FileReader();
-            oReader.onload = function (e) {
-                try {
-                    var oData     = new Uint8Array(e.target.result);
-                    var oWorkbook = XLSX.read(oData, { type: "array", cellDates: true });
-                    var SHEET_MAP = {
-                        "1 - PurchaseOrder":     "PurchaseOrder",
-                        "2 - PurchaseOrderItem": "PurchaseOrderItem",
-                        "3 - ScheduleLine":      "ScheduleLine",
-                        "4 - AccountAssignment": "AccountAssignment",
-                        "5 - PONote":            "PONote",
-                        "6 - ItemNote":          "ItemNote",
-                        "7 - SupplierAddress":   "SupplierAddress"
-                    };
-                    var bIsTemplate = oWorkbook.SheetNames.some(function (n) { return SHEET_MAP.hasOwnProperty(n); });
-                    if (!bIsTemplate) {
-                        var oSheet  = oWorkbook.Sheets[oWorkbook.SheetNames[0]];
-                        var aGeneric = XLSX.utils.sheet_to_json(oSheet, { header: 1, defval: "", raw: false });
-                        if (!aGeneric || aGeneric.length < 2) { reject(new Error("File is empty or has no data rows.")); return; }
-                        resolve({ _generic: true, rows: aGeneric });
+    return new Promise(function (resolve, reject) {
+        var oReader = new FileReader();
+
+        oReader.onload = function (e) {
+            try {
+                var oData = new Uint8Array(e.target.result);
+                var oWorkbook = XLSX.read(oData, { type: "array", cellDates: true });
+
+                var SHEET_MAP = {
+                    "1 - PurchaseOrder": "PurchaseOrder",
+                    "2 - PurchaseOrderItem": "PurchaseOrderItem",
+                    "3 - ScheduleLine": "ScheduleLine",
+                    "4 - AccountAssignment": "AccountAssignment",
+                    "5 - PONote": "PONote",
+                    "6 - ItemNote": "ItemNote",
+                    "7 - SupplierAddress": "SupplierAddress"
+                };
+
+                var bIsTemplate = oWorkbook.SheetNames.some(function (n) {
+                    return SHEET_MAP.hasOwnProperty(n);
+                });
+
+                if (!bIsTemplate) {
+                    var oSheet = oWorkbook.Sheets[oWorkbook.SheetNames[0]];
+                    var aGeneric = XLSX.utils.sheet_to_json(oSheet, { header: 1, defval: "", raw: false });
+                    if (!aGeneric || aGeneric.length < 2) {
+                        reject(new Error("File is empty or has no data rows."));
                         return;
                     }
-                    // Row 4 (index 3) = SAP technical field names
-                    // Row 8+ (index 7+) = user data
-                    var HEADER_ROW_IDX = 3;
-                    var DATA_START_IDX = 7;
-                    var oResult = {}; var iTotalRows = 0;
-                    oWorkbook.SheetNames.forEach(function (sName) {
-                        var sKey = SHEET_MAP[sName];
-                        if (!sKey) { return; }
-                        var oSheet = oWorkbook.Sheets[sName];
-                        if (!oSheet) { return; }
-                        var aRaw = XLSX.utils.sheet_to_json(oSheet, { header: 1, defval: "", raw: false });
-                        var aHeaders = (aRaw[HEADER_ROW_IDX] || []).map(function (h) { return h ? String(h).trim() : ""; });
-                        var aRows = [];
-                        for (var i = DATA_START_IDX; i < aRaw.length; i++) {
-                            var aRow = aRaw[i] || {}; var oRow = {}; var bEmpty = true;
-                            for (var j = 0; j < aHeaders.length; j++) {
-                                if (!aHeaders[j]) { continue; }
-                                var sVal = String(aRow[j] || "").trim();
-                                oRow[aHeaders[j]] = sVal;
-                                if (sVal) { bEmpty = false; }
-                            }
-                            if (!bEmpty) { aRows.push(oRow); }
-                        }
-                        oResult[sKey] = aRows;
-                        iTotalRows   += aRows.length;
+                    resolve({ _generic: true, rows: aGeneric });
+                    return;
+                }
+
+                var HEADER_ROW_IDX = 3;
+                var DATA_START_IDX = 7;
+                var oResult = {};
+                var iTotalRows = 0;
+
+                oWorkbook.SheetNames.forEach(function (sName) {
+                    var sKey = SHEET_MAP[sName];
+                    if (!sKey) { return; }
+
+                    var oSheet = oWorkbook.Sheets[sName];
+                    if (!oSheet) { return; }
+
+                    var aRaw = XLSX.utils.sheet_to_json(oSheet, { header: 1, defval: "", raw: false });
+                    var aHeaders = (aRaw[HEADER_ROW_IDX] || []).map(function (h) {
+                        return h ? String(h).trim() : "";
                     });
-                    if (iTotalRows === 0) { reject(new Error("No data found. Fill in data from row 8 on each sheet.")); return; }
-                    resolve(oResult);
-                } catch (oErr) { reject(oErr); }
-            };
-            oReader.onerror = function () { reject(new Error("Could not read the file.")); };
-            oReader.readAsArrayBuffer(oFile);
-        });
-    }
+
+                    var aRows = [];
+
+                    for (var i = DATA_START_IDX; i < aRaw.length; i++) {
+                        var aRow = aRaw[i] || [];
+                        var oRow = {};
+                        var bEmpty = true;
+
+                        for (var j = 0; j < aHeaders.length; j++) {
+                            if (!aHeaders[j]) { continue; }
+
+                            var sVal = String(aRow[j] || "").trim();
+                            oRow[aHeaders[j]] = sVal;
+                            if (sVal) { bEmpty = false; }
+                        }
+
+                        if (!bEmpty) {
+                            oRow.__source = {
+                                sheet: sName,
+                                line: i + 1,
+                                entity: sKey,
+                                item: oRow.PurchaseOrderItem || ""
+                            };
+                            aRows.push(oRow);
+                        }
+                    }
+
+                    oResult[sKey] = aRows;
+                    iTotalRows += aRows.length;
+                });
+
+                if (iTotalRows === 0) {
+                    reject(new Error("No data found. Fill in data from row 8 on each sheet."));
+                    return;
+                }
+
+                resolve(oResult);
+            } catch (oErr) {
+                reject(oErr);
+            }
+        };
+
+        oReader.onerror = function () {
+            reject(new Error("Could not read the file."));
+        };
+
+        oReader.readAsArrayBuffer(oFile);
+    });
+}
 
     // ═══════════════════════════════════════════════════════════════
     // DOWNLOAD HELPERS
@@ -652,7 +805,10 @@ function _mapHeader(h) {
         purchaseOrderDate: _v(h.PurchaseOrderDate),
         paymentTerms: _v(h.PaymentTerms),
         incotermsClassification: _v(h.IncotermsClassification),
-        incotermsLocation1: _v(h.IncotermsLocation1)
+        incotermsLocation1: _v(h.IncotermsLocation1),
+        source_sheet: h.__source ? h.__source.sheet : "",
+        source_line: h.__source ? h.__source.line : 0,
+        source_item: h.__source ? h.__source.item : ""
     };
 }
 
@@ -661,8 +817,6 @@ function _mapItem(i) {
     var sNetPriceQty = _v(i.NetPriceQuantity);
     var sOrderPriceUnit = _v(i.OrderPriceUnit);
 
-    // If price quantity exists but OrderPriceUnit is empty,
-    // default it to the same unit as PurchaseOrderQuantityUnit.
     if (sNetPriceQty && !sOrderPriceUnit) {
         sOrderPriceUnit = sQtyUnit;
     }
@@ -676,13 +830,13 @@ function _mapItem(i) {
         purchaseOrderQuantityUnit: sQtyUnit,
         documentCurrency: _v(i.DocumentCurrency),
         netPriceAmount: _v(i.NetPriceAmount),
-
-        // DO NOT force "1" anymore
         netPriceQuantity: sNetPriceQty,
-
         orderPriceUnit: sOrderPriceUnit,
         accountAssignmentCategory: _v(i.AccountAssignmentCategory),
-        storageLocation: _v(i.StorageLocation)
+        storageLocation: _v(i.StorageLocation),
+        source_sheet: i.__source ? i.__source.sheet : "",
+        source_line: i.__source ? i.__source.line : 0,
+        source_item: i.__source ? i.__source.item : _v(i.PurchaseOrderItem)
     };
 }
 
@@ -693,7 +847,10 @@ function _mapScheduleLine(s) {
         scheduleLineDeliveryDate: _v(s.ScheduleLineDeliveryDate),
         scheduleLineOrderQuantity: _v(s.ScheduleLineOrderQuantity),
         purchaseOrderQuantityUnit: _v(s.PurchaseOrderQuantityUnit),
-        batch: _v(s.Batch)
+        batch: _v(s.Batch),
+        source_sheet: s.__source ? s.__source.sheet : "",
+        source_line: s.__source ? s.__source.line : 0,
+        source_item: s.__source ? s.__source.item : _v(s.PurchaseOrderItem)
     };
 }
 
@@ -704,7 +861,10 @@ function _mapAccountAssign(a) {
         costCenter: _v(a.CostCenter),
         glAccount: _v(a.GLAccount),
         documentCurrency: _v(a.DocumentCurrency),
-        purgDocNetAmount: _v(a.PurgDocNetAmount)
+        purgDocNetAmount: _v(a.PurgDocNetAmount),
+        source_sheet: a.__source ? a.__source.sheet : "",
+        source_line: a.__source ? a.__source.line : 0,
+        source_item: a.__source ? a.__source.item : _v(a.PurchaseOrderItem)
     };
 }
 
@@ -712,7 +872,10 @@ function _mapPONote(n) {
     return {
         textObjectType: _v(n.TextObjectType) || "F01",
         language: _v(n.Language) || "EN",
-        plainLongText: _v(n.PlainLongText)
+        plainLongText: _v(n.PlainLongText),
+        source_sheet: n.__source ? n.__source.sheet : "",
+        source_line: n.__source ? n.__source.line : 0,
+        source_item: n.__source ? n.__source.item : ""
     };
 }
 
@@ -721,7 +884,10 @@ function _mapItemNote(n) {
         purchaseOrderItem: _v(n.PurchaseOrderItem),
         textObjectType: _v(n.TextObjectType) || "F02",
         language: _v(n.Language) || "EN",
-        plainLongText: _v(n.PlainLongText)
+        plainLongText: _v(n.PlainLongText),
+        source_sheet: n.__source ? n.__source.sheet : "",
+        source_line: n.__source ? n.__source.line : 0,
+        source_item: n.__source ? n.__source.item : _v(n.PurchaseOrderItem)
     };
 }
 function _bundleHasItem(oBundle, sItemNo) {
@@ -850,7 +1016,10 @@ function _onRowsParsed(aRaw, sFileName, oView, oController) {
         return;
     }
 
-    var aHeaders = Object.keys(aRaw[0]);
+    var aHeaders = Object.keys(aRaw[0]).filter(function (k) {
+        return k !== "__source";
+    });
+
     var aMissing = MANDATORY_COLUMNS.filter(function (c) {
         return aHeaders.indexOf(c) === -1;
     });
@@ -876,6 +1045,15 @@ function _onRowsParsed(aRaw, sFileName, oView, oController) {
             var v = oRow[sCol];
             oRec[COLUMN_MAP[sCol]] = (v !== undefined && v !== null) ? String(v).trim() : "";
         });
+
+        if (oRow.__source) {
+            oRec.__source = {
+                sheet: oRow.__source.sheet || "CSV",
+                line: oRow.__source.line || 0,
+                entity: oRow.__source.entity || "Generic",
+                item: oRow.__source.item || oRec.PurchaseOrderItem || ""
+            };
+        }
 
         DATE_FIELDS.forEach(function (f) {
             if (oRec[f]) {
@@ -907,7 +1085,6 @@ function _onRowsParsed(aRaw, sFileName, oView, oController) {
         var sNetPriceQty = r.NetPriceQuantity || "";
         var sOrderPriceUnit = r.OrderPriceUnit || "";
 
-        // Only default OrderPriceUnit if NetPriceQuantity is already provided
         if (sNetPriceQty && !sOrderPriceUnit) {
             sOrderPriceUnit = sQtyUnit;
         }
@@ -923,7 +1100,8 @@ function _onRowsParsed(aRaw, sFileName, oView, oController) {
             PurchaseOrderDate: r.PurchaseOrderDate || "",
             PaymentTerms: r.PaymentTerms || "",
             IncotermsClassification: r.IncotermsClassification || "",
-            IncotermsLocation1: r.IncotermsLocation1 || ""
+            IncotermsLocation1: r.IncotermsLocation1 || "",
+            __source: r.__source || null
         });
 
         oResult.PurchaseOrderItem.push({
@@ -939,7 +1117,8 @@ function _onRowsParsed(aRaw, sFileName, oView, oController) {
             NetPriceQuantity: sNetPriceQty,
             OrderPriceUnit: sOrderPriceUnit,
             AccountAssignmentCategory: r.AccountAssignmentCategory || "",
-            StorageLocation: r.StorageLocation || ""
+            StorageLocation: r.StorageLocation || "",
+            __source: r.__source || null
         });
 
         if (r.ScheduleLineDeliveryDate) {
@@ -948,7 +1127,8 @@ function _onRowsParsed(aRaw, sFileName, oView, oController) {
                 PurchaseOrderItem: r.PurchaseOrderItem || "00010",
                 ScheduleLine: "0001",
                 ScheduleLineDeliveryDate: r.ScheduleLineDeliveryDate,
-                ScheduleLineOrderQuantity: r.OrderQuantity || ""
+                ScheduleLineOrderQuantity: r.OrderQuantity || "",
+                __source: r.__source || null
             });
         }
 
@@ -958,7 +1138,8 @@ function _onRowsParsed(aRaw, sFileName, oView, oController) {
                 PurchaseOrderItem: r.PurchaseOrderItem || "00010",
                 AccountAssignmentNumber: "01",
                 CostCenter: r.CostCenter || "",
-                GLAccount: r.GLAccount || ""
+                GLAccount: r.GLAccount || "",
+                __source: r.__source || null
             });
         }
     });
@@ -1137,32 +1318,11 @@ function _sendToBackend(oResult, sFileName, oView) {
     .then(function (oData) {
         _closeProgressDlg();
 
-        var aResults = oData.results || [];
-        var aSuccess = aResults.filter(function (r) { return !!r.success; });
+        var aResults = (oData.results || []).map(_normalizeBackendResult);
+        var aSuccess = aResults.filter(function (r) { return r.success; });
         var aFailed = aResults.filter(function (r) { return !r.success; });
 
-        if (!aFailed.length) {
-            var sMsg = aSuccess.map(function (r) {
-                return "• " + (r.action || "PROCESS") + ": PO " +
-                    (r.purchaseOrderCreated || r.purchaseOrderInput || "(new)");
-            }).join("\n");
-
-            MessageBox.success(
-                aSuccess.length + " PO(s) processed successfully:\n\n" + sMsg
-            );
-        } else {
-            _openResultDialog(
-                aSuccess.length,
-                aFailed.map(function (r) {
-                    return {
-                        poNumber: r.purchaseOrderInput || "(new)",
-                        row: "—",
-                        error: r.message || "Unknown error"
-                    };
-                }),
-                oView
-            );
-        }
+        _openResultDialog(aSuccess, aFailed, oView);
 
         var oModel = oView ? oView.getModel() : null;
         if (oModel) {
@@ -1177,31 +1337,175 @@ function _sendToBackend(oResult, sFileName, oView) {
     // ═══════════════════════════════════════════════════════════════
     // RESULT DIALOG  (partial success / failures)
     // ═══════════════════════════════════════════════════════════════
-    function _openResultDialog(iSuccess, aFailed, oView) {
-        var oList = new List({ showNoData: false });
-        aFailed.forEach(function (f) {
-            oList.addItem(new StandardListItem({
-                title: "PO: " + (f.poNumber || "(new)"),
-                description: f.error,
-                icon: "sap-icon://error"
-            }));
+   function _openResultDialog(aSuccess, aFailed, oView) {
+    var oModel = new JSONModel({
+        successRows: aSuccess || [],
+        failedRows: aFailed || [],
+        successCount: (aSuccess || []).length,
+        failedCount: (aFailed || []).length
+    });
+
+    function makeSuccessTable() {
+        var oTable = new MTable({
+            growing: true,
+            growingScrollToLoad: true,
+            fixedLayout: false,
+            width: "100%",
+            columns: [
+                new Column({ header: new Label({ text: "Status" }), width: "8rem" }),
+                new Column({ header: new Label({ text: "Action" }), width: "8rem" }),
+                new Column({ header: new Label({ text: "Input PO" }), width: "10rem" }),
+                new Column({ header: new Label({ text: "Created / Updated PO" }), width: "12rem" }),
+                new Column({ header: new Label({ text: "Sheet" }), width: "12rem" }),
+                new Column({ header: new Label({ text: "Line" }), width: "7rem" })
+            ]
         });
-        var oDialog = new Dialog({
-            title: "Upload Complete — " + aFailed.length + " Failed",
-            contentWidth: "500px", type: "Message", state: "Warning",
-            content: [new VBox({ items: [
-                new HBox({ justifyContent: "SpaceBetween", width: "100%", items: [
-                    new ObjectStatus({ text: iSuccess + " succeeded", state: "Success",  icon: "sap-icon://accept" }),
-                    new ObjectStatus({ text: aFailed.length + " failed", state: "Error", icon: "sap-icon://error" })
-                ]}),
-                new ScrollContainer({ height: "200px", vertical: true, content: [oList] })
-            ]})],
-            beginButton: new Button({ type: "Emphasized", text: "Close", press: function () { oDialog.close(); } }),
-            afterClose: function () { oDialog.destroy(); }
+
+        oTable.setModel(oModel);
+
+        oTable.bindItems({
+            path: "/successRows",
+            template: new ColumnListItem({
+                cells: [
+                    new ObjectStatus({ text: "SUCCESS", state: "Success", icon: "sap-icon://accept" }),
+                    new Text({ text: "{action}" }),
+                    new Text({ text: "{poInput}" }),
+                    new Text({ text: "{poCreated}" }),
+                    new Text({ text: "{sheet}" }),
+                    new Text({ text: "{line}" })
+                ]
+            })
         });
-        if (oView) { oView.addDependent(oDialog); }
-        oDialog.open();
+
+        return oTable;
     }
+
+    function makeFailedTable() {
+        var oTable = new MTable({
+            growing: true,
+            growingScrollToLoad: true,
+            fixedLayout: false,
+            width: "100%",
+            columns: [
+                new Column({ header: new Label({ text: "Status" }), width: "8rem" }),
+                new Column({ header: new Label({ text: "Input PO" }), width: "10rem" }),
+                new Column({ header: new Label({ text: "Sheet" }), width: "12rem" }),
+                new Column({ header: new Label({ text: "Line" }), width: "7rem" }),
+                new Column({ header: new Label({ text: "Entity" }), width: "10rem" }),
+                new Column({ header: new Label({ text: "Item" }), width: "8rem" }),
+                new Column({ header: new Label({ text: "Field" }), width: "12rem" }),
+                new Column({ header: new Label({ text: "Error" }), width: "24rem" }),
+                new Column({ header: new Label({ text: "What user must do" }), width: "24rem" })
+            ]
+        });
+
+        oTable.setModel(oModel);
+
+        oTable.bindItems({
+            path: "/failedRows",
+            template: new ColumnListItem({
+                cells: [
+                    new ObjectStatus({ text: "FAILED", state: "Error", icon: "sap-icon://error" }),
+                    new Text({ text: "{poInput}" }),
+                    new Text({ text: "{sheet}" }),
+                    new Text({ text: "{line}" }),
+                    new Text({ text: "{entity}" }),
+                    new Text({ text: "{item}" }),
+                    new Text({ text: "{field}" }),
+                    new Text({ text: "{error}", wrapping: true }),
+                    new Text({ text: "{fix}", wrapping: true })
+                ]
+            })
+        });
+
+        return oTable;
+    }
+
+    var oDialog = new Dialog({
+        title: "PO Upload Report",
+        stretch: true,
+        resizable: true,
+        draggable: true,
+        contentWidth: "100%",
+        contentHeight: "100%",
+        content: [
+            new VBox({
+                width: "100%",
+                items: [
+                    new HBox({
+                        justifyContent: "SpaceBetween",
+                        width: "100%",
+                        items: [
+                            new ObjectStatus({
+                                text: "{/successCount} succeeded",
+                                state: "Success",
+                                icon: "sap-icon://accept"
+                            }),
+                            new ObjectStatus({
+                                text: "{/failedCount} failed",
+                                state: "{= ${/failedCount} > 0 ? 'Error' : 'None' }",
+                                icon: "sap-icon://error"
+                            })
+                        ]
+                    }),
+                    new sap.m.MessageStrip({
+                        text: "Review the results below. Green lines were processed successfully. Red lines contain the exact issue and what the user must correct in the file.",
+                        type: "Information",
+                        showIcon: true
+                    }),
+                    new sap.m.IconTabBar({
+                        expandable: false,
+                        items: [
+                            new sap.m.IconTabFilter({
+                                text: "Successful",
+                                count: "{/successCount}",
+                                icon: "sap-icon://accept",
+                                content: [
+                                    new ScrollContainer({
+                                        height: "78vh",
+                                        vertical: true,
+                                        horizontal: true,
+                                        content: [makeSuccessTable()]
+                                    })
+                                ]
+                            }),
+                            new sap.m.IconTabFilter({
+                                text: "Failed",
+                                count: "{/failedCount}",
+                                icon: "sap-icon://error",
+                                content: [
+                                    new ScrollContainer({
+                                        height: "78vh",
+                                        vertical: true,
+                                        horizontal: true,
+                                        content: [makeFailedTable()]
+                                    })
+                                ]
+                            })
+                        ]
+                    })
+                ]
+            })
+        ],
+        beginButton: new Button({
+            type: "Emphasized",
+            text: "Close",
+            press: function () {
+                oDialog.close();
+            }
+        }),
+        afterClose: function () {
+            oDialog.destroy();
+        }
+    });
+
+    oDialog.setModel(oModel);
+
+    if (oView) {
+        oView.addDependent(oDialog);
+    }
+    oDialog.open();
+}
 
     // ═══════════════════════════════════════════════════════════════
     // HISTORY PAGE — fetches GET /zhttp_po_upload?action=history
