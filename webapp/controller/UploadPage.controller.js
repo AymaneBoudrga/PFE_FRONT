@@ -1,11 +1,13 @@
 sap.ui.define([
     "sap/ui/core/mvc/Controller",
     "sap/m/MessageToast",
-    "com/universap/po/purchaseorderpfe/util/UploadService"
+    "com/universap/po/purchaseorderpfe/util/UploadService",
+    "com/universap/po/purchaseorderpfe/util/PreviewModelBuilder"
 ], function (
     Controller,
     MessageToast,
-    UploadService
+    UploadService,
+    PreviewModelBuilder
 ) {
     "use strict";
 
@@ -241,6 +243,47 @@ sap.ui.define([
 
         onBrowseFile: function () {
             this._openFilePicker();
+        },
+
+        onToggleTheme: function () {
+            this.getOwnerComponent().toggleThemeMode();
+        },
+
+        _refreshPreviewTabAtPath: function (sTabPath) {
+            var oModel = this._model();
+            var oTab = oModel.getProperty(sTabPath);
+
+            if (!oTab) {
+                return;
+            }
+
+            oModel.setProperty(sTabPath, PreviewModelBuilder.refreshTab(oTab));
+        },
+
+        onPreviewSearch: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+            var sTabPath;
+
+            if (!oContext) {
+                return;
+            }
+
+            sTabPath = oContext.getPath();
+            this._set(sTabPath + "/searchQuery", oEvent.getParameter("newValue") || "");
+            this._refreshPreviewTabAtPath(sTabPath);
+        },
+
+        onPreviewFilterColumn: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+            var sTabPath;
+
+            if (!oContext) {
+                return;
+            }
+
+            sTabPath = oContext.getPath();
+            this._set(sTabPath + "/filterKey", oEvent.getParameter("selectedItem").getKey());
+            this._refreshPreviewTabAtPath(sTabPath);
         },
 
         onImportFile: function () {

@@ -6,9 +6,22 @@
 
     <Page
         id="historyPage"
-        title="Upload History"
-        showNavButton="true"
-        navButtonPress=".onNavBack">
+        showNavButton="false">
+        <customHeader>
+            <Bar>
+                <contentLeft>
+                    <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" />
+                    <Title text="Upload History" />
+                </contentLeft>
+                <contentRight>
+                    <Button
+                        text="{ui>/themeButtonText}"
+                        type="Transparent"
+                        tooltip="{ui>/themeButtonTooltip}"
+                        press=".onToggleTheme" />
+                </contentRight>
+            </Bar>
+        </customHeader>
         <content>
             <VBox class="sapUiResponsiveContentPadding historyPageContent">
                 <HBox

@@ -4,6 +4,8 @@ sap.ui.define([
 ], function (UIComponent, JSONModel) {
     "use strict";
 
+    var THEME_STORAGE_KEY = "universap-po-upload-theme";
+
     var UPLOAD_INITIAL_STATE = {
         importName: "",
         selectedFileName: "",
@@ -37,20 +39,57 @@ sap.ui.define([
         messageText: ""
     };
 
+    var UI_INITIAL_STATE = {
+        themeMode: "light",
+        themeButtonText: "☾ Dark",
+        themeButtonTooltip: "Switch to dark mode",
+        themeButtonIcon: ""
+    };
+
     return UIComponent.extend("com.universap.po.purchaseorderpfe.Component", {
         metadata: {
             manifest: "json"
         },
 
         init: function () {
+            var sSavedTheme;
+
             UIComponent.prototype.init.apply(this, arguments);
             this.setModel(new JSONModel(Object.assign({}, UPLOAD_INITIAL_STATE)), "upload");
             this.setModel(new JSONModel(Object.assign({}, HISTORY_INITIAL_STATE)), "history");
+            this.setModel(new JSONModel(Object.assign({}, UI_INITIAL_STATE)), "ui");
+            sSavedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+            this.applyThemeMode(sSavedTheme === "dark" ? "dark" : "light");
             this.getRouter().initialize();
         },
 
         getUploadInitialState: function () {
             return Object.assign({}, UPLOAD_INITIAL_STATE);
+        },
+
+        applyThemeMode: function (sMode) {
+            var bDark = sMode === "dark";
+            var oUiModel = this.getModel("ui");
+            var oBody = document.body;
+
+            if (oBody) {
+                oBody.classList.remove("universap-theme-light", "universap-theme-dark");
+                oBody.classList.add(bDark ? "universap-theme-dark" : "universap-theme-light");
+            }
+
+            oUiModel.setData({
+                themeMode: bDark ? "dark" : "light",
+                themeButtonText: bDark ? "☀ Light" : "☾ Dark",
+                themeButtonTooltip: bDark ? "Switch to light mode" : "Switch to dark mode",
+                themeButtonIcon: ""
+            });
+
+            window.localStorage.setItem(THEME_STORAGE_KEY, bDark ? "dark" : "light");
+        },
+
+        toggleThemeMode: function () {
+            var sCurrent = this.getModel("ui").getProperty("/themeMode");
+            this.applyThemeMode(sCurrent === "dark" ? "light" : "dark");
         }
     });
 });

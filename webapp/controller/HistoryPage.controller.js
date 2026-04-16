@@ -95,6 +95,10 @@ sap.ui.define([
             });
         },
 
+        onToggleTheme: function () {
+            this.getOwnerComponent().toggleThemeMode();
+        },
+
         onNavBack: function () {
             var oHistory = History.getInstance();
             var sPreviousHash = oHistory.getPreviousHash();
