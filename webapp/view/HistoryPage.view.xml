@@ -19,6 +19,7 @@
                         type="Transparent"
                         tooltip="{ui>/themeButtonTooltip}"
                         press=".onToggleTheme" />
+                    <Button text="Purchase Orders" type="Transparent" press=".onShowPurchaseOrders" />
                 </contentRight>
             </Bar>
         </customHeader>

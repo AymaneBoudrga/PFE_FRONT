@@ -19,6 +19,7 @@
                         type="Transparent"
                         tooltip="{ui>/themeButtonTooltip}"
                         press=".onToggleTheme" />
+                    <Button text="Purchase Orders" type="Transparent" press=".onShowPurchaseOrders" />
                 </contentRight>
             </Bar>
         </customHeader>
@@ -69,6 +70,12 @@
                             <Text text="{history>/selectedSession/purchaseOrderInput}" />
                             <Label text="Result PO" class="sapUiSmallMarginTop" />
                             <Text text="{history>/selectedSession/purchaseOrderResult}" />
+                            <Button
+                                text="Open Purchase Order Details"
+                                type="Transparent"
+                                press=".onOpenPurchaseOrder"
+                                visible="{= !!${history>/selectedSession/purchaseOrderResult} || !!${history>/selectedSession/purchaseOrderInput} }"
+                                class="sapUiSmallMarginTop" />
                         </VBox>
 
                         <Title text="Message" level="H5" class="sapUiSmallMarginBottom" />

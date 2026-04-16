@@ -17,6 +17,7 @@
                         type="Transparent"
                         tooltip="{ui>/themeButtonTooltip}"
                         press=".onToggleTheme" />
+                    <Button text="Purchase Orders" type="Transparent" press=".onShowPurchaseOrders" />
                     <Button text="Download Template" type="Transparent" press=".onDownloadTemplate" />
                     <Button text="Upload History" type="Transparent" press=".onShowHistory" />
                 </contentRight>
@@ -210,7 +211,7 @@
                                                 </Column>
                                             </columns>
                                             <items>
-                                                <ColumnListItem vAlign="Top">
+                                                <ColumnListItem vAlign="Top" type="{= ${upload>hasPoDetails} ? 'Navigation' : 'Inactive' }" press=".onOpenProcessedPurchaseOrder">
                                                     <cells>
                                                         <Text text="{upload>action}" />
                                                         <Text text="{upload>poInput}" />

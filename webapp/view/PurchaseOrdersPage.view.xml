@@ -1,0 +1,148 @@
+<mvc:View
+    controllerName="com.universap.po.purchaseorderpfe.controller.PurchaseOrdersPage"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+    displayBlock="true">
+
+    <Page id="purchaseOrdersPage" showNavButton="false">
+        <customHeader>
+            <Bar>
+                <contentLeft>
+                    <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" />
+                    <Title text="Purchase Orders" />
+                </contentLeft>
+                <contentRight>
+                    <Button
+                        text="{ui>/themeButtonText}"
+                        type="Transparent"
+                        tooltip="{ui>/themeButtonTooltip}"
+                        press=".onToggleTheme" />
+                </contentRight>
+            </Bar>
+        </customHeader>
+
+        <content>
+            <VBox class="sapUiResponsiveContentPadding historyPageContent">
+                <HBox
+                    wrap="Wrap"
+                    justifyContent="SpaceBetween"
+                    alignItems="Center"
+                    class="historyHeaderRow sapUiSmallMarginBottom">
+                    <VBox class="historyIntroBlock">
+                        <Title text="Latest purchase orders" level="H2" />
+                        <Text text="Browse purchase orders, filter them quickly, and open a full inline detail page for each one." class="uploadPageSub" />
+                    </VBox>
+                    <Button text="Refresh" icon="sap-icon://refresh" type="Transparent" press=".onRefresh" />
+                </HBox>
+
+                <VBox class="uploadShellCard sapUiMediumMarginBottom">
+                    <HBox wrap="Wrap" class="purchaseOrderFilterRow sapUiSmallMarginBottom">
+                        <SearchField
+                            width="20rem"
+                            value="{purchaseOrders>/filters/search}"
+                            liveChange=".onSearch"
+                            placeholder="Search by PO, supplier, org, group, creator, or currency" />
+                        <Input
+                            width="11rem"
+                            value="{purchaseOrders>/filters/companyCode}"
+                            liveChange=".onFilterChange"
+                            placeholder="Company Code" />
+                        <Input
+                            width="11rem"
+                            value="{purchaseOrders>/filters/supplier}"
+                            liveChange=".onFilterChange"
+                            placeholder="Supplier" />
+                        <Select
+                            width="12rem"
+                            selectedKey="{purchaseOrders>/filters/orderType}"
+                            change=".onFilterChange">
+                            <items>
+                                <core:Item key="" text="All Types" />
+                                <core:Item key="NB" text="NB" />
+                                <core:Item key="FO" text="FO" />
+                                <core:Item key="UB" text="UB" />
+                            </items>
+                        </Select>
+                        <Select
+                            width="15rem"
+                            selectedKey="{purchaseOrders>/sortKey}"
+                            change=".onSortChange">
+                            <items>
+                                <core:Item key="changedDesc" text="Latest updated first" />
+                                <core:Item key="createdDesc" text="Latest created first" />
+                                <core:Item key="poDesc" text="Highest PO first" />
+                                <core:Item key="poAsc" text="Lowest PO first" />
+                            </items>
+                        </Select>
+                        <Button text="Clear Filters" type="Transparent" press=".onClearFilters" />
+                    </HBox>
+
+                    <ObjectStatus
+                        text="{purchaseOrders>/summaryText}"
+                        state="Information"
+                        icon="sap-icon://sort"
+                        class="sapUiSmallMarginBottom" />
+
+                    <Table
+                        id="purchaseOrdersTable"
+                        growing="true"
+                        growingScrollToLoad="true"
+                        growingThreshold="20"
+                        items="{ path: '/PurchaseOrder' }"
+                        noDataText="No purchase orders found."
+                        class="historyTable">
+                        <columns>
+                            <Column width="9rem">
+                                <Text text="PO Number" />
+                            </Column>
+                            <Column minScreenWidth="Tablet" demandPopin="true">
+                                <Text text="Type" />
+                            </Column>
+                            <Column minScreenWidth="Tablet" demandPopin="true">
+                                <Text text="Supplier" />
+                            </Column>
+                            <Column minScreenWidth="Tablet" demandPopin="true">
+                                <Text text="Company Code" />
+                            </Column>
+                            <Column minScreenWidth="Tablet" demandPopin="true">
+                                <Text text="Purchasing Org" />
+                            </Column>
+                            <Column minScreenWidth="Desktop" demandPopin="true">
+                                <Text text="Purchasing Group" />
+                            </Column>
+                            <Column minScreenWidth="Tablet" demandPopin="true">
+                                <Text text="Created By" />
+                            </Column>
+                            <Column minScreenWidth="Tablet" demandPopin="true">
+                                <Text text="PO Date" />
+                            </Column>
+                            <Column minScreenWidth="Desktop" demandPopin="true">
+                                <Text text="Last Updated" />
+                            </Column>
+                            <Column width="7rem" minScreenWidth="Tablet" demandPopin="true">
+                                <Text text="Currency" />
+                            </Column>
+                        </columns>
+                        <items>
+                            <ColumnListItem vAlign="Top" type="Navigation" press=".onOpenPurchaseOrder">
+                                <cells>
+                                    <ObjectIdentifier title="{PurchaseOrder}" text="{PurchaseOrderType}" />
+                                    <Text text="{PurchaseOrderType}" />
+                                    <Text text="{Supplier}" />
+                                    <Text text="{CompanyCode}" />
+                                    <Text text="{PurchasingOrganization}" />
+                                    <Text text="{PurchasingGroup}" />
+                                    <Text text="{CreatedByUser}" />
+                                    <Text text="{PurchaseOrderDate}" />
+                                    <Text text="{LastChangeDateTime}" />
+                                    <Text text="{DocumentCurrency}" />
+                                </cells>
+                            </ColumnListItem>
+                        </items>
+                    </Table>
+                </VBox>
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

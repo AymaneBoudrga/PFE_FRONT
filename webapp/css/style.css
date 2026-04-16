@@ -122,8 +122,19 @@
 
 .uploadActionRow,
 .historyStatusRow,
-.uploadResultStatusRow {
+.uploadResultStatusRow,
+.purchaseOrderFilterRow {
     gap: 0.5rem;
+}
+
+.purchaseOrderDetailGrid {
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.purchaseOrderDetailCard {
+    flex: 1 1 24rem;
+    min-width: 18rem;
 }
 
 .uploadPreviewFilterRow {
@@ -173,6 +184,12 @@
     cursor: pointer;
     text-align: center;
     transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.uploadDropZone .sapUiIcon,
+.uploadDropZone .sapMTitle,
+.uploadDropZone .sapMText {
+    pointer-events: none;
 }
 
 .uploadDropZone:hover {

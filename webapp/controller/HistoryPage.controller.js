@@ -99,6 +99,10 @@ sap.ui.define([
             this.getOwnerComponent().toggleThemeMode();
         },
 
+        onShowPurchaseOrders: function () {
+            this.getOwnerComponent().getRouter().navTo("purchaseOrders");
+        },
+
         onNavBack: function () {
             var oHistory = History.getInstance();
             var sPreviousHash = oHistory.getPreviousHash();

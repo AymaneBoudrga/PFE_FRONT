@@ -120,6 +120,16 @@
           "name": "historyDetail",
           "pattern": "history/session/{sessionKey}",
           "target": "historyDetail"
+        },
+        {
+          "name": "purchaseOrders",
+          "pattern": "purchase-orders",
+          "target": "purchaseOrders"
+        },
+        {
+          "name": "purchaseOrderDetail",
+          "pattern": "purchase-orders/{purchaseOrderId}",
+          "target": "purchaseOrderDetail"
         }
       ],
       "targets": {
@@ -134,6 +144,14 @@
         "historyDetail": {
           "viewName": "HistoryDetailPage",
           "viewId": "HistoryDetailPage"
+        },
+        "purchaseOrders": {
+          "viewName": "PurchaseOrdersPage",
+          "viewId": "PurchaseOrdersPage"
+        },
+        "purchaseOrderDetail": {
+          "viewName": "PurchaseOrderDetailPage",
+          "viewId": "PurchaseOrderDetailPage"
         }
       }
     }

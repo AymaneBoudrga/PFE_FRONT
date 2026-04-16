@@ -35,9 +35,16 @@ sap.ui.define([
 
         _resetUploadState: function () {
             var oInitialState = this.getOwnerComponent().getUploadInitialState();
+            var that = this;
+
             this._selectedFile = null;
             this._parsedPayload = null;
             this._model().setData(oInitialState);
+
+            // The empty drop zone is rendered again after reset, so we rebind native drag events.
+            setTimeout(function () {
+                that._attachDropZoneEvents();
+            }, 0);
         },
 
         _formatFileSize: function (iSize) {
@@ -58,7 +65,7 @@ sap.ui.define([
             var oDropZone = this.byId("dropZone");
             var oDomRef = oDropZone && oDropZone.getDomRef();
 
-            if (!oDomRef || this._dropZoneDomRef === oDomRef) {
+            if (!oDropZone || !oDomRef || this._dropZoneDomRef === oDomRef) {
                 return;
             }
 
@@ -70,26 +77,71 @@ sap.ui.define([
             this._boundDragLeave = this._onDragLeave.bind(this);
             this._boundDrop = this._onDrop.bind(this);
             this._boundZoneClick = this.onBrowseFile.bind(this);
+            this._boundDocumentDragOver = this._preventWindowDrop.bind(this);
+            this._boundDocumentDrop = this._preventWindowDrop.bind(this);
 
+            oDomRef.addEventListener("click", this._boundZoneClick);
             oDomRef.addEventListener("dragenter", this._boundDragEnter);
             oDomRef.addEventListener("dragover", this._boundDragOver);
             oDomRef.addEventListener("dragleave", this._boundDragLeave);
             oDomRef.addEventListener("drop", this._boundDrop);
-            oDomRef.addEventListener("click", this._boundZoneClick);
+
+            document.addEventListener("dragover", this._boundDocumentDragOver);
+            document.addEventListener("drop", this._boundDocumentDrop);
         },
 
         _detachDropZoneEvents: function () {
-            if (!this._dropZoneDomRef) {
+            if (this._dropZoneDomRef) {
+                this._dropZoneDomRef.removeEventListener("click", this._boundZoneClick);
+                this._dropZoneDomRef.removeEventListener("dragenter", this._boundDragEnter);
+                this._dropZoneDomRef.removeEventListener("dragover", this._boundDragOver);
+                this._dropZoneDomRef.removeEventListener("dragleave", this._boundDragLeave);
+                this._dropZoneDomRef.removeEventListener("drop", this._boundDrop);
+            }
+
+            if (this._boundDocumentDragOver) {
+                document.removeEventListener("dragover", this._boundDocumentDragOver);
+            }
+
+            if (this._boundDocumentDrop) {
+                document.removeEventListener("drop", this._boundDocumentDrop);
+            }
+
+            this._dropZoneDomRef = null;
+            this._boundDocumentDragOver = null;
+            this._boundDocumentDrop = null;
+        },
+
+        _preventWindowDrop: function (oEvent) {
+            if (this._hasFilePayload(oEvent)) {
+                oEvent.preventDefault();
+            }
+        },
+
+        _setDropZoneHighlight: function (bActive) {
+            var oDropZone = this.byId("dropZone");
+
+            if (!oDropZone) {
                 return;
             }
 
-            this._dropZoneDomRef.removeEventListener("dragenter", this._boundDragEnter);
-            this._dropZoneDomRef.removeEventListener("dragover", this._boundDragOver);
-            this._dropZoneDomRef.removeEventListener("dragleave", this._boundDragLeave);
-            this._dropZoneDomRef.removeEventListener("drop", this._boundDrop);
-            this._dropZoneDomRef.removeEventListener("click", this._boundZoneClick);
+            if (bActive) {
+                oDropZone.addStyleClass("uploadDropZoneActive");
+                return;
+            }
 
-            this._dropZoneDomRef = null;
+            oDropZone.removeStyleClass("uploadDropZoneActive");
+        },
+
+        _hasFilePayload: function (oEvent) {
+            var oDataTransfer = oEvent && oEvent.dataTransfer;
+            var aTypes = oDataTransfer && oDataTransfer.types;
+
+            if (!aTypes) {
+                return false;
+            }
+
+            return Array.prototype.indexOf.call(aTypes, "Files") > -1;
         },
 
         _setStatus: function (sType, sText, bVisible) {
@@ -181,10 +233,14 @@ sap.ui.define([
 
         _normalizeResultRows: function (aRows) {
             return (aRows || []).map(function (oRow) {
+                var sPoNumber = oRow.poCreated || oRow.poInput || "";
+
                 return {
                     action: oRow.action || "PROCESS",
                     poInput: oRow.poInput || "(new)",
                     poCreated: oRow.poCreated || "",
+                    poNumber: sPoNumber,
+                    hasPoDetails: !!sPoNumber,
                     sheet: oRow.sheet || "Not provided",
                     line: oRow.line || "Not provided",
                     field: oRow.field || "Not provided",
@@ -213,27 +269,45 @@ sap.ui.define([
         },
 
         _onDragEnter: function (oEvent) {
+            if (!this._hasFilePayload(oEvent)) {
+                return;
+            }
             oEvent.preventDefault();
-            this.byId("dropZone").addStyleClass("uploadDropZoneActive");
+            this._setDropZoneHighlight(true);
         },
 
         _onDragOver: function (oEvent) {
+            if (!this._hasFilePayload(oEvent)) {
+                return;
+            }
             oEvent.preventDefault();
-            this.byId("dropZone").addStyleClass("uploadDropZoneActive");
+            oEvent.stopPropagation();
+            if (oEvent.dataTransfer) {
+                oEvent.dataTransfer.dropEffect = "copy";
+            }
+            this._setDropZoneHighlight(true);
         },
 
         _onDragLeave: function (oEvent) {
-            if (oEvent.currentTarget.contains(oEvent.relatedTarget)) {
+            if (!this._hasFilePayload(oEvent)) {
                 return;
             }
-            this.byId("dropZone").removeStyleClass("uploadDropZoneActive");
+            if (oEvent.relatedTarget && this._dropZoneDomRef && this._dropZoneDomRef.contains(oEvent.relatedTarget)) {
+                return;
+            }
+            this._setDropZoneHighlight(false);
         },
 
         _onDrop: function (oEvent) {
             var oFile;
 
+            if (!this._hasFilePayload(oEvent)) {
+                return;
+            }
+
             oEvent.preventDefault();
-            this.byId("dropZone").removeStyleClass("uploadDropZoneActive");
+            oEvent.stopPropagation();
+            this._setDropZoneHighlight(false);
             oFile = oEvent.dataTransfer && oEvent.dataTransfer.files && oEvent.dataTransfer.files[0];
 
             if (oFile) {
@@ -247,6 +321,10 @@ sap.ui.define([
 
         onToggleTheme: function () {
             this.getOwnerComponent().toggleThemeMode();
+        },
+
+        onShowPurchaseOrders: function () {
+            this.getOwnerComponent().getRouter().navTo("purchaseOrders");
         },
 
         _refreshPreviewTabAtPath: function (sTabPath) {
@@ -322,6 +400,19 @@ sap.ui.define([
 
         onShowHistory: function () {
             this.getOwnerComponent().getRouter().navTo("history");
+        },
+
+        onOpenProcessedPurchaseOrder: function (oEvent) {
+            var oRow = oEvent.getSource().getBindingContext("upload").getObject();
+
+            if (!oRow || !oRow.poNumber) {
+                MessageToast.show("No purchase order number is available for this row.");
+                return;
+            }
+
+            this.getOwnerComponent().getRouter().navTo("purchaseOrderDetail", {
+                purchaseOrderId: oRow.poNumber
+            });
         },
 
         onCancelUpload: function () {

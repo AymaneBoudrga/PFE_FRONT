@@ -28,6 +28,23 @@ sap.ui.define([
             this.getOwnerComponent().toggleThemeMode();
         },
 
+        onShowPurchaseOrders: function () {
+            this.getOwnerComponent().getRouter().navTo("purchaseOrders");
+        },
+
+        onOpenPurchaseOrder: function () {
+            var oSelectedSession = this._model().getProperty("/selectedSession");
+            var sPurchaseOrderId = oSelectedSession && (oSelectedSession.purchaseOrderResult || oSelectedSession.purchaseOrderInput);
+
+            if (!sPurchaseOrderId) {
+                return;
+            }
+
+            this.getOwnerComponent().getRouter().navTo("purchaseOrderDetail", {
+                purchaseOrderId: sPurchaseOrderId
+            });
+        },
+
         onNavBack: function () {
             var oHistory = History.getInstance();
             var sPreviousHash = oHistory.getPreviousHash();
