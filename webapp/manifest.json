@@ -122,14 +122,14 @@
           "target": "historyDetail"
         },
         {
+          "name": "purchaseOrderDetail",
+          "pattern": "purchase-order/{purchaseOrderId}",
+          "target": "purchaseOrderDetail"
+        },
+        {
           "name": "purchaseOrders",
           "pattern": "purchase-orders",
           "target": "purchaseOrders"
-        },
-        {
-          "name": "purchaseOrderDetail",
-          "pattern": "purchase-orders/{purchaseOrderId}",
-          "target": "purchaseOrderDetail"
         }
       ],
       "targets": {

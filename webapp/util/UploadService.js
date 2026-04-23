@@ -4,85 +4,154 @@ sap.ui.define([
 ], function (PreviewModelBuilder, HistoryFormatter) {
     "use strict";
 
-    var UPLOAD_URL = "/sap/bc/http/sap/ZHTTP_PO_UPLOAD?sap-client=100";
-    var HISTORY_URL = UPLOAD_URL + "&action=history";
+    var DEFAULT_SERVICE_BASE_URL = "/sap/bc/http/sap/ZHTTPS_PO_UPLOAD";
+    var SERVICE_CONFIG = {
+        baseUrl: "",
+        sapClient: "100",
+        useBasicAuthDevOnly: false,
+        basicAuthUser: "",
+        basicAuthPassword: ""
+    };
     var TEMPLATE_FILENAME = "PO_Upload_Template Final.xlsx";
     var TEMPLATE_PATH = "assets/Template/PO_Upload_Template Final.xlsx";
 
-    var COLUMN_MAP = {
-        "Purchase Order": "PurchaseOrder",
-        "Company Code": "CompanyCode",
-        "Purchasing Org": "PurchasingOrganization",
-        "Purchasing Group": "PurchasingGroup",
-        "Vendor": "Supplier",
-        "Document Date": "PurchaseOrderDate",
-        "Currency": "DocumentCurrency",
-        "PO Type": "PurchaseOrderType",
-        "Payment Terms": "PaymentTerms",
-        "Incoterms": "IncotermsClassification",
-        "Item Number": "PurchaseOrderItem",
-        "Material": "Material",
-        "Short Text": "PurchaseOrderItemText",
-        "Plant": "Plant",
-        "Storage Location": "StorageLocation",
-        "Quantity": "OrderQuantity",
-        "UoM": "PurchaseOrderQuantityUnit",
-        "Net Price": "NetPriceAmount",
-        "Price Unit": "NetPriceQuantity",
-        "Order Price Unit": "OrderPriceUnit",
-        "Delivery Date": "ScheduleLineDeliveryDate",
-        "Account Assignment": "AccountAssignmentCategory",
-        "Cost Center": "CostCenter",
-        "GL Account": "GLAccount"
-    };
-
-    var MANDATORY_COLUMNS = ["Company Code", "Vendor"];
-    var NUMERIC_FIELDS = ["OrderQuantity", "NetPriceAmount", "NetPriceQuantity", "PurchaseOrderItem"];
-    var DATE_FIELDS = ["PurchaseOrderDate", "ScheduleLineDeliveryDate"];
-
-    var TEMPLATE_SHEET_MAP = {
+    var SHEET_CONFIG = {
         "1 - PurchaseOrder": {
-            key: "PurchaseOrder",
-            label: "PO Header",
-            icon: "sap-icon://document"
+            key: "headers",
+            label: "Headers",
+            icon: "sap-icon://document",
+            type: "header"
         },
         "2 - PurchaseOrderItem": {
-            key: "PurchaseOrderItem",
-            label: "Line Items",
-            icon: "sap-icon://list"
+            key: "items",
+            label: "Items",
+            icon: "sap-icon://list",
+            type: "item"
         },
         "3 - ScheduleLine": {
-            key: "ScheduleLine",
+            key: "schedule_lines",
             label: "Schedule Lines",
-            icon: "sap-icon://calendar"
+            icon: "sap-icon://calendar",
+            type: "child",
+            requiresItem: true
         },
         "4 - AccountAssignment": {
-            key: "AccountAssignment",
-            label: "Account Assignment",
-            icon: "sap-icon://account"
+            key: "account_assign",
+            label: "Account Assignments",
+            icon: "sap-icon://account",
+            type: "child",
+            requiresItem: true
         },
         "5 - PONote": {
-            key: "PONote",
+            key: "po_notes",
             label: "PO Notes",
-            icon: "sap-icon://notes"
+            icon: "sap-icon://notes",
+            type: "child"
         },
         "6 - ItemNote": {
-            key: "ItemNote",
+            key: "item_notes",
             label: "Item Notes",
-            icon: "sap-icon://notes"
-        },
-        "7 - SupplierAddress": {
-            key: "SupplierAddress",
-            label: "Supplier Address",
-            icon: "sap-icon://map"
+            icon: "sap-icon://notes",
+            type: "child",
+            requiresItem: true
         }
+    };
+
+    var FRIENDLY_FIELD_LABELS = {
+        ID: "ID",
+        PurchaseOrder: "Purchase Order",
+        PurchaseOrderItem: "Item Number",
+        PurchaseOrderType: "PO Type",
+        CompanyCode: "Company Code",
+        PurchasingOrganization: "Purchasing Org",
+        PurchasingGroup: "Purchasing Group",
+        Supplier: "Vendor",
+        DocumentCurrency: "Currency",
+        PurchaseOrderDate: "Document Date",
+        PaymentTerms: "Payment Terms",
+        IncotermsClassification: "Incoterms",
+        IncotermsLocation1: "Incoterms Location 1",
+        Material: "Material",
+        PurchaseOrderItemText: "Short Text",
+        Plant: "Plant",
+        StorageLocation: "Storage Location",
+        OrderQuantity: "Quantity",
+        PurchaseOrderQuantityUnit: "UoM",
+        NetPriceAmount: "Net Price",
+        NetPriceQuantity: "Price Unit",
+        OrderPriceUnit: "Order Price Unit",
+        ScheduleLineDeliveryDate: "Delivery Date",
+        ScheduleLine: "Schedule Line",
+        ScheduleLineOrderQuantity: "Schedule Quantity",
+        AccountAssignmentCategory: "Account Assignment",
+        AccountAssignmentNumber: "Account Assignment Number",
+        CostCenter: "Cost Center",
+        GLAccount: "GL Account",
+        TextObjectType: "Text Object Type",
+        Language: "Language",
+        PlainLongText: "Long Text"
+    };
+
+    var HEADER_ALIASES = {
+        id: "ID",
+        purchaseorder: "Purchase Order",
+        purchaseordertype: "PO Type",
+        companycode: "Company Code",
+        purchasingorganization: "Purchasing Org",
+        purchasinggroup: "Purchasing Group",
+        supplier: "Vendor",
+        vendor: "Vendor",
+        documentcurrency: "Currency",
+        currency: "Currency",
+        purchaseorderdate: "Document Date",
+        documentdate: "Document Date",
+        paymentterms: "Payment Terms",
+        incotermsclassification: "Incoterms",
+        incoterms: "Incoterms",
+        incotermslocation1: "Incoterms Location 1",
+        material: "Material",
+        purchaseorderitem: "Item Number",
+        purchaseorderitemtext: "Short Text",
+        itemnumber: "Item Number",
+        itemno: "Item Number",
+        shorttext: "Short Text",
+        plant: "Plant",
+        storagelocation: "Storage Location",
+        orderquantity: "Quantity",
+        quantity: "Quantity",
+        purchaseorderquantityunit: "UoM",
+        uom: "UoM",
+        netpriceamount: "Net Price",
+        netprice: "Net Price",
+        netpricequantity: "Price Unit",
+        priceunit: "Price Unit",
+        orderpriceunit: "Order Price Unit",
+        scheduleline: "Schedule Line",
+        schedulelinedeliverydate: "Delivery Date",
+        deliverydate: "Delivery Date",
+        schedulelineorderquantity: "Schedule Quantity",
+        schedulequantity: "Schedule Quantity",
+        accountassignmentcategory: "Account Assignment",
+        accountassignment: "Account Assignment",
+        accountassignmentnumber: "Account Assignment Number",
+        acctassgmtno: "Account Assignment Number",
+        costcenter: "Cost Center",
+        glaccount: "GL Account",
+        textobjecttype: "Text Object Type",
+        textid: "Text Object Type",
+        language: "Language",
+        languagekey: "Language",
+        plainlongtext: "Long Text",
+        longtext: "Long Text"
     };
 
     function _validateExtension(sName) {
         var sExt = (sName || "").split(".").pop().toLowerCase();
+
         if (["csv", "xlsx", "xls"].indexOf(sExt) === -1) {
             throw new Error("Only .csv, .xlsx, or .xls files are accepted.");
         }
+
         return sExt;
     }
 
@@ -136,6 +205,7 @@ sap.ui.define([
                             rejectScript(new Error("Timed out"));
                             return;
                         }
+
                         var oScript = document.createElement("script");
                         oScript.src = sUrl;
                         oScript.async = true;
@@ -164,6 +234,41 @@ sap.ui.define([
         });
     }
 
+    function _toTrimmedString(vValue) {
+        return vValue === undefined || vValue === null ? "" : String(vValue).trim();
+    }
+
+    function _canonicalizeHeaderKey(sHeader) {
+        return _toTrimmedString(sHeader)
+            .replace(/[^A-Za-z0-9]/g, "")
+            .toLowerCase();
+    }
+
+    function _normalizeHeaderName(sHeader) {
+        var sTrimmed = _toTrimmedString(sHeader);
+        var sCanonical = _canonicalizeHeaderKey(sTrimmed);
+
+        return HEADER_ALIASES[sCanonical] || sTrimmed;
+    }
+
+    function _formatDate(vValue) {
+        var oDate;
+
+        if (!vValue) {
+            return "";
+        }
+
+        oDate = new Date(vValue);
+
+        if (isNaN(oDate.getTime())) {
+            return _toTrimmedString(vValue);
+        }
+
+        return oDate.getFullYear() + "-" +
+            String(oDate.getMonth() + 1).padStart(2, "0") + "-" +
+            String(oDate.getDate()).padStart(2, "0");
+    }
+
     function _parseCsvLine(sLine) {
         var aFields = [];
         var sCurrent = "";
@@ -173,9 +278,10 @@ sap.ui.define([
 
         for (i = 0; i < sLine.length; i++) {
             sChar = sLine[i];
-            if (sChar === "\"") {
-                if (bInQuotes && sLine[i + 1] === "\"") {
-                    sCurrent += "\"";
+
+            if (sChar === '"') {
+                if (bInQuotes && sLine[i + 1] === '"') {
+                    sCurrent += '"';
                     i++;
                 } else {
                     bInQuotes = !bInQuotes;
@@ -195,7 +301,6 @@ sap.ui.define([
     function _parseCsv(sText) {
         var aLines = sText.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
         var aHeaders;
-        var aRows = [];
 
         while (aLines.length && !aLines[aLines.length - 1].trim()) {
             aLines.pop();
@@ -206,23 +311,29 @@ sap.ui.define([
         }
 
         aHeaders = _parseCsvLine(aLines[0]).map(function (sHeader) {
-            return sHeader.trim();
+            return _toTrimmedString(sHeader);
         });
 
-        aLines.slice(1).forEach(function (sLine, iIndex) {
+        return aLines.slice(1).reduce(function (aRows, sLine, iIndex) {
             var aValues;
             var oRow = {};
             var bEmpty = true;
 
             if (!sLine.trim()) {
-                return;
+                return aRows;
             }
 
             aValues = _parseCsvLine(sLine);
 
             aHeaders.forEach(function (sHeader, iColumn) {
-                var sValue = (aValues[iColumn] !== undefined ? aValues[iColumn] : "").trim();
+                var sValue = _toTrimmedString(aValues[iColumn]);
+
+                if (!sHeader) {
+                    return;
+                }
+
                 oRow[sHeader] = sValue;
+
                 if (sValue) {
                     bEmpty = false;
                 }
@@ -230,38 +341,15 @@ sap.ui.define([
 
             if (!bEmpty) {
                 oRow.__source = {
-                    sheet: "CSV",
-                    line: iIndex + 2,
-                    entity: "Generic",
-                    item: oRow["Item Number"] || ""
+                    sourceSheet: "CSV",
+                    sourceLine: iIndex + 2,
+                    sourceItem: oRow["Item Number"] || ""
                 };
                 aRows.push(oRow);
             }
-        });
 
-        return aRows;
-    }
-
-    function _parseDate(vValue) {
-        if (!vValue) {
-            return null;
-        }
-        var oDate = new Date(vValue);
-        return isNaN(oDate.getTime()) ? null : oDate;
-    }
-
-    function _formatDate(vValue) {
-        var oDate = _parseDate(vValue);
-        if (!oDate) {
-            return "";
-        }
-        return oDate.getFullYear() + "-" +
-            String(oDate.getMonth() + 1).padStart(2, "0") + "-" +
-            String(oDate.getDate()).padStart(2, "0");
-    }
-
-    function _toTrimmedString(vValue) {
-        return vValue === undefined || vValue === null ? "" : String(vValue).trim();
+            return aRows;
+        }, []);
     }
 
     function _sheetMatrixToObjects(aMatrix, sSheetName) {
@@ -274,11 +362,15 @@ sap.ui.define([
             var bEmpty = true;
 
             aHeaders.forEach(function (sHeader, iColumn) {
+                var sValue;
+
                 if (!sHeader) {
                     return;
                 }
-                var sValue = _toTrimmedString(aLine[iColumn]);
+
+                sValue = _toTrimmedString(aLine[iColumn]);
                 oRow[sHeader] = sValue;
+
                 if (sValue) {
                     bEmpty = false;
                 }
@@ -286,10 +378,61 @@ sap.ui.define([
 
             if (!bEmpty) {
                 oRow.__source = {
-                    sheet: sSheetName || "Sheet1",
-                    line: iIndex + 2,
-                    entity: "Generic",
-                    item: oRow["Item Number"] || ""
+                    sourceSheet: sSheetName || "Sheet1",
+                    sourceLine: iIndex + 2,
+                    sourceItem: oRow["Item Number"] || ""
+                };
+                aRows.push(oRow);
+            }
+
+            return aRows;
+        }, []);
+    }
+
+    function _readTemplateSheetRows(XLSX, oSheet, sSheetName) {
+        var aRaw = XLSX.utils.sheet_to_json(oSheet, {
+            header: 1,
+            defval: "",
+            raw: false
+        });
+        var aApiHeaders = aRaw[3] || [];
+        var aLabelHeaders = aRaw[4] || [];
+        var iMaxColumns = Math.max(aApiHeaders.length, aLabelHeaders.length);
+        var aHeaders = Array.from({ length: iMaxColumns }, function (_, iColumn) {
+            var sApiHeader = _normalizeHeaderName(aApiHeaders[iColumn]);
+            var sLabelHeader = _normalizeHeaderName(aLabelHeaders[iColumn]);
+
+            return sApiHeader || sLabelHeader || "";
+        });
+
+        if (aHeaders.indexOf("Purchase Order") === -1) {
+            throw new Error("Template sheet '" + sSheetName + "' must include the 'Purchase Order' column.");
+        }
+
+        return aRaw.slice(7).reduce(function (aRows, aLine, iIndex) {
+            var oRow = {};
+            var bEmpty = true;
+
+            aHeaders.forEach(function (sHeader, iColumn) {
+                var sValue;
+
+                if (!sHeader) {
+                    return;
+                }
+
+                sValue = _toTrimmedString(aLine[iColumn]);
+                oRow[sHeader] = sValue;
+
+                if (sValue) {
+                    bEmpty = false;
+                }
+            });
+
+            if (!bEmpty) {
+                oRow.__source = {
+                    sourceSheet: sSheetName,
+                    sourceLine: iIndex + 8,
+                    sourceItem: oRow["Item Number"] || oRow["Purchase Order Item"] || ""
                 };
                 aRows.push(oRow);
             }
@@ -299,713 +442,804 @@ sap.ui.define([
     }
 
     function _parseExcel(oFile) {
-        return _loadXlsxLibrary()
-            .then(function (XLSX) {
-                return _readFileAsArrayBuffer(oFile).then(function (oBuffer) {
-                    var oWorkbook = XLSX.read(new Uint8Array(oBuffer), {
-                        type: "array",
-                        cellDates: true
-                    });
-                    var bIsTemplate = oWorkbook.SheetNames.some(function (sName) {
-                        return !!TEMPLATE_SHEET_MAP[sName];
-                    });
-                    var oResult;
-                    var iTotalRows = 0;
+        return _loadXlsxLibrary().then(function (XLSX) {
+            return _readFileAsArrayBuffer(oFile).then(function (oBuffer) {
+                var oWorkbook = XLSX.read(new Uint8Array(oBuffer), {
+                    type: "array",
+                    cellDates: true
+                });
+                var bIsTemplate = oWorkbook.SheetNames.some(function (sName) {
+                    return !!SHEET_CONFIG[sName];
+                });
 
-                    if (!bIsTemplate) {
-                        var sFirstSheet = oWorkbook.SheetNames[0];
-                        var aGenericMatrix = XLSX.utils.sheet_to_json(oWorkbook.Sheets[sFirstSheet], {
-                            header: 1,
-                            defval: "",
-                            raw: false
-                        });
-
-                        if (!aGenericMatrix || aGenericMatrix.length < 2) {
-                            throw new Error("The Excel file is empty or has no data rows.");
-                        }
-
-                        return {
-                            mode: "generic",
-                            sheetName: sFirstSheet,
-                            rows: _sheetMatrixToObjects(aGenericMatrix, sFirstSheet)
-                        };
-                    }
-
-                    oResult = {};
-
-                    oWorkbook.SheetNames.forEach(function (sSheetName) {
-                        var oSheetMeta = TEMPLATE_SHEET_MAP[sSheetName];
-                        var aRaw;
-                        var aHeaders;
-                        var aRows = [];
-
-                        if (!oSheetMeta) {
-                            return;
-                        }
-
-                        aRaw = XLSX.utils.sheet_to_json(oWorkbook.Sheets[sSheetName], {
-                            header: 1,
-                            defval: "",
-                            raw: false
-                        });
-                        aHeaders = (aRaw[3] || []).map(function (sHeader) {
-                            return _toTrimmedString(sHeader);
-                        });
-
-                        aRaw.slice(7).forEach(function (aLine, iIndex) {
-                            var oRow = {};
-                            var bEmpty = true;
-
-                            aHeaders.forEach(function (sHeader, iColumn) {
-                                if (!sHeader) {
-                                    return;
-                                }
-                                var sValue = _toTrimmedString(aLine[iColumn]);
-                                oRow[sHeader] = sValue;
-                                if (sValue) {
-                                    bEmpty = false;
-                                }
-                            });
-
-                            if (!bEmpty) {
-                                oRow.__source = {
-                                    sheet: sSheetName,
-                                    line: iIndex + 8,
-                                    entity: oSheetMeta.key,
-                                    item: oRow.PurchaseOrderItem || ""
-                                };
-                                aRows.push(oRow);
-                                iTotalRows++;
-                            }
-                        });
-
-                        oResult[oSheetMeta.key] = aRows;
+                if (!bIsTemplate) {
+                    var sFirstSheet = oWorkbook.SheetNames[0];
+                    var aGenericMatrix = XLSX.utils.sheet_to_json(oWorkbook.Sheets[sFirstSheet], {
+                        header: 1,
+                        defval: "",
+                        raw: false
                     });
 
-                    if (!iTotalRows) {
-                        throw new Error("No data was found. Fill rows starting from line 8 in the template sheets.");
+                    if (!aGenericMatrix || aGenericMatrix.length < 2) {
+                        throw new Error("The Excel file is empty or has no data rows.");
                     }
 
                     return {
-                        mode: "template",
-                        sheets: oResult
+                        mode: "generic",
+                        sheetName: sFirstSheet,
+                        rows: _sheetMatrixToObjects(aGenericMatrix, sFirstSheet)
                     };
-                });
+                }
+
+                return {
+                    mode: "template",
+                    sheets: Object.keys(SHEET_CONFIG).reduce(function (oResult, sSheetName) {
+                        oResult[SHEET_CONFIG[sSheetName].key] = oWorkbook.Sheets[sSheetName] ?
+                            _readTemplateSheetRows(XLSX, oWorkbook.Sheets[sSheetName], sSheetName) : [];
+                        return oResult;
+                    }, {})
+                };
             });
+        });
     }
 
     function _friendlyFieldName(sField) {
-        var mLabels = {
-            PurchaseOrder: "Purchase Order",
-            PurchaseOrderItem: "Item Number",
-            PurchaseOrderType: "PO Type",
-            CompanyCode: "Company Code",
-            PurchasingOrganization: "Purchasing Org",
-            PurchasingGroup: "Purchasing Group",
-            Supplier: "Vendor",
-            DocumentCurrency: "Currency",
-            PurchaseOrderDate: "Document Date",
-            PaymentTerms: "Payment Terms",
-            IncotermsClassification: "Incoterms",
-            IncotermsLocation1: "Incoterms Location 1",
-            Material: "Material",
-            PurchaseOrderItemText: "Short Text",
-            Plant: "Plant",
-            StorageLocation: "Storage Location",
-            OrderQuantity: "Quantity",
-            PurchaseOrderQuantityUnit: "UoM",
-            NetPriceAmount: "Net Price",
-            NetPriceQuantity: "Price Unit",
-            OrderPriceUnit: "Order Price Unit",
-            ScheduleLineDeliveryDate: "Delivery Date",
-            AccountAssignmentCategory: "Account Assignment",
-            CostCenter: "Cost Center",
-            GLAccount: "GL Account"
-        };
-
-        return mLabels[sField] || sField || "Not provided";
+        return FRIENDLY_FIELD_LABELS[sField] || sField || "Not provided";
     }
 
-    function _buildFixHint(sMessage, sField) {
-        var oPairMatch;
-        var oSingleMatch;
-        var sResolvedField = sField || "Not provided";
-
-        sMessage = String(sMessage || "");
-
-        oPairMatch = sMessage.match(/Together with property '([^']+)' also property '([^']+)' needs to be provided/i);
-        if (oPairMatch) {
-            return "Fill both '" + _friendlyFieldName(oPairMatch[1]) + "' and '" + _friendlyFieldName(oPairMatch[2]) + "' in the file.";
+    function _safeParseJson(sText) {
+        if (!sText) {
+            return {};
         }
 
-        if (/Document contains no items/i.test(sMessage)) {
-            return "Add at least one line item in the '2 - PurchaseOrderItem' sheet for this PO.";
+        try {
+            return JSON.parse(sText);
+        } catch (oError) {
+            return {};
+        }
+    }
+
+    function _getConfiguredServiceBaseUrl() {
+        return _toTrimmedString(SERVICE_CONFIG.baseUrl) || DEFAULT_SERVICE_BASE_URL;
+    }
+
+    function _buildBasicAuthToken(sUser, sPassword) {
+        return window.btoa(unescape(encodeURIComponent(sUser + ":" + sPassword)));
+    }
+
+    function _extractBackendMessage(oParsedBody, sRawText) {
+        if (oParsedBody && typeof oParsedBody === "object") {
+            return _toTrimmedString(
+                oParsedBody.error ||
+                oParsedBody.message ||
+                oParsedBody.userMessage ||
+                oParsedBody.user_message
+            );
         }
 
-        if (/faulty items/i.test(sMessage)) {
-            return "Review the material, plant, quantity, unit, net price, and currency values for the affected item.";
+        return _toTrimmedString(sRawText);
+    }
+
+    function buildServiceUrl(sAction) {
+        var sUrl = _getConfiguredServiceBaseUrl();
+        var aParams = [];
+        var sSapClient = _toTrimmedString(SERVICE_CONFIG.sapClient);
+
+        if (sSapClient) {
+            aParams.push("sap-client=" + encodeURIComponent(sSapClient));
         }
 
-        if (/Item\s+\d{5}\s+not found in same bundle/i.test(sMessage)) {
-            return "Use the same item number in all related template sheets for this PO.";
+        if (_toTrimmedString(sAction)) {
+            aParams.push("action=" + encodeURIComponent(sAction));
         }
 
-        if (/CSRF|401|403/i.test(sMessage)) {
-            return "This looks like a system access issue rather than a file issue. Check the integration user and authorizations.";
+        if (!aParams.length) {
+            return sUrl;
         }
 
-        oSingleMatch = sMessage.match(/Property '([^']+)'/i);
-        if (oSingleMatch) {
-            sResolvedField = _friendlyFieldName(oSingleMatch[1]);
+        return sUrl + (sUrl.indexOf("?") === -1 ? "?" : "&") + aParams.join("&");
+    }
+
+    function buildRequestHeaders(oOptions) {
+        var oHeaders = {
+            "Content-Type": "application/json"
+        };
+        var sFileName = oOptions && _toTrimmedString(oOptions.fileName);
+        var sUser = _toTrimmedString(SERVICE_CONFIG.basicAuthUser);
+        var sPassword = _toTrimmedString(SERVICE_CONFIG.basicAuthPassword);
+
+        if (sFileName) {
+            oHeaders["X-Filename"] = sFileName;
         }
 
-        if (sResolvedField && sResolvedField !== "Not provided") {
-            return "Check and correct the '" + sResolvedField + "' value in the file.";
+        // Browser cookies can support same-origin app sessions, but they do not magically provide
+        // the ABAP communication-user credentials required by a protected HTTP endpoint.
+        // The preferred production setup is an approuter/destination/backend proxy that handles
+        // backend authentication server-side instead of exposing credentials in frontend code.
+        if (SERVICE_CONFIG.useBasicAuthDevOnly && sUser && sPassword) {
+            // Development-only fallback. Direct browser Basic Auth is unsafe for production because
+            // the credentials end up in frontend-delivered code and browser requests.
+            oHeaders.Authorization = "Basic " + _buildBasicAuthToken(sUser, sPassword);
         }
 
-        return "Review the values on this line and correct the fields mentioned in the message.";
+        return oHeaders;
+    }
+
+    function handleHttpError(oResponse, oParsedBody, sRawText) {
+        var sBackendMessage = _extractBackendMessage(oParsedBody, sRawText);
+        var sMessage;
+        var oError;
+
+        if (oResponse.status === 401 || oResponse.status === 403) {
+            sMessage = "The upload service request was rejected by the backend (" + oResponse.status +
+                "). This is likely a frontend authentication or proxy configuration issue, not a file-content validation issue. " +
+                "Use an approuter, destination, or backend proxy for this service.";
+        } else if (oResponse.status === 422) {
+            sMessage = sBackendMessage || "Validation failed for one or more uploaded rows.";
+        } else if (oResponse.status >= 500) {
+            sMessage = sBackendMessage || "The backend service returned an internal error while processing the request.";
+        } else {
+            sMessage = sBackendMessage || ("HTTP " + oResponse.status + " returned from the upload service.");
+        }
+
+        oError = new Error(sMessage);
+        oError.status = oResponse.status;
+        oError.parsedBody = oParsedBody || {};
+        oError.rawText = sRawText || "";
+        oError.details = (oParsedBody && oParsedBody.details) || [];
+        oError.backendMessage = sBackendMessage;
+        return oError;
+    }
+
+    function performJsonRequest(sUrl, oOptions) {
+        var oRequestOptions = oOptions || {};
+        var oFetchOptions = {
+            method: oRequestOptions.method || "GET",
+            headers: buildRequestHeaders({
+                fileName: oRequestOptions.fileName
+            }),
+            // Keep browser cookies/session credentials on the request to match the previous frontend
+            // behavior, while still treating them as insufficient for protected backend auth on their own.
+            credentials: "include"
+        };
+
+        if (Object.prototype.hasOwnProperty.call(oRequestOptions, "body")) {
+            oFetchOptions.body = JSON.stringify(oRequestOptions.body);
+        }
+
+        return fetch(sUrl, oFetchOptions).then(function (oResponse) {
+            return oResponse.text().then(function (sRawText) {
+                var oParsedBody = _safeParseJson(sRawText);
+
+                if (!oResponse.ok) {
+                    throw handleHttpError(oResponse, oParsedBody, sRawText);
+                }
+
+                return {
+                    response: oResponse,
+                    data: oParsedBody,
+                    rawText: sRawText
+                };
+            });
+        });
+    }
+
+    function setServiceConfig(oOverrides) {
+        Object.keys(oOverrides || {}).forEach(function (sKey) {
+            if (Object.prototype.hasOwnProperty.call(SERVICE_CONFIG, sKey)) {
+                SERVICE_CONFIG[sKey] = oOverrides[sKey];
+            }
+        });
+    }
+
+    function _isTechnicalBackendIssue(oResult) {
+        var sMessage = String(oResult.message || oResult.userMessage || "").toLowerCase();
+        var iStatus = Number(oResult.httpStatus || 0);
+
+        return iStatus >= 500 || /csrf|unauthorized|forbidden|authenticate|authorization|connect|gateway|destination|timeout|refused/.test(sMessage);
+    }
+
+    function _buildFixHint(oResult) {
+        var sField = _friendlyFieldName(oResult.sourceField || "");
+
+        if (_isTechnicalBackendIssue(oResult)) {
+            return "This looks like a backend or authorization issue. Check connectivity, destination setup, and user authorizations.";
+        }
+
+        if (oResult.fixHint) {
+            return oResult.fixHint;
+        }
+
+        if (sField && sField !== "Not provided") {
+            return "Check and correct the '" + sField + "' value in the file.";
+        }
+
+        return "Review the row values and correct the field mentioned in the backend message.";
     }
 
     function _normalizeBackendResult(oResult) {
-        var sMessage = oResult.userMessage || oResult.user_message || oResult.message || "Unknown error";
-        var sFieldRaw = oResult.sourceField || oResult.source_field || "";
-        var sFriendlyField = sFieldRaw ? _friendlyFieldName(sFieldRaw) : "";
+        var oInclude = oResult.include || {};
+        var sUserMessage = oResult.userMessage || "No buyer-friendly message was returned.";
 
-        if (!sFriendlyField) {
-            if (/Document contains no items/i.test(sMessage)) {
-                sFriendlyField = "Items";
-            } else if (/faulty items/i.test(sMessage)) {
-                sFriendlyField = "Item data";
-            }
+        if (_isTechnicalBackendIssue(oResult)) {
+            sUserMessage = "Backend connectivity or authorization issue while processing this request.";
         }
 
         return {
+            id: oResult.id || "",
             success: !!oResult.success,
             action: oResult.action || "PROCESS",
-            poInput: oResult.purchaseOrderInput || "(new)",
+            poInput: oResult.purchaseOrderInput || "",
             poCreated: oResult.purchaseOrderCreated || "",
-            sheet: oResult.sourceSheet || oResult.source_sheet || "Not provided",
-            line: oResult.sourceLine || oResult.source_line || "Not provided",
-            entity: oResult.sourceEntity || oResult.source_entity || "Not provided",
-            item: oResult.sourceItem || oResult.source_item || "Not provided",
-            field: sFriendlyField || "Not provided",
-            error: sMessage,
-            fix: oResult.fixHint || oResult.fix_hint || _buildFixHint(sMessage, sFriendlyField)
+            userMessage: sUserMessage,
+            technicalMessage: oResult.message || "",
+            fixHint: _buildFixHint(oResult),
+            httpStatus: oResult.httpStatus || "",
+            sourceEntity: oResult.sourceEntity || "technical",
+            sourceField: _friendlyFieldName(oResult.sourceField || ""),
+            sourceSheet: oInclude.sourceSheet || "",
+            sourceLine: oInclude.sourceLine || "",
+            sourceItem: oInclude.sourceItem || ""
         };
     }
 
-    function _mapGenericRowsToPayload(aRows) {
-        var aHeaders;
-        var aMissing;
-        var aNormalizedRows = [];
-        var oResult = {
-            PurchaseOrder: [],
-            PurchaseOrderItem: [],
-            ScheduleLine: [],
-            AccountAssignment: [],
-            PONote: [],
-            ItemNote: [],
-            SupplierAddress: []
+    function _extractIdFromPoRef(sPoRef) {
+        var oMatch = /Create ID\s+([^\s/]+)/i.exec(sPoRef || "");
+
+        return oMatch ? oMatch[1] : "";
+    }
+
+    function _extractItemFromPoRef(sPoRef) {
+        var oMatch = /Item\s+([^\s/]+)/i.exec(sPoRef || "");
+
+        return oMatch ? oMatch[1] : "";
+    }
+
+    function _buildValidationFailureResult(oData, iStatus) {
+        var aDetails = oData.details || [];
+
+        return {
+            totalProcessed: aDetails.length,
+            totalSuccess: 0,
+            totalErrors: aDetails.length,
+            results: aDetails.map(function (oDetail) {
+                return _normalizeBackendResult({
+                    id: _extractIdFromPoRef(oDetail.poRef),
+                    purchaseOrderInput: "",
+                    purchaseOrderCreated: "",
+                    action: /^update/i.test(oDetail.poRef || "") ? "UPDATE" : "CREATE",
+                    success: false,
+                    userMessage: oDetail.message || oData.error || "Validation failed.",
+                    message: (oData.error || "Validation failed") + (oDetail.poRef ? " - " + oDetail.poRef : ""),
+                    fixHint: oDetail.field ? "Check the '" + _friendlyFieldName(oDetail.field) + "' data for this group before reuploading." : "",
+                    httpStatus: iStatus || 422,
+                    sourceEntity: "validation",
+                    sourceField: oDetail.field || "",
+                    include: {
+                        sourceSheet: "",
+                        sourceLine: "",
+                        sourceItem: _extractItemFromPoRef(oDetail.poRef)
+                    }
+                });
+            })
         };
+    }
 
-        if (!aRows.length) {
-            throw new Error("No data rows were found in the file.");
+    function _normalizeTemplateRow(oRow, oSheetConfig) {
+        return Object.keys(oRow).reduce(function (oNormalized, sKey) {
+            if (sKey === "__source") {
+                return oNormalized;
+            }
+
+            oNormalized[sKey] = sKey.indexOf("Date") > -1 ? _formatDate(oRow[sKey]) : _toTrimmedString(oRow[sKey]);
+            return oNormalized;
+        }, {
+            __sheetKey: oSheetConfig.key,
+            __sheetLabel: oSheetConfig.label,
+            __sheetType: oSheetConfig.type,
+            __requiresItem: !!oSheetConfig.requiresItem,
+            __source: {
+                sourceSheet: oRow.__source.sourceSheet,
+                sourceLine: oRow.__source.sourceLine,
+                sourceItem: oRow.__source.sourceItem
+            }
+        });
+    }
+
+    function _deriveFlowType(oRow) {
+        if (_toTrimmedString(oRow["Purchase Order"])) {
+            return "UPDATE";
         }
 
-        aHeaders = Object.keys(aRows[0]).filter(function (sKey) {
-            return sKey !== "__source";
-        });
-        aMissing = MANDATORY_COLUMNS.filter(function (sColumn) {
-            return aHeaders.indexOf(sColumn) === -1;
-        });
-
-        if (aMissing.length) {
-            throw new Error("Missing mandatory column(s): " + aMissing.join(", "));
+        if (_toTrimmedString(oRow.ID)) {
+            return "CREATE";
         }
 
-        aRows.forEach(function (oRow) {
-            var bHasMandatoryValues = MANDATORY_COLUMNS.every(function (sColumn) {
-                return oRow[sColumn] && String(oRow[sColumn]).trim();
-            });
-            var oRecord = {};
+        return "INVALID";
+    }
 
-            if (!bHasMandatoryValues) {
+    function _deriveGroupKey(oRow) {
+        return _deriveFlowType(oRow) === "UPDATE" ? _toTrimmedString(oRow["Purchase Order"]) : _toTrimmedString(oRow.ID);
+    }
+
+    function _normalizeIdForPayload(oRow) {
+        return _deriveFlowType(oRow) === "UPDATE" ? "" : _toTrimmedString(oRow.ID);
+    }
+
+    function _toSnakeCaseKey(sKey) {
+        return _toTrimmedString(sKey)
+            .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+            .replace(/[^A-Za-z0-9]+/g, "_")
+            .replace(/^_+|_+$/g, "")
+            .toLowerCase();
+    }
+
+    function _mergeAdditionalPayloadFields(oBasePayload, oRow) {
+        Object.keys(oRow || {}).forEach(function (sKey) {
+            var sPayloadKey;
+            var vValue;
+
+            if (sKey.indexOf("__") === 0) {
                 return;
             }
 
-            Object.keys(COLUMN_MAP).forEach(function (sColumn) {
-                oRecord[COLUMN_MAP[sColumn]] = _toTrimmedString(oRow[sColumn]);
-            });
+            sPayloadKey = _toSnakeCaseKey(sKey);
+            vValue = sKey.indexOf("Date") > -1 ? _formatDate(oRow[sKey]) : _toTrimmedString(oRow[sKey]);
 
-            if (oRow.__source) {
-                oRecord.__source = {
-                    sheet: oRow.__source.sheet || "Generic",
-                    line: oRow.__source.line || 0,
-                    entity: oRow.__source.entity || "Generic",
-                    item: oRow.__source.item || oRecord.PurchaseOrderItem || ""
+            if (!sPayloadKey || !vValue || Object.prototype.hasOwnProperty.call(oBasePayload, sPayloadKey)) {
+                return;
+            }
+
+            oBasePayload[sPayloadKey] = vValue;
+        });
+
+        return oBasePayload;
+    }
+
+    function _indexTemplateRows(oTemplateRowsByKey) {
+        var oIndex = {
+            createHeaders: Object.create(null),
+            updateHeaders: Object.create(null),
+            createItems: Object.create(null),
+            updateItems: Object.create(null)
+        };
+
+        (oTemplateRowsByKey.headers || []).forEach(function (oRow) {
+            var sFlowType = _deriveFlowType(oRow);
+            var sGroupKey = _deriveGroupKey(oRow);
+
+            if (!sGroupKey) {
+                return;
+            }
+
+            if (sFlowType === "CREATE") {
+                oIndex.createHeaders[sGroupKey] = true;
+            } else if (sFlowType === "UPDATE") {
+                oIndex.updateHeaders[sGroupKey] = true;
+            }
+        });
+
+        (oTemplateRowsByKey.items || []).forEach(function (oRow) {
+            var sFlowType = _deriveFlowType(oRow);
+            var sGroupKey = _deriveGroupKey(oRow);
+            var sItemNumber = _toTrimmedString(oRow["Item Number"]);
+
+            if (!sGroupKey || !sItemNumber) {
+                return;
+            }
+
+            if (sFlowType === "CREATE") {
+                oIndex.createItems[sGroupKey + "::" + sItemNumber] = true;
+            } else if (sFlowType === "UPDATE") {
+                oIndex.updateItems[sGroupKey + "::" + sItemNumber] = true;
+            }
+        });
+
+        return oIndex;
+    }
+
+    function _buildValidationForRow(oRow, oIndex) {
+        var sFlowType = _deriveFlowType(oRow);
+        var sGroupKey = _deriveGroupKey(oRow);
+        var sItemNumber = _toTrimmedString(oRow["Item Number"]);
+        var aErrors = [];
+        var aWarnings = [];
+
+        if (!oRow.ID && !_toTrimmedString(oRow["Purchase Order"])) {
+            aErrors.push("Blank ID and blank Purchase Order. CREATE needs ID, UPDATE needs Purchase Order.");
+        }
+
+        if (oRow.__sheetKey !== "headers") {
+            if (sFlowType === "CREATE" && !oIndex.createHeaders[sGroupKey]) {
+                aErrors.push("This CREATE child row does not match any CREATE header group with the same ID.");
+            }
+
+            if (sFlowType === "UPDATE" && !oIndex.updateHeaders[sGroupKey]) {
+                aWarnings.push("This UPDATE child row does not match any uploaded header row with the same Purchase Order.");
+            }
+        }
+
+        if (oRow.__requiresItem) {
+            if (!sItemNumber) {
+                aErrors.push("This row requires Item Number.");
+            } else if (sFlowType === "CREATE" && !oIndex.createItems[sGroupKey + "::" + sItemNumber]) {
+                aErrors.push("This CREATE child row does not match any CREATE item row with the same ID and Item Number.");
+            } else if (sFlowType === "UPDATE" && !oIndex.updateItems[sGroupKey + "::" + sItemNumber]) {
+                aWarnings.push("This UPDATE child row does not match any uploaded item row with the same Purchase Order and Item Number.");
+            }
+        }
+
+        return {
+            flowType: sFlowType,
+            groupKey: sGroupKey,
+            errors: aErrors,
+            warnings: aWarnings
+        };
+    }
+
+    function _decorateRowForPreview(oRow, oValidation) {
+        var sValidationText = "Ready";
+
+        if (oValidation.errors.length) {
+            sValidationText = "Error: " + oValidation.errors.join(" ");
+        } else if (oValidation.warnings.length) {
+            sValidationText = "Warning: " + oValidation.warnings.join(" ");
+        }
+
+        return Object.assign({}, oRow, {
+            Flow: oValidation.flowType,
+            "Group Key": oValidation.groupKey || "(missing)",
+            Validation: sValidationText,
+            "Backend Support": "Supported"
+        });
+    }
+
+    function _buildValidationSummary(oTemplateRowsByKey) {
+        var oIndex = _indexTemplateRows(oTemplateRowsByKey);
+        var iErrorCount = 0;
+        var iWarningCount = 0;
+        var oSeenCreateGroups = Object.create(null);
+        var oSeenUpdateGroups = Object.create(null);
+        var oPreviewRows = {};
+        var aIssues = [];
+
+        Object.keys(oTemplateRowsByKey).forEach(function (sKey) {
+            oPreviewRows[sKey] = (oTemplateRowsByKey[sKey] || []).map(function (oRow) {
+                var oValidation = _buildValidationForRow(oRow, oIndex);
+                var sReference = (oRow.__source.sourceSheet || oRow.__sheetLabel || sKey) + " line " + (oRow.__source.sourceLine || "-");
+
+                if (oValidation.errors.length) {
+                    iErrorCount++;
+                    oValidation.errors.forEach(function (sMessage) {
+                        aIssues.push({
+                            severity: "Error",
+                            reference: sReference,
+                            flowType: oValidation.flowType,
+                            groupKey: oValidation.groupKey || "(missing)",
+                            message: sMessage
+                        });
+                    });
+                }
+                if (oValidation.warnings.length) {
+                    iWarningCount++;
+                    oValidation.warnings.forEach(function (sMessage) {
+                        aIssues.push({
+                            severity: "Warning",
+                            reference: sReference,
+                            flowType: oValidation.flowType,
+                            groupKey: oValidation.groupKey || "(missing)",
+                            message: sMessage
+                        });
+                    });
+                }
+                if (oValidation.flowType === "CREATE" && oValidation.groupKey) {
+                    oSeenCreateGroups[oValidation.groupKey] = true;
+                }
+                if (oValidation.flowType === "UPDATE" && oValidation.groupKey) {
+                    oSeenUpdateGroups[oValidation.groupKey] = true;
+                }
+
+                return _decorateRowForPreview(oRow, oValidation);
+            });
+        });
+
+        return {
+            errorCount: iErrorCount,
+            warningCount: iWarningCount,
+            createGroupCount: Object.keys(oSeenCreateGroups).length,
+            updateGroupCount: Object.keys(oSeenUpdateGroups).length,
+            blocking: false,
+            summaryText: Object.keys(oSeenCreateGroups).length + " CREATE groups by ID, " +
+                Object.keys(oSeenUpdateGroups).length + " UPDATE groups by Purchase Order, " +
+                iErrorCount + " blocking issues, " + iWarningCount + " warnings.",
+            previewRows: oPreviewRows,
+            issues: aIssues
+        };
+    }
+
+    function _mapHeaderRow(oRow) {
+        return _mergeAdditionalPayloadFields({
+            id: _normalizeIdForPayload(oRow),
+            purchase_order: _toTrimmedString(oRow["Purchase Order"]),
+            purchase_order_type: _toTrimmedString(oRow["PO Type"]) || "NB",
+            company_code: _toTrimmedString(oRow["Company Code"]),
+            purchasing_organization: _toTrimmedString(oRow["Purchasing Org"]),
+            purchasing_group: _toTrimmedString(oRow["Purchasing Group"]),
+            supplier: _toTrimmedString(oRow.Vendor),
+            document_currency: _toTrimmedString(oRow.Currency),
+            purchase_order_date: _formatDate(oRow["Document Date"]),
+            payment_terms: _toTrimmedString(oRow["Payment Terms"]),
+            incoterms_classification: _toTrimmedString(oRow.Incoterms),
+            incoterms_location1: _toTrimmedString(oRow["Incoterms Location 1"]),
+            source_sheet: oRow.__source.sourceSheet,
+            source_line: oRow.__source.sourceLine,
+            source_item: oRow.__source.sourceItem
+        }, oRow);
+    }
+
+    function _mapItemRow(oRow) {
+        return _mergeAdditionalPayloadFields({
+            id: _normalizeIdForPayload(oRow),
+            purchase_order: _toTrimmedString(oRow["Purchase Order"]),
+            purchase_order_item: _toTrimmedString(oRow["Item Number"]) || "00010",
+            plant: _toTrimmedString(oRow.Plant),
+            material: _toTrimmedString(oRow.Material),
+            purchase_order_item_text: _toTrimmedString(oRow["Short Text"]),
+            order_quantity: _toTrimmedString(oRow.Quantity),
+            purchase_order_quantity_unit: _toTrimmedString(oRow.UoM),
+            document_currency: _toTrimmedString(oRow.Currency),
+            net_price_amount: _toTrimmedString(oRow["Net Price"]),
+            net_price_quantity: _toTrimmedString(oRow["Price Unit"]),
+            order_price_unit: _toTrimmedString(oRow["Order Price Unit"]),
+            account_assignment_category: _toTrimmedString(oRow["Account Assignment"]),
+            storage_location: _toTrimmedString(oRow["Storage Location"]),
+            source_sheet: oRow.__source.sourceSheet,
+            source_line: oRow.__source.sourceLine,
+            source_item: oRow.__source.sourceItem
+        }, oRow);
+    }
+
+    function _mapScheduleRow(oRow) {
+        return _mergeAdditionalPayloadFields({
+            id: _normalizeIdForPayload(oRow),
+            purchase_order: _toTrimmedString(oRow["Purchase Order"]),
+            purchase_order_item: _toTrimmedString(oRow["Item Number"]),
+            schedule_line: _toTrimmedString(oRow["Schedule Line"]) || "0001",
+            schedule_line_delivery_date: _formatDate(oRow["Delivery Date"]),
+            schedule_line_order_quantity: _toTrimmedString(oRow["Schedule Quantity"] || oRow.Quantity),
+            purchase_order_quantity_unit: _toTrimmedString(oRow.UoM),
+            source_sheet: oRow.__source.sourceSheet,
+            source_line: oRow.__source.sourceLine,
+            source_item: oRow.__source.sourceItem
+        }, oRow);
+    }
+
+    function _mapAccountAssignmentRow(oRow) {
+        return _mergeAdditionalPayloadFields({
+            id: _normalizeIdForPayload(oRow),
+            purchase_order: _toTrimmedString(oRow["Purchase Order"]),
+            purchase_order_item: _toTrimmedString(oRow["Item Number"]),
+            account_assignment_number: _toTrimmedString(oRow["Account Assignment Number"]) || "01",
+            cost_center: _toTrimmedString(oRow["Cost Center"]),
+            gl_account: _toTrimmedString(oRow["GL Account"]),
+            document_currency: _toTrimmedString(oRow.Currency),
+            source_sheet: oRow.__source.sourceSheet,
+            source_line: oRow.__source.sourceLine,
+            source_item: oRow.__source.sourceItem
+        }, oRow);
+    }
+
+    function _mapPoNoteRow(oRow) {
+        return _mergeAdditionalPayloadFields({
+            id: _normalizeIdForPayload(oRow),
+            purchase_order: _toTrimmedString(oRow["Purchase Order"]),
+            text_object_type: _toTrimmedString(oRow["Text Object Type"]) || "F01",
+            language: _toTrimmedString(oRow.Language) || "EN",
+            plain_long_text: _toTrimmedString(oRow["Long Text"] || oRow.PlainLongText),
+            source_sheet: oRow.__source.sourceSheet,
+            source_line: oRow.__source.sourceLine,
+            source_item: oRow.__source.sourceItem
+        }, oRow);
+    }
+
+    function _mapItemNoteRow(oRow) {
+        return _mergeAdditionalPayloadFields({
+            id: _normalizeIdForPayload(oRow),
+            purchase_order: _toTrimmedString(oRow["Purchase Order"]),
+            purchase_order_item: _toTrimmedString(oRow["Item Number"]),
+            text_object_type: _toTrimmedString(oRow["Text Object Type"]) || "F02",
+            language: _toTrimmedString(oRow.Language) || "EN",
+            plain_long_text: _toTrimmedString(oRow["Long Text"] || oRow.PlainLongText),
+            source_sheet: oRow.__source.sourceSheet,
+            source_line: oRow.__source.sourceLine,
+            source_item: oRow.__source.sourceItem
+        }, oRow);
+    }
+
+    function _buildFlatPayload(oTemplateRowsByKey) {
+        return {
+            headers: (oTemplateRowsByKey.headers || []).map(_mapHeaderRow),
+            items: (oTemplateRowsByKey.items || []).map(_mapItemRow),
+            schedule_lines: (oTemplateRowsByKey.schedule_lines || []).map(_mapScheduleRow),
+            account_assign: (oTemplateRowsByKey.account_assign || []).map(_mapAccountAssignmentRow),
+            po_notes: (oTemplateRowsByKey.po_notes || []).map(_mapPoNoteRow),
+            item_notes: (oTemplateRowsByKey.item_notes || []).map(_mapItemNoteRow)
+        };
+    }
+
+    function _parseTemplatePayload(oTemplateRowsByKey) {
+        var oNormalizedRowsByKey = {};
+        var oConfigByKey = Object.keys(SHEET_CONFIG).reduce(function (oMap, sSheetName) {
+            oMap[SHEET_CONFIG[sSheetName].key] = SHEET_CONFIG[sSheetName];
+            return oMap;
+        }, {});
+
+        Object.keys(oTemplateRowsByKey).forEach(function (sKey) {
+            oNormalizedRowsByKey[sKey] = (oTemplateRowsByKey[sKey] || []).map(function (oRow) {
+                return _normalizeTemplateRow(oRow, oConfigByKey[sKey]);
+            });
+        });
+
+        return {
+            rowsByKey: oNormalizedRowsByKey,
+            validation: _buildValidationSummary(oNormalizedRowsByKey),
+            payload: _buildFlatPayload(oNormalizedRowsByKey)
+        };
+    }
+
+    function _buildGenericPayload(aRows) {
+        return _parseTemplatePayload({
+            headers: aRows.map(function (oRow) {
+                return Object.assign({}, oRow, {
+                    __sheetKey: "headers",
+                    __sheetLabel: "Flat File",
+                    __sheetType: "header",
+                    __requiresItem: false
+                });
+            }),
+            items: [],
+            schedule_lines: [],
+            account_assign: [],
+            po_notes: [],
+            item_notes: []
+        });
+    }
+
+    function parseFile(oFile) {
+        var sExtension = _validateExtension(oFile.name);
+
+        if (sExtension === "csv") {
+            return _readFileAsText(oFile).then(function (sContent) {
+                var aRows = _parseCsv(sContent);
+                var oParsed = _buildGenericPayload(aRows);
+
+                return {
+                    payload: oParsed.payload,
+                    validation: oParsed.validation,
+                    preview: PreviewModelBuilder.buildGenericPreview("CSV preview", oParsed.rowsByKey.headers, oParsed.validation),
+                    meta: {
+                        rowCount: aRows.length,
+                        mode: "generic",
+                        validationSummary: oParsed.validation.summaryText
+                    }
+                };
+            });
+        }
+
+        return _parseExcel(oFile).then(function (oExcelResult) {
+            var oParsed;
+
+            if (oExcelResult.mode === "generic") {
+                oParsed = _buildGenericPayload(oExcelResult.rows);
+                return {
+                    payload: oParsed.payload,
+                    validation: oParsed.validation,
+                    preview: PreviewModelBuilder.buildGenericPreview(oExcelResult.sheetName || "Excel preview", oParsed.rowsByKey.headers, oParsed.validation),
+                    meta: {
+                        rowCount: oExcelResult.rows.length,
+                        mode: "generic",
+                        validationSummary: oParsed.validation.summaryText
+                    }
                 };
             }
 
-            DATE_FIELDS.forEach(function (sField) {
-                if (oRecord[sField]) {
-                    oRecord[sField] = _formatDate(oRecord[sField]) || "";
+            oParsed = _parseTemplatePayload(oExcelResult.sheets);
+            return {
+                payload: oParsed.payload,
+                validation: oParsed.validation,
+                preview: PreviewModelBuilder.buildTemplatePreview(oParsed.rowsByKey, SHEET_CONFIG, oParsed.validation),
+                meta: {
+                    rowCount: Object.keys(oParsed.rowsByKey).reduce(function (iTotal, sKey) {
+                        return iTotal + (oParsed.rowsByKey[sKey] || []).length;
+                    }, 0),
+                    mode: "template",
+                    validationSummary: oParsed.validation.summaryText
                 }
-            });
-
-            NUMERIC_FIELDS.forEach(function (sField) {
-                var nValue;
-                if (oRecord[sField] !== "") {
-                    nValue = parseFloat(String(oRecord[sField]).replace(/,/g, ""));
-                    oRecord[sField] = isNaN(nValue) ? "" : String(nValue);
-                }
-            });
-
-            aNormalizedRows.push(oRecord);
-        });
-
-        aNormalizedRows.forEach(function (oRow) {
-            var sQtyUnit = oRow.PurchaseOrderQuantityUnit || "";
-            var sNetPriceQuantity = oRow.NetPriceQuantity || "";
-            var sOrderPriceUnit = oRow.OrderPriceUnit || "";
-
-            if (sNetPriceQuantity && !sOrderPriceUnit) {
-                sOrderPriceUnit = sQtyUnit;
-            }
-
-            oResult.PurchaseOrder.push({
-                PurchaseOrder: oRow.PurchaseOrder || "",
-                PurchaseOrderType: oRow.PurchaseOrderType || "NB",
-                CompanyCode: oRow.CompanyCode || "",
-                PurchasingOrganization: oRow.PurchasingOrganization || "",
-                PurchasingGroup: oRow.PurchasingGroup || "",
-                Supplier: oRow.Supplier || "",
-                DocumentCurrency: oRow.DocumentCurrency || "",
-                PurchaseOrderDate: oRow.PurchaseOrderDate || "",
-                PaymentTerms: oRow.PaymentTerms || "",
-                IncotermsClassification: oRow.IncotermsClassification || "",
-                IncotermsLocation1: oRow.IncotermsLocation1 || "",
-                __source: oRow.__source || null
-            });
-
-            oResult.PurchaseOrderItem.push({
-                PurchaseOrder: oRow.PurchaseOrder || "",
-                PurchaseOrderItem: oRow.PurchaseOrderItem || "00010",
-                Plant: oRow.Plant || "",
-                Material: oRow.Material || "",
-                PurchaseOrderItemText: oRow.PurchaseOrderItemText || "",
-                OrderQuantity: oRow.OrderQuantity || "0",
-                PurchaseOrderQuantityUnit: sQtyUnit,
-                DocumentCurrency: oRow.DocumentCurrency || "",
-                NetPriceAmount: oRow.NetPriceAmount || "",
-                NetPriceQuantity: sNetPriceQuantity,
-                OrderPriceUnit: sOrderPriceUnit,
-                AccountAssignmentCategory: oRow.AccountAssignmentCategory || "",
-                StorageLocation: oRow.StorageLocation || "",
-                __source: oRow.__source || null
-            });
-
-            if (oRow.ScheduleLineDeliveryDate) {
-                oResult.ScheduleLine.push({
-                    PurchaseOrder: oRow.PurchaseOrder || "",
-                    PurchaseOrderItem: oRow.PurchaseOrderItem || "00010",
-                    ScheduleLine: "0001",
-                    ScheduleLineDeliveryDate: oRow.ScheduleLineDeliveryDate,
-                    ScheduleLineOrderQuantity: oRow.OrderQuantity || "",
-                    __source: oRow.__source || null
-                });
-            }
-
-            if (oRow.CostCenter || oRow.GLAccount || oRow.AccountAssignmentCategory) {
-                oResult.AccountAssignment.push({
-                    PurchaseOrder: oRow.PurchaseOrder || "",
-                    PurchaseOrderItem: oRow.PurchaseOrderItem || "00010",
-                    AccountAssignmentNumber: "01",
-                    CostCenter: oRow.CostCenter || "",
-                    GLAccount: oRow.GLAccount || "",
-                    __source: oRow.__source || null
-                });
-            }
-        });
-
-        return {
-            payload: oResult,
-            validRowCount: aNormalizedRows.length
-        };
-    }
-
-    function _value(vValue) {
-        return vValue === undefined || vValue === null ? "" : String(vValue).trim();
-    }
-
-    function _toInteger(vValue) {
-        var iNumber = parseInt(_value(vValue), 10);
-        return isNaN(iNumber) ? null : iNumber;
-    }
-
-    function _sequenceItem(oRow) {
-        return _toInteger(oRow.PurchaseOrderItem);
-    }
-
-    function _sequenceSchedule(oRow) {
-        var iItem = _toInteger(oRow.PurchaseOrderItem);
-        var iSchedule = _toInteger(oRow.ScheduleLine);
-        if (iItem === null && iSchedule === null) {
-            return null;
-        }
-        return (iItem || 0) * 10000 + (iSchedule || 0);
-    }
-
-    function _sequenceAccount(oRow) {
-        var iItem = _toInteger(oRow.PurchaseOrderItem);
-        var iAssignment = _toInteger(oRow.AccountAssignmentNumber);
-        if (iItem === null && iAssignment === null) {
-            return null;
-        }
-        return (iItem || 0) * 100 + (iAssignment || 0);
-    }
-
-    function _sequenceItemNote(oRow) {
-        return _toInteger(oRow.PurchaseOrderItem);
-    }
-
-    function _splitRowsByReset(aRows, fnSequence) {
-        var aGroups = [];
-        var aCurrent = [];
-        var iLast = null;
-
-        aRows.forEach(function (oRow) {
-            var iCurrent = fnSequence(oRow);
-
-            if (aCurrent.length && iCurrent !== null && iLast !== null && iCurrent <= iLast) {
-                aGroups.push(aCurrent);
-                aCurrent = [];
-            }
-
-            aCurrent.push(oRow);
-
-            if (iCurrent !== null) {
-                iLast = iCurrent;
-            }
-        });
-
-        if (aCurrent.length) {
-            aGroups.push(aCurrent);
-        }
-
-        return aGroups;
-    }
-
-    function _assignGroupsToCreateBundles(aBundles, aGroups, sTarget, fnMapper) {
-        if (!aBundles.length || !aGroups.length) {
-            return;
-        }
-
-        aGroups.forEach(function (aGroup, iIndex) {
-            var oTargetBundle = aBundles[Math.min(iIndex, aBundles.length - 1)];
-            aGroup.forEach(function (oRow) {
-                oTargetBundle[sTarget].push(fnMapper(oRow));
-            });
-        });
-    }
-
-    function _assignSequentialRowsToCreateBundles(aBundles, aRows, sTarget, fnMapper) {
-        if (!aBundles.length || !aRows.length) {
-            return;
-        }
-
-        aRows.forEach(function (oRow, iIndex) {
-            aBundles[Math.min(iIndex, aBundles.length - 1)][sTarget].push(fnMapper(oRow));
-        });
-    }
-
-    function _bundleHasItem(oBundle, sItemNumber) {
-        return (oBundle.items || []).some(function (oItem) {
-            return _value(oItem.purchaseOrderItem) === _value(sItemNumber);
-        });
-    }
-
-    function _assignCreateChildRowsByItem(aBundles, aRows, sTarget, fnMapper, fnSequence) {
-        var iCursor = 0;
-        var iPreviousSequence = null;
-
-        if (!aBundles.length || !aRows.length) {
-            return;
-        }
-
-        aRows.forEach(function (oRow) {
-            var iCurrentSequence = fnSequence(oRow);
-            var sItemNumber = _value(oRow.PurchaseOrderItem);
-            var iFoundIndex = -1;
-            var iIndex;
-
-            if (iPreviousSequence !== null && iCurrentSequence !== null && iCurrentSequence <= iPreviousSequence && iCursor < aBundles.length - 1) {
-                iCursor++;
-            }
-
-            for (iIndex = iCursor; iIndex < aBundles.length; iIndex++) {
-                if (_bundleHasItem(aBundles[iIndex], sItemNumber)) {
-                    iFoundIndex = iIndex;
-                    break;
-                }
-            }
-
-            if (iFoundIndex === -1) {
-                for (iIndex = 0; iIndex < iCursor; iIndex++) {
-                    if (_bundleHasItem(aBundles[iIndex], sItemNumber)) {
-                        iFoundIndex = iIndex;
-                        break;
-                    }
-                }
-            }
-
-            if (iFoundIndex === -1) {
-                iFoundIndex = Math.min(iCursor, aBundles.length - 1);
-            }
-
-            aBundles[iFoundIndex][sTarget].push(fnMapper(oRow));
-
-            if (iCurrentSequence !== null) {
-                iPreviousSequence = iCurrentSequence;
-            }
-        });
-    }
-
-    function _mapHeader(oHeader) {
-        return {
-            purchaseOrder: _value(oHeader.PurchaseOrder),
-            purchaseOrderType: _value(oHeader.PurchaseOrderType) || "NB",
-            companyCode: _value(oHeader.CompanyCode),
-            purchasingOrganization: _value(oHeader.PurchasingOrganization),
-            purchasingGroup: _value(oHeader.PurchasingGroup),
-            supplier: _value(oHeader.Supplier),
-            documentCurrency: _value(oHeader.DocumentCurrency),
-            purchaseOrderDate: _value(oHeader.PurchaseOrderDate),
-            paymentTerms: _value(oHeader.PaymentTerms),
-            incotermsClassification: _value(oHeader.IncotermsClassification),
-            incotermsLocation1: _value(oHeader.IncotermsLocation1),
-            source_sheet: oHeader.__source ? oHeader.__source.sheet : "",
-            source_line: oHeader.__source ? oHeader.__source.line : 0,
-            source_item: oHeader.__source ? oHeader.__source.item : ""
-        };
-    }
-
-    function _mapItem(oItem) {
-        var sQuantityUnit = _value(oItem.PurchaseOrderQuantityUnit);
-        var sNetPriceQuantity = _value(oItem.NetPriceQuantity);
-        var sOrderPriceUnit = _value(oItem.OrderPriceUnit) || (sNetPriceQuantity ? sQuantityUnit : "");
-
-        return {
-            purchaseOrderItem: _value(oItem.PurchaseOrderItem) || "00010",
-            plant: _value(oItem.Plant),
-            material: _value(oItem.Material),
-            purchaseOrderItemText: _value(oItem.PurchaseOrderItemText),
-            orderQuantity: _value(oItem.OrderQuantity),
-            purchaseOrderQuantityUnit: sQuantityUnit,
-            documentCurrency: _value(oItem.DocumentCurrency),
-            netPriceAmount: _value(oItem.NetPriceAmount),
-            netPriceQuantity: sNetPriceQuantity,
-            orderPriceUnit: sOrderPriceUnit,
-            accountAssignmentCategory: _value(oItem.AccountAssignmentCategory),
-            storageLocation: _value(oItem.StorageLocation),
-            source_sheet: oItem.__source ? oItem.__source.sheet : "",
-            source_line: oItem.__source ? oItem.__source.line : 0,
-            source_item: oItem.__source ? oItem.__source.item : _value(oItem.PurchaseOrderItem)
-        };
-    }
-
-    function _mapScheduleLine(oLine) {
-        return {
-            purchaseOrderItem: _value(oLine.PurchaseOrderItem),
-            scheduleLine: _value(oLine.ScheduleLine) || "0001",
-            scheduleLineDeliveryDate: _value(oLine.ScheduleLineDeliveryDate),
-            scheduleLineOrderQuantity: _value(oLine.ScheduleLineOrderQuantity),
-            purchaseOrderQuantityUnit: _value(oLine.PurchaseOrderQuantityUnit),
-            batch: _value(oLine.Batch),
-            source_sheet: oLine.__source ? oLine.__source.sheet : "",
-            source_line: oLine.__source ? oLine.__source.line : 0,
-            source_item: oLine.__source ? oLine.__source.item : _value(oLine.PurchaseOrderItem)
-        };
-    }
-
-    function _mapAccountAssignment(oAssignment) {
-        return {
-            purchaseOrderItem: _value(oAssignment.PurchaseOrderItem),
-            accountAssignmentNumber: _value(oAssignment.AccountAssignmentNumber) || "01",
-            costCenter: _value(oAssignment.CostCenter),
-            glAccount: _value(oAssignment.GLAccount),
-            documentCurrency: _value(oAssignment.DocumentCurrency),
-            purgDocNetAmount: _value(oAssignment.PurgDocNetAmount),
-            source_sheet: oAssignment.__source ? oAssignment.__source.sheet : "",
-            source_line: oAssignment.__source ? oAssignment.__source.line : 0,
-            source_item: oAssignment.__source ? oAssignment.__source.item : _value(oAssignment.PurchaseOrderItem)
-        };
-    }
-
-    function _mapPoNote(oNote) {
-        return {
-            textObjectType: _value(oNote.TextObjectType) || "F01",
-            language: _value(oNote.Language) || "EN",
-            plainLongText: _value(oNote.PlainLongText),
-            source_sheet: oNote.__source ? oNote.__source.sheet : "",
-            source_line: oNote.__source ? oNote.__source.line : 0,
-            source_item: oNote.__source ? oNote.__source.item : ""
-        };
-    }
-
-    function _mapItemNote(oNote) {
-        return {
-            purchaseOrderItem: _value(oNote.PurchaseOrderItem),
-            textObjectType: _value(oNote.TextObjectType) || "F02",
-            language: _value(oNote.Language) || "EN",
-            plainLongText: _value(oNote.PlainLongText),
-            source_sheet: oNote.__source ? oNote.__source.sheet : "",
-            source_line: oNote.__source ? oNote.__source.line : 0,
-            source_item: oNote.__source ? oNote.__source.item : _value(oNote.PurchaseOrderItem)
-        };
-    }
-
-    function _buildNestedPayload(oPayload) {
-        var aHeaders = oPayload.PurchaseOrder || [];
-        var aItems = oPayload.PurchaseOrderItem || [];
-        var aSchedules = oPayload.ScheduleLine || [];
-        var aAssignments = oPayload.AccountAssignment || [];
-        var aPoNotes = oPayload.PONote || [];
-        var aItemNotes = oPayload.ItemNote || [];
-        var mUpdateBundles = Object.create(null);
-        var aCreateBundles = [];
-        var aAllBundles = [];
-
-        if (!aHeaders.length) {
-            throw new Error("No PO header rows were found.");
-        }
-
-        aHeaders.forEach(function (oHeader) {
-            var sPurchaseOrder = _value(oHeader.PurchaseOrder);
-            var oBundle = {
-                header: _mapHeader(oHeader),
-                items: [],
-                scheduleLines: [],
-                accountAssign: [],
-                poNotes: [],
-                itemNotes: []
             };
-
-            if (sPurchaseOrder) {
-                if (mUpdateBundles[sPurchaseOrder]) {
-                    throw new Error("Duplicate header for Purchase Order " + sPurchaseOrder + ".");
-                }
-                mUpdateBundles[sPurchaseOrder] = oBundle;
-            } else {
-                aCreateBundles.push(oBundle);
-            }
-
-            aAllBundles.push(oBundle);
         });
-
-        aItems.forEach(function (oItem) {
-            var sPurchaseOrder = _value(oItem.PurchaseOrder);
-            if (sPurchaseOrder && mUpdateBundles[sPurchaseOrder]) {
-                mUpdateBundles[sPurchaseOrder].items.push(_mapItem(oItem));
-            }
-        });
-
-        aSchedules.forEach(function (oLine) {
-            var sPurchaseOrder = _value(oLine.PurchaseOrder);
-            if (sPurchaseOrder && mUpdateBundles[sPurchaseOrder]) {
-                mUpdateBundles[sPurchaseOrder].scheduleLines.push(_mapScheduleLine(oLine));
-            }
-        });
-
-        aAssignments.forEach(function (oAssignment) {
-            var sPurchaseOrder = _value(oAssignment.PurchaseOrder);
-            if (sPurchaseOrder && mUpdateBundles[sPurchaseOrder]) {
-                mUpdateBundles[sPurchaseOrder].accountAssign.push(_mapAccountAssignment(oAssignment));
-            }
-        });
-
-        aPoNotes.forEach(function (oNote) {
-            var sPurchaseOrder = _value(oNote.PurchaseOrder);
-            if (sPurchaseOrder && mUpdateBundles[sPurchaseOrder]) {
-                mUpdateBundles[sPurchaseOrder].poNotes.push(_mapPoNote(oNote));
-            }
-        });
-
-        aItemNotes.forEach(function (oNote) {
-            var sPurchaseOrder = _value(oNote.PurchaseOrder);
-            if (sPurchaseOrder && mUpdateBundles[sPurchaseOrder]) {
-                mUpdateBundles[sPurchaseOrder].itemNotes.push(_mapItemNote(oNote));
-            }
-        });
-
-        _assignGroupsToCreateBundles(
-            aCreateBundles,
-            _splitRowsByReset(aItems.filter(function (oItem) {
-                return !_value(oItem.PurchaseOrder);
-            }), _sequenceItem),
-            "items",
-            _mapItem
-        );
-
-        _assignCreateChildRowsByItem(
-            aCreateBundles,
-            aSchedules.filter(function (oLine) {
-                return !_value(oLine.PurchaseOrder);
-            }),
-            "scheduleLines",
-            _mapScheduleLine,
-            _sequenceSchedule
-        );
-
-        _assignCreateChildRowsByItem(
-            aCreateBundles,
-            aAssignments.filter(function (oAssignment) {
-                return !_value(oAssignment.PurchaseOrder);
-            }),
-            "accountAssign",
-            _mapAccountAssignment,
-            _sequenceAccount
-        );
-
-        _assignSequentialRowsToCreateBundles(
-            aCreateBundles,
-            aPoNotes.filter(function (oNote) {
-                return !_value(oNote.PurchaseOrder);
-            }),
-            "poNotes",
-            _mapPoNote
-        );
-
-        _assignCreateChildRowsByItem(
-            aCreateBundles,
-            aItemNotes.filter(function (oNote) {
-                return !_value(oNote.PurchaseOrder);
-            }),
-            "itemNotes",
-            _mapItemNote,
-            _sequenceItemNote
-        );
-
-        return {
-            purchaseOrders: aAllBundles
-        };
     }
 
-    function _fetchJson(sUrl, oOptions) {
-        return fetch(sUrl, oOptions).then(function (oResponse) {
-            return oResponse.text().then(function (sText) {
-                var oData = {};
+    function uploadPurchaseOrders(oPayload, sFileName) {
+        var oRequestBody;
 
-                if (!oResponse.ok) {
-                    try {
-                        oData = JSON.parse(sText);
-                    } catch (oError) {
-                        oData = {};
-                    }
-                    throw new Error(oData.error || ("HTTP " + oResponse.status + ": " + sText.slice(0, 500)));
+        if (!(oPayload.headers || []).length) {
+            return Promise.reject(new Error("No header rows were found to upload."));
+        }
+
+        oRequestBody = {
+            headers: oPayload.headers || [],
+            items: oPayload.items || [],
+            schedule_lines: oPayload.schedule_lines || [],
+            account_assign: oPayload.account_assign || [],
+            po_notes: oPayload.po_notes || [],
+            item_notes: oPayload.item_notes || []
+        };
+
+        window.__lastUploadRequestBody = oRequestBody;
+        console.log("UPLOAD REQUEST BODY", JSON.stringify(oRequestBody, null, 2));
+
+        return performJsonRequest(buildServiceUrl(""), {
+            method: "POST",
+            fileName: sFileName || "",
+            body: oRequestBody
+        })
+            .then(function (oRequestResult) {
+                var oData = oRequestResult.data || {};
+
+                return {
+                    totalProcessed: oData.totalProcessed || (oData.results || []).length,
+                    totalSuccess: oData.totalSuccess || 0,
+                    totalErrors: oData.totalErrors || 0,
+                    results: (oData.results || []).map(_normalizeBackendResult)
+                };
+            })
+            .catch(function (oError) {
+                if (oError.status === 422 && Array.isArray(oError.details)) {
+                    return _buildValidationFailureResult(oError.parsedBody, oError.status);
                 }
 
-                return sText ? JSON.parse(sText) : {};
+                throw oError;
             });
+    }
+
+    function exportFailedRowsAsTemplate(oFile, oPayload, aFailedRows, sOriginalFileName) {
+        var oFailureLookup = (aFailedRows || []).reduce(function (oLookup, oRow) {
+            if (oRow.sourceSheet && oRow.sourceLine) {
+                oLookup[oRow.sourceSheet + "::" + oRow.sourceLine] = true;
+            }
+            return oLookup;
+        }, {});
+
+        return _loadXlsxLibrary().then(function (XLSX) {
+            var oWorkbook = XLSX.utils.book_new();
+
+            Object.keys(SHEET_CONFIG).forEach(function (sSheetName) {
+                var sKey = SHEET_CONFIG[sSheetName].key;
+                var aRows = (oPayload[sKey] || []).filter(function (oRow) {
+                    return !!oFailureLookup[oRow.source_sheet + "::" + oRow.source_line];
+                });
+                var aHeaders;
+                var aMatrix;
+
+                if (!aRows.length) {
+                    return;
+                }
+
+                aHeaders = Object.keys(aRows[0]).filter(function (sHeader) {
+                    return sHeader.indexOf("source_") !== 0;
+                });
+                aMatrix = [[], [], [], aHeaders, [], [], []];
+
+                aRows.forEach(function (oRow) {
+                    aMatrix.push(aHeaders.map(function (sHeader) {
+                        return _toTrimmedString(oRow[sHeader]);
+                    }));
+                });
+
+                XLSX.utils.book_append_sheet(oWorkbook, XLSX.utils.aoa_to_sheet(aMatrix), sSheetName);
+            });
+
+            XLSX.writeFile(oWorkbook, (sOriginalFileName || "PO_Upload").replace(/\.(xlsx|xls|csv)$/i, "") + "_Failed_Rows.xlsx");
         });
     }
 
@@ -1046,106 +1280,27 @@ sap.ui.define([
         });
     }
 
-    function parseFile(oFile) {
-        var sExtension = _validateExtension(oFile.name);
-
-        if (sExtension === "csv") {
-            return _readFileAsText(oFile).then(function (sContent) {
-                var aRows = _parseCsv(sContent);
-                var oPayloadResult = _mapGenericRowsToPayload(aRows);
-
-                return {
-                    payload: oPayloadResult.payload,
-                    preview: PreviewModelBuilder.buildGenericPreview("CSV preview", aRows),
-                    meta: {
-                        rowCount: aRows.length,
-                        validRowCount: oPayloadResult.validRowCount,
-                        mode: "generic"
-                    }
-                };
-            });
-        }
-
-        return _parseExcel(oFile).then(function (oExcelResult) {
-            var oPayloadResult;
-
-            if (oExcelResult.mode === "generic") {
-                oPayloadResult = _mapGenericRowsToPayload(oExcelResult.rows);
-                return {
-                    payload: oPayloadResult.payload,
-                    preview: PreviewModelBuilder.buildGenericPreview(oExcelResult.sheetName || "Excel preview", oExcelResult.rows),
-                    meta: {
-                        rowCount: oExcelResult.rows.length,
-                        validRowCount: oPayloadResult.validRowCount,
-                        mode: "generic"
-                    }
-                };
-            }
+    function fetchHistory() {
+        return performJsonRequest(buildServiceUrl("history"), {
+            method: "GET"
+        }).then(function (oRequestResult) {
+            var oData = oRequestResult.data || {};
 
             return {
-                payload: oExcelResult.sheets,
-                preview: PreviewModelBuilder.buildTemplatePreview(oExcelResult.sheets, TEMPLATE_SHEET_MAP),
-                meta: {
-                    rowCount: Object.keys(oExcelResult.sheets).reduce(function (iTotal, sKey) {
-                        return iTotal + (oExcelResult.sheets[sKey] || []).length;
-                    }, 0),
-                    validRowCount: Object.keys(oExcelResult.sheets).reduce(function (iTotal, sKey) {
-                        return iTotal + (oExcelResult.sheets[sKey] || []).length;
-                    }, 0),
-                    mode: "template"
-                }
-            };
-        });
-    }
-
-    function uploadPurchaseOrders(oPayload, sFileName) {
-        var oRequestPayload = _buildNestedPayload(oPayload);
-        var iCount = (oRequestPayload.purchaseOrders || []).length;
-
-        if (!iCount) {
-            return Promise.reject(new Error("No purchase orders were found to upload."));
-        }
-
-        return _fetchJson(UPLOAD_URL, {
-            method: "POST",
-            credentials: "include",
-            headers: {
-                "Content-Type": "application/json",
-                "X-Filename": sFileName || ""
-            },
-            body: JSON.stringify(oRequestPayload)
-        }).then(function (oData) {
-            var aResults = (oData.results || []).map(_normalizeBackendResult);
-            return {
-                successRows: aResults.filter(function (oResult) {
-                    return oResult.success;
-                }),
-                failedRows: aResults.filter(function (oResult) {
-                    return !oResult.success;
+                sessions: (oData.sessions || []).map(HistoryFormatter.normalizeHistoryRecord).sort(function (oLeft, oRight) {
+                    return (oRight.timestampSort || 0) - (oLeft.timestampSort || 0);
+                }).map(function (oSession, iIndex) {
+                    oSession.sessionKey = String(iIndex);
+                    return oSession;
                 })
             };
-        });
-    }
-
-    function fetchHistory() {
-        return _fetchJson(HISTORY_URL, {
-            method: "GET",
-            headers: {
-                "Content-Type": "application/json"
-            }
-        }).then(function (oData) {
-            var aSessions = (oData.sessions || []).map(HistoryFormatter.normalizeHistoryRecord).sort(function (oLeft, oRight) {
-                return (oRight.timestampSort || 0) - (oLeft.timestampSort || 0);
-            }).map(function (oSession, iIndex) {
-                oSession.sessionKey = String(iIndex);
-                return oSession;
-            });
+        }).then(function (oResult) {
             return {
-                sessions: aSessions,
-                successCount: aSessions.filter(function (oItem) {
+                sessions: oResult.sessions,
+                successCount: oResult.sessions.filter(function (oItem) {
                     return oItem.success;
                 }).length,
-                failureCount: aSessions.filter(function (oItem) {
+                failureCount: oResult.sessions.filter(function (oItem) {
                     return !oItem.success;
                 }).length
             };
@@ -1156,6 +1311,10 @@ sap.ui.define([
         downloadTemplate: downloadTemplate,
         parseFile: parseFile,
         uploadPurchaseOrders: uploadPurchaseOrders,
-        fetchHistory: fetchHistory
+        fetchHistory: fetchHistory,
+        exportFailedRowsAsTemplate: exportFailedRowsAsTemplate,
+        serviceConfig: SERVICE_CONFIG,
+        setServiceConfig: setServiceConfig,
+        buildServiceUrl: buildServiceUrl
     };
 });

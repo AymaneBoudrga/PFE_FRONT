@@ -32,10 +32,9 @@
                     class="historyHeaderRow sapUiSmallMarginBottom">
                     <VBox class="historyIntroBlock">
                         <Title text="Recent upload sessions" level="H2" />
-                        <Text text="Review previous purchase order uploads without leaving the app." class="uploadPageSub" />
+                        <Text text="Open a session to review what changed and who changed it." class="uploadPageSub" />
                     </VBox>
                     <HBox wrap="Wrap" class="historyStatusRow">
-                        <ObjectStatus text="{history>/summaryText}" state="Information" icon="sap-icon://history" class="sapUiTinyMarginEnd" />
                         <ObjectStatus text="{history>/successText}" state="Success" icon="sap-icon://accept" class="sapUiTinyMarginEnd" />
                         <ObjectStatus text="{history>/failureText}" state="{= ${history>/failureCount} > 0 ? 'Error' : 'None' }" icon="sap-icon://error" />
                     </HBox>
@@ -93,6 +92,9 @@
                         <Column width="8rem">
                             <Text text="Status" />
                         </Column>
+                        <Column minScreenWidth="Desktop" demandPopin="true">
+                            <Text text="Changes" />
+                        </Column>
                         <Column minScreenWidth="Tablet" demandPopin="true">
                             <Text text="Message" />
                         </Column>
@@ -113,6 +115,7 @@
                                     text="{history>statusText}"
                                     state="{= ${history>success} ? 'Success' : 'Error' }"
                                     icon="{= ${history>success} ? 'sap-icon://accept' : 'sap-icon://error' }" />
+                                <Text text="{history>changeSummary}" wrapping="true" />
                                 <Text text="{history>message}" wrapping="true" />
                             </cells>
                         </ColumnListItem>

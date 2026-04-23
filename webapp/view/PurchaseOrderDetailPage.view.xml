@@ -24,6 +24,11 @@
 
         <content>
             <VBox class="sapUiResponsiveContentPadding historyPageContent">
+                <BusyIndicator
+                    visible="{purchaseOrderDetail>/busy}"
+                    size="3rem"
+                    class="sapUiSmallMarginBottom" />
+
                 <MessageStrip
                     visible="{purchaseOrderDetail>/messageVisible}"
                     text="{purchaseOrderDetail>/messageText}"
@@ -31,30 +36,26 @@
                     showIcon="true"
                     class="sapUiSmallMarginBottom" />
 
-                <VBox visible="{= !${purchaseOrderDetail>/busy} &amp;&amp; !!${purchaseOrderDetail>/purchaseOrder/PurchaseOrder} }">
-                    <HBox
-                        wrap="Wrap"
-                        justifyContent="SpaceBetween"
-                        alignItems="Center"
-                        class="historyHeaderRow sapUiSmallMarginBottom">
-                        <VBox class="historyIntroBlock">
-                            <Title text="{= 'Purchase Order ' + ${purchaseOrderDetail>/purchaseOrder/PurchaseOrder} }" level="H2" />
-                            <Text text="Review header data, supplier information, line items, partners, and notes on the same page." class="uploadPageSub" />
-                        </VBox>
+                <VBox visible="{= !${purchaseOrderDetail>/busy} }">
+                    <VBox class="uploadShellCard sapUiMediumMarginBottom">
+                        <Title text="Purchase Order Details" level="H2" class="sapUiSmallMarginBottom" />
+                        <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrder}" class="uploadPageSub sapUiSmallMarginBottom" />
                         <HBox wrap="Wrap" class="historyStatusRow">
                             <ObjectStatus text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrderType}" state="Information" icon="sap-icon://document" class="sapUiTinyMarginEnd" />
                             <ObjectStatus text="{purchaseOrderDetail>/purchaseOrder/DocumentCurrency}" state="Information" icon="sap-icon://money-bills" class="sapUiTinyMarginEnd" />
                             <ObjectStatus text="{purchaseOrderDetail>/purchaseOrder/PurchasingOrganization}" state="Information" icon="sap-icon://building" />
                         </HBox>
-                    </HBox>
+                    </VBox>
 
                     <HBox wrap="Wrap" class="purchaseOrderDetailGrid">
                         <VBox class="uploadShellCard purchaseOrderDetailCard">
-                            <Title text="Overview" level="H5" class="sapUiSmallMarginBottom" />
+                            <Title text="Header Overview" level="H5" class="sapUiSmallMarginBottom" />
                             <f:SimpleForm editable="false" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" adjustLabelSpan="false" emptySpanXL="0" emptySpanL="0" emptySpanM="0" emptySpanS="0" columnsXL="1" columnsL="1" columnsM="1">
                                 <f:content>
                                     <Label text="PO Number" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrder}" />
+                                    <Label text="PO Type" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrderType}" />
                                     <Label text="PO Date" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrderDate}" />
                                     <Label text="Creation Date" />
@@ -65,16 +66,20 @@
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/CreatedByUser}" />
                                     <Label text="Company Code" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/CompanyCode}" />
+                                    <Label text="Purchasing Organization" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/PurchasingOrganization}" />
                                     <Label text="Purchasing Group" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/PurchasingGroup}" />
                                     <Label text="Payment Terms" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/PaymentTerms}" />
+                                    <Label text="Document Currency" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/DocumentCurrency}" />
                                 </f:content>
                             </f:SimpleForm>
                         </VBox>
 
                         <VBox class="uploadShellCard purchaseOrderDetailCard">
-                            <Title text="Supplier" level="H5" class="sapUiSmallMarginBottom" />
+                            <Title text="Commercial Details" level="H5" class="sapUiSmallMarginBottom" />
                             <f:SimpleForm editable="false" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" adjustLabelSpan="false" emptySpanXL="0" emptySpanL="0" emptySpanM="0" emptySpanS="0" columnsXL="1" columnsL="1" columnsM="1">
                                 <f:content>
                                     <Label text="Supplier" />
@@ -126,6 +131,9 @@
                                 <Column minScreenWidth="Desktop" demandPopin="true">
                                     <Text text="Material Group" />
                                 </Column>
+                                <Column width="8rem" minScreenWidth="Desktop" demandPopin="true">
+                                    <Text text="Price Unit" />
+                                </Column>
                             </columns>
                             <items>
                                 <ColumnListItem vAlign="Top">
@@ -137,6 +145,7 @@
                                         <Text text="{purchaseOrderDetail>NetPriceAmount}" />
                                         <Text text="{purchaseOrderDetail>Plant}" />
                                         <Text text="{purchaseOrderDetail>MaterialGroup}" />
+                                        <Text text="{purchaseOrderDetail>OrderPriceUnit}" />
                                     </cells>
                                 </ColumnListItem>
                             </items>

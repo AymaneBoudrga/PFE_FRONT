@@ -1,7 +1,8 @@
 sap.ui.define([
     "sap/ui/core/mvc/Controller",
-    "sap/ui/core/routing/History"
-], function (Controller, History) {
+    "sap/ui/core/routing/History",
+    "com/universap/po/purchaseorderpfe/util/HistoryFormatter"
+], function (Controller, History, HistoryFormatter) {
     "use strict";
 
     return Controller.extend("com.universap.po.purchaseorderpfe.controller.HistoryDetailPage", {
@@ -16,10 +17,19 @@ sap.ui.define([
 
         _onRouteMatched: function (oEvent) {
             var sSessionKey = oEvent.getParameter("arguments").sessionKey;
-            var aSessions = this._model().getProperty("/sessions") || [];
-            var oSelectedSession = aSessions.find(function (oSession) {
+            var aRawSessions = this._model().getProperty("/rawSessions") || this._model().getProperty("/sessions") || [];
+            var oSourceSession = aRawSessions.find(function (oSession) {
                 return oSession.sessionKey === sSessionKey;
             }) || null;
+            var oSelectedSession = null;
+
+            if (oSourceSession) {
+                oSelectedSession = HistoryFormatter.buildSessionHistory(
+                    aRawSessions,
+                    oSourceSession.sessionId,
+                    oSourceSession.resultNo
+                );
+            }
 
             this._model().setProperty("/selectedSession", oSelectedSession);
         },

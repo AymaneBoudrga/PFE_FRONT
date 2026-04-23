@@ -40,7 +40,7 @@
                         class="historyHeaderRow sapUiSmallMarginBottom">
                         <VBox class="historyIntroBlock">
                             <Title text="History session details" level="H2" />
-                            <Text text="Review the full outcome of the selected upload session." class="uploadPageSub" />
+                            <Text text="Review the uploaded result and the real field changes captured for this session." class="uploadPageSub" />
                         </VBox>
                         <ObjectStatus
                             text="{history>/selectedSession/statusText}"
@@ -78,8 +78,55 @@
                                 class="sapUiSmallMarginTop" />
                         </VBox>
 
-                        <Title text="Message" level="H5" class="sapUiSmallMarginBottom" />
-                        <Text text="{history>/selectedSession/message}" wrapping="true" />
+                        <VBox visible="{= !!${history>/selectedSession/message} }">
+                            <Title text="Message" level="H5" class="sapUiSmallMarginBottom" />
+                            <Text text="{history>/selectedSession/message}" wrapping="true" />
+                        </VBox>
+
+                        <Title text="Change Story" level="H5" class="sapUiMediumMarginTop sapUiSmallMarginBottom" />
+                        <Text
+                            visible="{= !${history>/selectedSession/changeCount} }"
+                            text="No field-level changes were captured for this session."
+                            wrapping="true"
+                            class="sapUiSmallMarginBottom" />
+
+                        <VBox
+                            visible="{= !!${history>/selectedSession/changeCount} }"
+                            class="sapUiSmallMarginBottom">
+                            <HBox wrap="Wrap" class="historyStatusRow sapUiSmallMarginBottom">
+                                <ObjectStatus
+                                    text="{= ${history>/selectedSession/changeCount} + ' field changes captured' }"
+                                    state="Information"
+                                    icon="sap-icon://compare" />
+                            </HBox>
+
+                            <List
+                                items="{history>/selectedSession/changeEntries}"
+                                growing="true"
+                                growingThreshold="8"
+                                noDataText="No field changes were captured.">
+                                <items>
+                                    <CustomListItem>
+                                        <VBox class="uploadShellCard sapUiSmallMarginBottom">
+                                            <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMarginBottom">
+                                                <ObjectIdentifier title="{history>field}" text="{history>locationText}" />
+                                                <ObjectStatus text="{history>user}" state="Information" icon="sap-icon://employee" />
+                                            </HBox>
+                                            <HBox wrap="Wrap" class="historyStatusRow">
+                                                <VBox class="sapUiTinyMarginEnd">
+                                                    <Label text="From" />
+                                                    <Text text="{history>fromValue}" wrapping="true" />
+                                                </VBox>
+                                                <VBox>
+                                                    <Label text="To" />
+                                                    <Text text="{history>toValue}" wrapping="true" />
+                                                </VBox>
+                                            </HBox>
+                                        </VBox>
+                                    </CustomListItem>
+                                </items>
+                            </List>
+                        </VBox>
                     </VBox>
                 </VBox>
             </VBox>

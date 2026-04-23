@@ -21,25 +21,24 @@ server:
         backend:
           - path: /sap/opu/odata4
             url: https://my405095-api.s4hana.cloud.sap
-            username: "PFE_USER"
-            password: "7(z<MD9Znr3Jw<Up~FDSsXP9D6K[BJ9dP<W>~gnT"
+            username: 'PFE_USER'
+            password: 'wc#7W%l2m=J)9)4mM8@\Dw-%kJueGaSfkhvHcvMo'
             client: "080"
             params:
               saml2: disabled
 
           - path: /sap/opu/odata
             url: https://my405095-api.s4hana.cloud.sap
-            username: "PFE_USER"
-            password: "7(z<MD9Znr3Jw<Up~FDSsXP9D6K[BJ9dP<W>~gnT"
+            username: 'PFE_USER'
+            password: 'wc#7W%l2m=J)9)4mM8@\Dw-%kJueGaSfkhvHcvMo'
             client: "080"
             params:
               saml2: disabled
 
           - path: /sap/bc/http
             url: https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap.eu10.hana.ondemand.com
-            username: "AYMANE7"
-            password: "=RPnh(lvFzxYrL&u&h]8xQU8R2XS%@GYa{h~A#]v"
-            scp: true
+            username: 'AYMANE7'
+            password: 'ARRA\<{b2YmB>=tHbQsH}5cwi2)$QwC+6BCdwUum'
 
     - name: fiori-tools-appreload
       afterMiddleware: compression

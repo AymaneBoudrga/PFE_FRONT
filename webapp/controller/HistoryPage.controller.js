@@ -25,12 +25,12 @@ sap.ui.define([
             var oModel = this._model();
 
             oModel.setData({
+                rawSessions: [],
                 sessions: [],
                 selectedSession: null,
                 isLoading: true,
                 successCount: 0,
                 failureCount: 0,
-                summaryText: "Loading...",
                 successText: "0 successful",
                 failureText: "0 failed",
                 messageVisible: false,
@@ -40,10 +40,10 @@ sap.ui.define([
 
             UploadService.fetchHistory()
                 .then(function (oResult) {
+                    oModel.setProperty("/rawSessions", oResult.sessions);
                     oModel.setProperty("/sessions", oResult.sessions);
                     oModel.setProperty("/successCount", oResult.successCount);
                     oModel.setProperty("/failureCount", oResult.failureCount);
-                    oModel.setProperty("/summaryText", oResult.sessions.length + " records");
                     oModel.setProperty("/successText", oResult.successCount + " successful");
                     oModel.setProperty("/failureText", oResult.failureCount + " failed");
                     oModel.setProperty("/messageVisible", !oResult.sessions.length);

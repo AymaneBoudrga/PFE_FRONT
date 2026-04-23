@@ -115,11 +115,6 @@
     gap: 1rem;
 }
 
-.uploadImportNameBlock {
-    flex: 1 1 22rem;
-    min-width: 16rem;
-}
-
 .uploadActionRow,
 .historyStatusRow,
 .uploadResultStatusRow,
@@ -127,9 +122,229 @@
     gap: 0.5rem;
 }
 
+.uploadHelperText {
+    color: var(--app-text-muted);
+    line-height: 1.45;
+    flex: 1 1 24rem;
+}
+
 .purchaseOrderDetailGrid {
     gap: 1rem;
     margin-bottom: 1rem;
+}
+
+.purchaseOrderDetailHero {
+    background: linear-gradient(180deg, var(--app-surface) 0%, var(--app-surface-soft) 100%);
+}
+
+.purchaseOrderDetailSummaryRow {
+    gap: 0.875rem;
+}
+
+.purchaseOrderSummaryTile,
+.purchaseOrderMetricTile {
+    flex: 1 1 14rem;
+    min-width: 12rem;
+    padding: 1rem;
+    border: 1px solid var(--app-border-soft);
+    border-radius: 1rem;
+    background: var(--app-surface);
+}
+
+.purchaseOrderSummaryTile .sapMLabel,
+.purchaseOrderMetricTile .sapMLabel {
+    color: var(--app-text-soft);
+    font-size: 0.8rem;
+    margin-bottom: 0.25rem;
+}
+
+.purchaseOrderMetricTile .sapMObjectNumberText,
+.purchaseOrderMetricTile .sapMObjectNumberUnit {
+    color: var(--app-title);
+}
+
+.purchaseOrderBulkEditPanel {
+    padding: 1rem;
+    background:
+        linear-gradient(180deg, var(--app-surface) 0%, var(--app-surface-alt) 100%);
+    border: 1px solid var(--app-border-strong);
+    border-radius: 1rem;
+    box-shadow: 0 0.75rem 1.75rem rgba(15, 23, 42, 0.05);
+}
+
+.purchaseOrderBulkEditToolbar {
+    gap: 0.75rem;
+}
+
+.purchaseOrderBulkEditToolbar .historyStatusRow {
+    align-items: center;
+}
+
+.purchaseOrderBulkEditList {
+    border: 1px solid var(--app-border-soft);
+    border-radius: 0.875rem;
+    overflow: hidden;
+    background: var(--app-surface);
+}
+
+.purchaseOrderBulkEditItem {
+    padding: 1rem 0.25rem;
+}
+
+.purchaseOrderEditorShell {
+    background: var(--app-surface-alt);
+    border: 1px solid var(--app-border);
+    border-radius: 1.25rem;
+    padding: 1.25rem;
+}
+
+.purchaseOrderBulkEditEditorList {
+    display: block;
+}
+
+.purchaseOrderBulkEditEditorItem {
+    padding: 0;
+}
+
+.purchaseOrderEditorCard {
+    background: linear-gradient(180deg, var(--app-surface) 0%, var(--app-surface-soft) 100%);
+    border: 1px solid var(--app-border-strong);
+    border-radius: 1rem;
+    padding: 1.125rem;
+    margin-bottom: 0.875rem;
+    box-shadow: 0 0.8rem 1.8rem rgba(15, 23, 42, 0.06);
+}
+
+.purchaseOrderEditorSubCard {
+    background: var(--app-surface);
+    border: 1px solid var(--app-border-softer);
+    border-radius: 0.875rem;
+    padding: 0.875rem;
+}
+
+.purchaseOrderEditorSubCard .sapMTitle {
+    color: var(--app-title);
+}
+
+.purchaseOrderEditorHeader {
+    gap: 0.75rem;
+}
+
+.purchaseOrderEditorHeaderCopy {
+    flex: 1 1 18rem;
+}
+
+.purchaseOrderEditorGrid {
+    gap: 0.875rem;
+}
+
+.purchaseOrderEditorField {
+    flex: 1 1 12rem;
+    min-width: 11rem;
+}
+
+.purchaseOrderEditorField .sapMLabel {
+    color: var(--app-text-muted);
+    font-size: 0.82rem;
+    margin-bottom: 0.25rem;
+}
+
+.purchaseOrderFieldTable {
+    border: 1px solid var(--app-border-soft);
+    border-radius: 0.875rem;
+    overflow: hidden;
+    background: var(--app-surface);
+}
+
+.purchaseOrderFieldTable .sapMListTblCell {
+    padding-top: 0.9rem;
+    padding-bottom: 0.9rem;
+}
+
+.purchaseOrderFieldTable .sapMInputBase,
+.purchaseOrderFieldTable .sapMSlt,
+.purchaseOrderFieldTable .sapMDatePicker {
+    width: 100%;
+}
+
+.purchaseOrderFieldTable .sapMListTblRow:hover {
+    background: var(--app-accent-soft);
+}
+
+.purchaseOrderSectionTabsWrap {
+    border-top: 1px solid var(--app-border-soft);
+    padding-top: 1rem;
+}
+
+.purchaseOrderSectionTabsToolbar {
+    gap: 0.75rem;
+}
+
+.purchaseOrderSectionTabs .sapMITBHead {
+    background: transparent;
+    border-bottom: 1px solid var(--app-border-soft);
+}
+
+.purchaseOrderSectionTabs .sapMITBScrollContainer {
+    padding-bottom: 0.2rem;
+}
+
+.purchaseOrderSectionTabs .sapMITBFilterDefault {
+    min-width: auto;
+    max-width: none;
+    height: auto;
+    margin-right: 0.75rem;
+    padding: 0;
+}
+
+.purchaseOrderSectionTabs .sapMITBFilter {
+    border: 1px solid transparent;
+    border-bottom: 0.18rem solid transparent;
+    border-radius: 0.875rem 0.875rem 0 0;
+    background: transparent;
+}
+
+.purchaseOrderSectionTabs .sapMITBFilterWrapper {
+    padding: 0.55rem 0.85rem 0.7rem;
+}
+
+.purchaseOrderSectionTabs .sapMITBFilterIcon {
+    display: none;
+}
+
+.purchaseOrderSectionTabs .sapMITBTextOnly .sapMITBText {
+    max-width: none;
+}
+
+.purchaseOrderSectionTabs .sapMITBFilter .sapMITBText {
+    font-weight: 600;
+    color: var(--app-text-muted);
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.2;
+}
+
+.purchaseOrderSectionTabs .sapMITBSelected {
+    border-color: var(--app-border-soft);
+    border-bottom-color: var(--app-accent);
+    background: linear-gradient(180deg, var(--app-surface-soft) 0%, var(--app-surface) 100%);
+}
+
+.purchaseOrderSectionTabs .sapMITBSelected .sapMITBText {
+    color: var(--app-title);
+}
+
+.purchaseOrderSectionTabs .sapMITBFilter:hover .sapMITBText {
+    color: var(--app-title);
+}
+
+.purchaseOrderSectionSummary {
+    padding: 0.125rem 0 0.25rem;
+}
+
+.purchaseOrderFieldTable .sapMListTblHeaderCell {
+    background: var(--app-bg-start);
 }
 
 .purchaseOrderDetailCard {
@@ -394,6 +609,20 @@
     color: var(--app-accent);
 }
 
+.universap-theme-dark .purchaseOrderSectionTabs .sapMITBFilter .sapMITBText {
+    color: var(--app-text-muted);
+}
+
+.universap-theme-dark .purchaseOrderSectionTabs .sapMITBSelected {
+    border-color: var(--app-border);
+    border-bottom-color: var(--app-accent);
+    background: linear-gradient(180deg, var(--app-surface-soft) 0%, var(--app-surface) 100%);
+}
+
+.universap-theme-dark .purchaseOrderSectionTabs .sapMITBSelected .sapMITBText {
+    color: var(--app-text);
+}
+
 .historyIntroBlock {
     max-width: 34rem;
 }
@@ -408,11 +637,25 @@
     .uploadResultsPanel {
         padding: 1rem;
     }
+
+    .purchaseOrderEditorShell {
+        padding: 1rem;
+    }
+
+    .purchaseOrderSectionTabs .sapMITBFilterWrapper {
+        padding-left: 0.65rem;
+        padding-right: 0.65rem;
+    }
 }
 
 @media (max-width: 600px) {
     .uploadShellCard {
         border-radius: 1rem;
+    }
+
+    .uploadControlRow,
+    .historyHeaderRow {
+        align-items: flex-start;
     }
 
     .uploadDropZone {
@@ -422,6 +665,7 @@
     .uploadActionRow .sapMBtn,
     .uploadPreviewFilterRow .sapMSF,
     .uploadPreviewFilterRow .sapMSlt,
+    .purchaseOrderBulkEditToolbar .sapMBtn,
     .historyStatusRow .sapMObjStatus,
     .uploadResultStatusRow .sapMObjStatus {
         width: 100%;

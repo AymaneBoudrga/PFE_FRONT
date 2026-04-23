@@ -28,22 +28,18 @@
             <VBox class="sapUiResponsiveContentPadding uploadPageContent">
                 <VBox class="uploadHeroSection sapUiMediumMarginBottom">
                     <Title text="Upload purchase orders" level="H2" class="uploadMainTitle" />
-                    <Text text="Select a file, review the preview inline, and import the records without leaving the page." class="uploadPageSub sapUiTinyMarginTop" />
+                    <Text text="Choose a file, review the preview, and import directly from one place." class="uploadPageSub sapUiTinyMarginTop" />
                 </VBox>
 
                 <VBox class="uploadShellCard sapUiMediumMarginBottom">
                     <HBox
                         wrap="Wrap"
                         justifyContent="SpaceBetween"
-                        alignItems="End"
+                        alignItems="Center"
                         class="uploadControlRow sapUiMediumMarginBottom">
-                        <VBox class="uploadImportNameBlock">
-                            <Label text="Import Name" labelFor="importNameInput" />
-                            <Input
-                                id="importNameInput"
-                                placeholder="Enter a label for this upload batch"
-                                value="{upload>/importName}" />
-                        </VBox>
+                        <Text
+                            text="Use the latest template for the smoothest import. CREATE rows use ID. UPDATE rows use Purchase Order and ignore any leftover ID."
+                            class="uploadHelperText" />
                         <HBox wrap="Wrap" class="uploadActionRow">
                             <Button
                                 text="Browse..."
@@ -95,7 +91,7 @@
                                 level="H4"
                                 textAlign="Center" />
                             <Text
-                                text="{= ${upload>/isParsing} ? 'Reading your file and building the inline preview.' : 'You can also click Browse to choose a file from your device.' }"
+                                text="{= ${upload>/isParsing} ? 'Reading your file and checking ID-based grouping rules.' : 'You can also click Browse to choose a file from your device.' }"
                                 class="sapUiTinyMarginTop" />
                         </VBox>
 
@@ -116,6 +112,51 @@
                                     state="Information"
                                     icon="sap-icon://table-view" />
                             </HBox>
+
+                            <HBox wrap="Wrap" class="historyStatusRow sapUiSmallMarginBottom">
+                                <HBox
+                                    wrap="Wrap"
+                                    visible="{= !!${upload>/validationSummaryText} || ${upload>/validationErrorCount} > 0 || ${upload>/validationWarningCount} > 0 }"
+                                    class="historyStatusRow">
+                                    <ObjectStatus
+                                        visible="{= !!${upload>/validationSummaryText} }"
+                                        text="{upload>/validationSummaryText}"
+                                        state="Information"
+                                        icon="sap-icon://activity-items"
+                                        class="sapUiTinyMarginEnd" />
+                                    <ObjectStatus
+                                        visible="{= ${upload>/validationErrorCount} > 0 }"
+                                        text="{= ${upload>/validationErrorCount} + ' blocking issues' }"
+                                        state="Error"
+                                        icon="sap-icon://error"
+                                        class="sapUiTinyMarginEnd" />
+                                    <ObjectStatus
+                                        visible="{= ${upload>/validationWarningCount} > 0 }"
+                                        text="{= ${upload>/validationWarningCount} + ' warnings' }"
+                                        state="Warning"
+                                        icon="sap-icon://alert" />
+                                </HBox>
+                            </HBox>
+
+                            <VBox visible="{= ${upload>/validationIssues}.length > 0 }" class="sapUiSmallMarginBottom">
+                                <Title text="Validation Details" level="H5" class="sapUiTinyMarginBottom" />
+                                <List items="{upload>/validationIssues}" growing="true" growingThreshold="8" noDataText="No validation details.">
+                                    <items>
+                                        <CustomListItem>
+                                            <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Start" width="100%">
+                                                <VBox class="sapUiTinyMarginEnd">
+                                                    <HBox wrap="Wrap" class="sapUiTinyMarginBottom">
+                                                        <ObjectStatus text="{upload>severity}" state="{= ${upload>severity} === 'Error' ? 'Error' : 'Warning' }" class="sapUiTinyMarginEnd" />
+                                                        <ObjectIdentifier title="{upload>reference}" text="{= ${upload>flowType} + ' · Group ' + ${upload>groupKey} }" />
+                                                    </HBox>
+                                                    <Text text="{upload>message}" wrapping="true" />
+                                                </VBox>
+                                            </HBox>
+                                        </CustomListItem>
+                                    </items>
+                                </List>
+                            </VBox>
+
                             <IconTabBar
                                 expandable="false"
                                 class="uploadPreviewTabs"
@@ -158,7 +199,7 @@
                             class="uploadPreviewPanel">
                             <core:Icon src="sap-icon://alert" size="2.5rem" class="sapUiSmallMarginBottom uploadDropIcon" />
                             <Title text="Preview could not be generated" level="H4" textAlign="Center" />
-                            <Text text="Choose another file or download the template to prepare a supported layout." class="sapUiTinyMarginTop" textAlign="Center" />
+                            <Text text="Choose another file or download the updated template to prepare a supported layout." class="sapUiTinyMarginTop" textAlign="Center" />
                         </VBox>
 
                         <VBox
@@ -171,104 +212,88 @@
                                 class="sapUiSmallMarginBottom">
                                 <Title text="Import Results" level="H4" />
                                 <HBox wrap="Wrap" class="uploadResultStatusRow">
-                                    <ObjectStatus
-                                        text="{= ${upload>/successCount} + ' succeeded' }"
-                                        state="Success"
-                                        icon="sap-icon://accept"
-                                        class="sapUiTinyMarginEnd" />
-                                    <ObjectStatus
-                                        text="{= ${upload>/failedCount} + ' failed' }"
-                                        state="{= ${upload>/failedCount} > 0 ? 'Error' : 'None' }"
-                                        icon="sap-icon://error" />
+                                    <ObjectStatus text="{= ${upload>/totalProcessed} + ' processed' }" state="Information" icon="sap-icon://activity-items" class="sapUiTinyMarginEnd" />
+                                    <ObjectStatus text="{= ${upload>/totalSuccess} + ' succeeded' }" state="Success" icon="sap-icon://accept" class="sapUiTinyMarginEnd" />
+                                    <ObjectStatus text="{= ${upload>/totalErrors} + ' failed' }" state="{= ${upload>/totalErrors} > 0 ? 'Error' : 'None' }" icon="sap-icon://error" />
                                 </HBox>
                             </HBox>
 
                             <IconTabBar expandable="false">
                                 <items>
-                                    <IconTabFilter text="Successful Rows" count="{upload>/successCount}" icon="sap-icon://accept">
+                                    <IconTabFilter text="Successful Results" count="{upload>/totalSuccess}" icon="sap-icon://accept">
                                         <Table
                                             items="{upload>/successRows}"
                                             width="100%"
                                             growing="true"
                                             growingScrollToLoad="true"
-                                            noDataText="No successful rows to show."
+                                            noDataText="No successful results to show."
                                             class="uploadResultTable">
                                             <columns>
-                                                <Column width="8rem">
-                                                    <Text text="Action" />
-                                                </Column>
-                                                <Column minScreenWidth="Tablet" demandPopin="true">
-                                                    <Text text="Input PO" />
-                                                </Column>
-                                                <Column minScreenWidth="Tablet" demandPopin="true">
-                                                    <Text text="Created / Updated PO" />
-                                                </Column>
-                                                <Column minScreenWidth="Desktop" demandPopin="true">
-                                                    <Text text="Sheet" />
-                                                </Column>
-                                                <Column width="6rem" minScreenWidth="Tablet" demandPopin="true">
-                                                    <Text text="Line" />
-                                                </Column>
+                                                <Column width="8rem"><Text text="ID" /></Column>
+                                                <Column width="7rem"><Text text="Status" /></Column>
+                                                <Column width="8rem"><Text text="Action" /></Column>
+                                                <Column minScreenWidth="Tablet" demandPopin="true"><Text text="Input PO" /></Column>
+                                                <Column minScreenWidth="Tablet" demandPopin="true"><Text text="Created / Updated PO" /></Column>
+                                                <Column minScreenWidth="Tablet" demandPopin="true"><Text text="Area" /></Column>
+                                                <Column minScreenWidth="Tablet" demandPopin="true"><Text text="File Location" /></Column>
+                                                <Column><Text text="Message" /></Column>
                                             </columns>
                                             <items>
                                                 <ColumnListItem vAlign="Top" type="{= ${upload>hasPoDetails} ? 'Navigation' : 'Inactive' }" press=".onOpenProcessedPurchaseOrder">
                                                     <cells>
+                                                        <Text text="{upload>id}" />
+                                                        <ObjectStatus text="{ path: 'upload>success', formatter: '.formatResultStateText' }" state="{ path: 'upload>success', formatter: '.formatResultState' }" />
                                                         <Text text="{upload>action}" />
                                                         <Text text="{upload>poInput}" />
                                                         <Text text="{upload>poCreated}" />
-                                                        <Text text="{upload>sheet}" />
-                                                        <Text text="{upload>line}" />
+                                                        <Text text="{upload>sourceEntity}" />
+                                                        <Text text="{ parts: [{ path: 'upload>sourceSheet' }, { path: 'upload>sourceLine' }, { path: 'upload>sourceItem' }], formatter: '.formatSourceReference' }" wrapping="true" />
+                                                        <Text text="{upload>userMessage}" wrapping="true" />
                                                     </cells>
                                                 </ColumnListItem>
                                             </items>
                                         </Table>
                                     </IconTabFilter>
 
-                                    <IconTabFilter text="Failed Rows" count="{upload>/failedCount}" icon="sap-icon://error">
+                                    <IconTabFilter text="Failed Results" count="{upload>/totalErrors}" icon="sap-icon://error">
                                         <VBox>
                                             <Button
                                                 text="Export Failed Rows"
                                                 icon="sap-icon://download"
                                                 type="Transparent"
                                                 press=".onExportFailedRows"
-                                                visible="{= ${upload>/failedCount} > 0 }"
+                                                visible="{= ${upload>/totalErrors} > 0 }"
                                                 class="sapUiTinyMarginBottom" />
                                             <Table
                                                 items="{upload>/failedRows}"
                                                 width="100%"
                                                 growing="true"
                                                 growingScrollToLoad="true"
-                                                noDataText="No failed rows to show."
+                                                noDataText="No failed results to show."
                                                 class="uploadResultTable">
                                                 <columns>
-                                                    <Column minScreenWidth="Tablet" demandPopin="true">
-                                                        <Text text="Input PO" />
-                                                    </Column>
-                                                    <Column minScreenWidth="Tablet" demandPopin="true">
-                                                        <Text text="Sheet" />
-                                                    </Column>
-                                                    <Column width="6rem" minScreenWidth="Tablet" demandPopin="true">
-                                                        <Text text="Line" />
-                                                    </Column>
-                                                    <Column minScreenWidth="Tablet" demandPopin="true">
-                                                        <Text text="Field" />
-                                                    </Column>
-                                                    <Column>
-                                                        <Text text="Buyer-Friendly Error" />
-                                                    </Column>
-                                                    <Column minScreenWidth="Desktop" demandPopin="true">
-                                                        <Text text="What You Must Do" />
-                                                    </Column>
+                                                    <Column width="7rem"><Text text="ID" /></Column>
+                                                    <Column width="7rem"><Text text="Status" /></Column>
+                                                    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true"><Text text="Action" /></Column>
+                                                    <Column minScreenWidth="Tablet" demandPopin="true"><Text text="Input PO" /></Column>
+                                                    <Column minScreenWidth="Tablet" demandPopin="true"><Text text="Area" /></Column>
+                                                    <Column minScreenWidth="Tablet" demandPopin="true"><Text text="Field" /></Column>
+                                                    <Column><Text text="Message" /></Column>
+                                                    <Column minScreenWidth="Desktop" demandPopin="true"><Text text="How to Fix" /></Column>
+                                                    <Column minScreenWidth="Desktop" demandPopin="true"><Text text="File Location" /></Column>
                                                 </columns>
                                                 <items>
                                                     <ColumnListItem vAlign="Top">
                                                         <cells>
+                                                            <Text text="{upload>id}" />
+                                                            <ObjectStatus text="{ path: 'upload>success', formatter: '.formatResultStateText' }" state="{ path: 'upload>success', formatter: '.formatResultState' }" />
+                                                            <Text text="{upload>action}" />
                                                             <Text text="{upload>poInput}" />
-                                                            <Text text="{upload>sheet}" />
-                                                            <Text text="{upload>line}" />
-                                                            <Text text="{upload>field}" />
-                                                            <Text text="{upload>error}" wrapping="true" />
-                                                            <Text text="{upload>fix}" wrapping="true" />
+                                                            <Text text="{upload>sourceEntity}" />
+                                                            <Text text="{upload>sourceField}" />
+                                                            <Text text="{upload>userMessage}" wrapping="true" />
+                                                            <Text text="{upload>fixHint}" wrapping="true" visible="{= !!${upload>fixHint} }" />
+                                                            <Text text="{ parts: [{ path: 'upload>sourceSheet' }, { path: 'upload>sourceLine' }, { path: 'upload>sourceItem' }], formatter: '.formatSourceReference' }" wrapping="true" />
                                                         </cells>
                                                     </ColumnListItem>
                                                 </items>
@@ -290,6 +315,7 @@
                     text="Import"
                     type="Emphasized"
                     press=".onImportFile"
+                    visible="{= ${upload>/contentState} === 'preview' }"
                     enabled="{= !!${upload>/selectedFileName} &amp;&amp; !${upload>/isParsing} &amp;&amp; !${upload>/isUploading} }" />
             </OverflowToolbar>
         </footer>

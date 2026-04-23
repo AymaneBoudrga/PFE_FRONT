@@ -15,6 +15,10 @@ sap.ui.define([
                 messageType: "Information",
                 messageText: "",
                 supplierAddressDisplay: "",
+                itemCount: 0,
+                partnerCount: 0,
+                noteCount: 0,
+                totalOrderQuantity: "0",
                 purchaseOrder: {}
             }), "purchaseOrderDetail");
         },
@@ -42,15 +46,48 @@ sap.ui.define([
             ].filter(Boolean).join(", ") || "No supplier address returned.";
         },
 
+        _countCollection: function (aItems) {
+            return Array.isArray(aItems) ? aItems.length : 0;
+        },
+
+        _sumOrderQuantity: function (aItems) {
+            var fTotal;
+
+            if (!Array.isArray(aItems)) {
+                return "0";
+            }
+
+            fTotal = aItems.reduce(function (fSum, oItem) {
+                var fValue = Number(oItem && oItem.OrderQuantity);
+
+                return Number.isFinite(fValue) ? fSum + fValue : fSum;
+            }, 0);
+
+            return String(fTotal);
+        },
+
+        _applySummaryMetrics: function (oPurchaseOrder) {
+            var aItems = oPurchaseOrder && oPurchaseOrder._PurchaseOrderItem;
+            var aPartners = oPurchaseOrder && oPurchaseOrder._PurchaseOrderPartner;
+            var aNotes = oPurchaseOrder && oPurchaseOrder._PurchaseOrderNote;
+
+            this._uiModel().setProperty("/itemCount", this._countCollection(aItems));
+            this._uiModel().setProperty("/partnerCount", this._countCollection(aPartners));
+            this._uiModel().setProperty("/noteCount", this._countCollection(aNotes));
+            this._uiModel().setProperty("/totalOrderQuantity", this._sumOrderQuantity(aItems));
+        },
+
         _onRouteMatched: function (oEvent) {
             var sPurchaseOrderId = oEvent.getParameter("arguments").purchaseOrderId;
             var oModel = this.getOwnerComponent().getModel();
-            var sPath = "/PurchaseOrder('" + encodeURIComponent(sPurchaseOrderId) + "')";
+            var sEscapedPurchaseOrderId = String(sPurchaseOrderId || "").replace(/'/g, "''");
+            var sPath = "/PurchaseOrder(PurchaseOrder='" + sEscapedPurchaseOrderId + "')";
             var that = this;
 
             this._uiModel().setProperty("/busy", true);
             this._uiModel().setProperty("/purchaseOrder", {});
             this._uiModel().setProperty("/supplierAddressDisplay", "");
+            this._applySummaryMetrics(null);
             this._setMessage("Information", "", false);
 
             oModel.bindContext(sPath, null, {
@@ -59,6 +96,7 @@ sap.ui.define([
                 .then(function (oPurchaseOrder) {
                     that._uiModel().setProperty("/purchaseOrder", oPurchaseOrder || {});
                     that._uiModel().setProperty("/supplierAddressDisplay", that._buildSupplierAddressText(oPurchaseOrder && oPurchaseOrder._SupplierAddress));
+                    that._applySummaryMetrics(oPurchaseOrder);
 
                     if (!oPurchaseOrder || !oPurchaseOrder.PurchaseOrder) {
                         that._setMessage("Information", "No purchase-order details were returned for this number.", true);

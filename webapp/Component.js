@@ -7,7 +7,6 @@ sap.ui.define([
     var THEME_STORAGE_KEY = "universap-po-upload-theme";
 
     var UPLOAD_INITIAL_STATE = {
-        importName: "",
         selectedFileName: "",
         fileMetaText: "",
         statusVisible: true,
@@ -19,10 +18,16 @@ sap.ui.define([
         previewSummary: "",
         previewMode: "",
         previewTabs: [],
-        successCount: 0,
-        failedCount: 0,
+        validationSummaryText: "",
+        validationErrorCount: 0,
+        validationWarningCount: 0,
+        validationIssues: [],
+        totalProcessed: 0,
+        totalSuccess: 0,
+        totalErrors: 0,
         successRows: [],
-        failedRows: []
+        failedRows: [],
+        allResults: []
     };
 
     var HISTORY_INITIAL_STATE = {
@@ -31,7 +36,6 @@ sap.ui.define([
         isLoading: false,
         successCount: 0,
         failureCount: 0,
-        summaryText: "0 records",
         successText: "0 successful",
         failureText: "0 failed",
         messageVisible: false,

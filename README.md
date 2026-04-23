@@ -16,8 +16,8 @@ SAPUI5 application for uploading purchase orders from `XLSX`, `XLS`, and `CSV` f
 
 ## Backend Endpoints
 
-- Upload: `/sap/bc/http/sap/ZHTTP_PO_UPLOAD?sap-client=100`
-- History: `/sap/bc/http/sap/ZHTTP_PO_UPLOAD?sap-client=100&action=history`
+- Upload: `https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap-web.eu10.hana.ondemand.com:443/sap/bc/http/sap/ZHTTPS_PO_UPLOAD?sap-client=100`
+- History: `https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap-web.eu10.hana.ondemand.com:443/sap/bc/http/sap/ZHTTPS_PO_UPLOAD?sap-client=100&action=history`
 
 ## Frontend Structure
 
