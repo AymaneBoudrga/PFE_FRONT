@@ -1,0 +1,218 @@
+<mvc:View
+    controllerName="com.universap.po.purchaseorderpfe.controller.PurchaseOrderDetailPage"
+    xmlns:mvc="sap.ui.core.mvc"
+    xmlns="sap.m"
+    xmlns:f="sap.ui.layout.form"
+    displayBlock="true">
+
+    <Page id="purchaseOrderDetailPage" showNavButton="false">
+        <customHeader>
+            <Bar>
+                <contentLeft>
+                    <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" />
+                    <Title text="Purchase Order Details" />
+                </contentLeft>
+                <contentRight>
+                    <Button
+                        text="{ui>/themeButtonText}"
+                        type="Transparent"
+                        tooltip="{ui>/themeButtonTooltip}"
+                        press=".onToggleTheme" />
+                </contentRight>
+            </Bar>
+        </customHeader>
+
+        <content>
+            <VBox class="sapUiResponsiveContentPadding historyPageContent">
+                <BusyIndicator
+                    visible="{purchaseOrderDetail>/busy}"
+                    size="3rem"
+                    class="sapUiSmallMarginBottom" />
+
+                <MessageStrip
+                    visible="{purchaseOrderDetail>/messageVisible}"
+                    text="{purchaseOrderDetail>/messageText}"
+                    type="{purchaseOrderDetail>/messageType}"
+                    showIcon="true"
+                    class="sapUiSmallMarginBottom" />
+
+                <VBox visible="{= !${purchaseOrderDetail>/busy} }">
+                    <VBox class="uploadShellCard sapUiMediumMarginBottom">
+                        <Title text="Purchase Order Details" level="H2" class="sapUiSmallMarginBottom" />
+                        <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrder}" class="uploadPageSub sapUiSmallMarginBottom" />
+                        <HBox wrap="Wrap" class="historyStatusRow">
+                            <ObjectStatus text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrderType}" state="Information" icon="sap-icon://document" class="sapUiTinyMarginEnd" />
+                            <ObjectStatus text="{purchaseOrderDetail>/purchaseOrder/DocumentCurrency}" state="Information" icon="sap-icon://money-bills" class="sapUiTinyMarginEnd" />
+                            <ObjectStatus text="{purchaseOrderDetail>/purchaseOrder/PurchasingOrganization}" state="Information" icon="sap-icon://building" />
+                        </HBox>
+                    </VBox>
+
+                    <HBox wrap="Wrap" class="purchaseOrderDetailGrid">
+                        <VBox class="uploadShellCard purchaseOrderDetailCard">
+                            <Title text="Header Overview" level="H5" class="sapUiSmallMarginBottom" />
+                            <f:SimpleForm editable="false" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" adjustLabelSpan="false" emptySpanXL="0" emptySpanL="0" emptySpanM="0" emptySpanS="0" columnsXL="1" columnsL="1" columnsM="1">
+                                <f:content>
+                                    <Label text="PO Number" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrder}" />
+                                    <Label text="PO Type" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrderType}" />
+                                    <Label text="PO Date" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrderDate}" />
+                                    <Label text="Creation Date" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/CreationDate}" />
+                                    <Label text="Last Changed" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/LastChangeDateTime}" />
+                                    <Label text="Created By" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/CreatedByUser}" />
+                                    <Label text="Company Code" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/CompanyCode}" />
+                                    <Label text="Purchasing Organization" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/PurchasingOrganization}" />
+                                    <Label text="Purchasing Group" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/PurchasingGroup}" />
+                                    <Label text="Payment Terms" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/PaymentTerms}" />
+                                    <Label text="Document Currency" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/DocumentCurrency}" />
+                                </f:content>
+                            </f:SimpleForm>
+                        </VBox>
+
+                        <VBox class="uploadShellCard purchaseOrderDetailCard">
+                            <Title text="Commercial Details" level="H5" class="sapUiSmallMarginBottom" />
+                            <f:SimpleForm editable="false" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" adjustLabelSpan="false" emptySpanXL="0" emptySpanL="0" emptySpanM="0" emptySpanS="0" columnsXL="1" columnsL="1" columnsM="1">
+                                <f:content>
+                                    <Label text="Supplier" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/Supplier}" />
+                                    <Label text="Phone" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/SupplierPhoneNumber}" />
+                                    <Label text="Sales Person" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/SupplierRespSalesPersonName}" />
+                                    <Label text="Incoterms" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/IncotermsClassification}" />
+                                    <Label text="Location 1" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/IncotermsLocation1}" />
+                                    <Label text="Location 2" />
+                                    <Text text="{purchaseOrderDetail>/purchaseOrder/IncotermsLocation2}" />
+                                    <Label text="Address" />
+                                    <Text text="{purchaseOrderDetail>/supplierAddressDisplay}" wrapping="true" />
+                                </f:content>
+                            </f:SimpleForm>
+                        </VBox>
+                    </HBox>
+
+                    <VBox class="uploadShellCard sapUiMediumMarginBottom">
+                        <Title text="Items" level="H5" class="sapUiSmallMarginBottom" />
+                        <Table
+                            items="{purchaseOrderDetail>/purchaseOrder/_PurchaseOrderItem}"
+                            growing="true"
+                            growingScrollToLoad="true"
+                            noDataText="No items found for this purchase order."
+                            class="historyTable">
+                            <columns>
+                                <Column width="6rem">
+                                    <Text text="Item" />
+                                </Column>
+                                <Column minScreenWidth="Tablet" demandPopin="true">
+                                    <Text text="Description" />
+                                </Column>
+                                <Column minScreenWidth="Tablet" demandPopin="true">
+                                    <Text text="Material" />
+                                </Column>
+                                <Column width="8rem" minScreenWidth="Tablet" demandPopin="true">
+                                    <Text text="Quantity" />
+                                </Column>
+                                <Column width="9rem" minScreenWidth="Tablet" demandPopin="true">
+                                    <Text text="Net Price" />
+                                </Column>
+                                <Column minScreenWidth="Desktop" demandPopin="true">
+                                    <Text text="Plant" />
+                                </Column>
+                                <Column minScreenWidth="Desktop" demandPopin="true">
+                                    <Text text="Material Group" />
+                                </Column>
+                                <Column width="8rem" minScreenWidth="Desktop" demandPopin="true">
+                                    <Text text="Price Unit" />
+                                </Column>
+                            </columns>
+                            <items>
+                                <ColumnListItem vAlign="Top">
+                                    <cells>
+                                        <Text text="{purchaseOrderDetail>PurchaseOrderItem}" />
+                                        <Text text="{purchaseOrderDetail>PurchaseOrderItemText}" wrapping="true" />
+                                        <Text text="{purchaseOrderDetail>Material}" />
+                                        <Text text="{purchaseOrderDetail>OrderQuantity}" />
+                                        <Text text="{purchaseOrderDetail>NetPriceAmount}" />
+                                        <Text text="{purchaseOrderDetail>Plant}" />
+                                        <Text text="{purchaseOrderDetail>MaterialGroup}" />
+                                        <Text text="{purchaseOrderDetail>OrderPriceUnit}" />
+                                    </cells>
+                                </ColumnListItem>
+                            </items>
+                        </Table>
+                    </VBox>
+
+                    <HBox wrap="Wrap" class="purchaseOrderDetailGrid">
+                        <VBox class="uploadShellCard purchaseOrderDetailCard">
+                            <Title text="Partners" level="H5" class="sapUiSmallMarginBottom" />
+                            <Table
+                                items="{purchaseOrderDetail>/purchaseOrder/_PurchaseOrderPartner}"
+                                growing="true"
+                                growingThreshold="10"
+                                noDataText="No partner records found."
+                                class="historyTable">
+                                <columns>
+                                    <Column>
+                                        <Text text="Role" />
+                                    </Column>
+                                    <Column minScreenWidth="Tablet" demandPopin="true">
+                                        <Text text="Partner" />
+                                    </Column>
+                                    <Column minScreenWidth="Desktop" demandPopin="true">
+                                        <Text text="Supplier Subrange" />
+                                    </Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem vAlign="Top">
+                                        <cells>
+                                            <Text text="{purchaseOrderDetail>PartnerFunction}" />
+                                            <Text text="{purchaseOrderDetail>Supplier}" />
+                                            <Text text="{purchaseOrderDetail>SupplierSubrange}" />
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </VBox>
+
+                        <VBox class="uploadShellCard purchaseOrderDetailCard">
+                            <Title text="Notes" level="H5" class="sapUiSmallMarginBottom" />
+                            <Table
+                                items="{purchaseOrderDetail>/purchaseOrder/_PurchaseOrderNote}"
+                                growing="true"
+                                growingThreshold="10"
+                                noDataText="No note records found."
+                                class="historyTable">
+                                <columns>
+                                    <Column width="7rem">
+                                        <Text text="Language" />
+                                    </Column>
+                                    <Column>
+                                        <Text text="Text" />
+                                    </Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem vAlign="Top">
+                                        <cells>
+                                            <Text text="{purchaseOrderDetail>Language}" />
+                                            <Text text="{purchaseOrderDetail>PlainLongText}" wrapping="true" />
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </VBox>
+                    </HBox>
+                </VBox>
+            </VBox>
+        </content>
+    </Page>
+</mvc:View>

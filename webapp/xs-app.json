@@ -3,8 +3,8 @@
   "authenticationMethod": "route",
   "routes": [
     {
-      "source": "^/sap/bc/http/sap/zhttp_po_upload(.*)$",
-      "target": "/sap/bc/http/sap/zhttp_po_upload$1",
+      "source": "^/sap/bc/http/sap/zhttps_po_upload(.*)$",
+      "target": "/sap/bc/http/sap/zhttps_po_upload$1",
       "destination": "ZPOS_BACKEND",
       "authenticationType": "xsuaa",
       "csrfProtection": false
