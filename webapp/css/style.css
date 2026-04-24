@@ -30,34 +30,37 @@
 }
 
 .universap-theme-dark {
-    --app-bg-start: #09111b;
-    --app-bg-mid: #0d1723;
-    --app-bg-end: #122031;
-    --app-header-bg: rgba(10, 18, 29, 0.94);
-    --app-header-border: #213247;
-    --app-footer-bg: #0e1824;
-    --app-surface: #111d2b;
-    --app-surface-alt: #162334;
-    --app-surface-soft: #1a2b40;
-    --app-border: #24384d;
-    --app-border-strong: #335272;
-    --app-border-soft: #2c435d;
-    --app-border-softer: #223347;
-    --app-title: #eef5fd;
-    --app-text: #d9e6f4;
-    --app-text-muted: #afc2d7;
-    --app-text-soft: #85a0bc;
-    --app-accent: #7fc0ff;
-    --app-accent-soft: #17314d;
-    --app-accent-strong: #1d3b5d;
-    --app-shadow: 0 1rem 2.8rem rgba(0, 0, 0, 0.38);
-    --app-row-alt: #172638;
-    --app-index-bg: #1b3044;
-    --app-index-head-bg: #23415f;
-    --app-control-bg: #192838;
-    --app-control-bg-hover: #21354a;
-    --app-control-text: #e6f0fb;
-    --app-control-placeholder: #8ea4bc;
+    --app-bg-start: var(--sapBackgroundColor);
+    --app-bg-mid: var(--sapShell_Background);
+    --app-bg-end: var(--sapBackgroundColor);
+    --app-header-bg: var(--sapPageHeader_Background);
+    --app-header-border: var(--sapPageHeader_BorderColor);
+    --app-footer-bg: var(--sapPageFooter_Background);
+    --app-surface: var(--sapGroup_ContentBackground);
+    --app-surface-alt: var(--sapTile_Background);
+    --app-surface-soft: var(--sapList_HeaderBackground);
+    --app-border: var(--sapGroup_ContentBorderColor);
+    --app-border-strong: var(--sapAccentColor6);
+    --app-border-soft: var(--sapList_BorderColor);
+    --app-border-softer: var(--sapList_BorderColor);
+    --app-title: var(--sapTitleColor);
+    --app-text: var(--sapTextColor);
+    --app-text-muted: var(--sapContent_LabelColor);
+    --app-text-soft: var(--sapContent_LabelColor);
+    --app-accent: var(--sapHighlightColor);
+    --app-accent-soft: var(--sapList_SelectionBackgroundColor);
+    --app-accent-strong: var(--sapList_Hover_SelectionBackground);
+    --app-success: #78d6a3;
+    --app-warning: #f4c766;
+    --app-danger: #ff8f8f;
+    --app-shadow: var(--sapContent_Shadow1);
+    --app-row-alt: var(--sapList_Background);
+    --app-index-bg: var(--sapList_HeaderBackground);
+    --app-index-head-bg: var(--sapList_HeaderBackground);
+    --app-control-bg: var(--sapField_Background);
+    --app-control-bg-hover: var(--sapList_Hover_Background);
+    --app-control-text: var(--sapField_TextColor);
+    --app-control-placeholder: var(--sapField_PlaceholderTextColor);
 }
 
 /* Global SAP control refinements: keep standard controls, but align page,
@@ -535,107 +538,64 @@
     color: var(--app-text-soft);
 }
 
-/* Dark-theme overrides for SAP controls whose default colors do not inherit
-   from our custom CSS variables. */
-.universap-theme-dark .sapMBar .sapMTitle,
-.universap-theme-dark .sapMLabel,
-.universap-theme-dark .sapMText,
-.universap-theme-dark .sapMObjectStatusText,
-.universap-theme-dark .sapMObjectNumberText,
-.universap-theme-dark .sapMObjectNumberUnit {
-    color: var(--app-text);
+/* Dark theme: use the real UI5 sap_horizon_dark theme for controls, then only
+   align app-owned wrapper surfaces and generated HTML previews. */
+.universap-theme-dark .sapMPage .sapMPageHeader + section {
+    background: linear-gradient(180deg, var(--sapBackgroundColor) 0%, var(--app-bg-mid) 100%);
 }
 
-.universap-theme-dark .sapMBtnTransparent,
-.universap-theme-dark .sapMBtnTransparent .sapMBtnContent,
-.universap-theme-dark .sapMBtnTransparent .sapUiIcon {
-    color: var(--app-text);
-}
-
-.universap-theme-dark .sapMBtnTransparent:hover .sapMBtnHoverable,
-.universap-theme-dark .sapMBtnTransparent:focus .sapMFocusable {
-    background: var(--app-control-bg-hover);
-}
-
-.universap-theme-dark .sapMBtnEmphasized {
-    background: linear-gradient(180deg, #7fc0ff 0%, #5faaf3 100%);
-    border-color: #5faaf3;
-}
-
-.universap-theme-dark .sapMBtnEmphasized .sapMBtnContent,
-.universap-theme-dark .sapMBtnEmphasized .sapUiIcon {
-    color: #08131f;
-}
-
-.universap-theme-dark .sapMInputBaseInner,
-.universap-theme-dark .sapMSlt,
-.universap-theme-dark .sapMSltLabel,
-.universap-theme-dark .sapMSF,
-.universap-theme-dark .sapMSF .sapMSFVal,
-.universap-theme-dark .sapMTextAreaInner {
-    background: var(--app-control-bg);
-    color: var(--app-control-text);
-    border-color: var(--app-border-strong);
-}
-
-.universap-theme-dark .sapMInputBaseInner::placeholder,
-.universap-theme-dark .sapMSFVal::placeholder,
-.universap-theme-dark .sapMTextAreaInner::placeholder {
-    color: var(--app-control-placeholder);
-}
-
-.universap-theme-dark .sapMSltArrow,
-.universap-theme-dark .sapMSF .sapMSFSearchIcon,
-.universap-theme-dark .sapMSF .sapMSFClearIcon {
-    color: var(--app-control-text);
-}
-
-.universap-theme-dark .sapMListTblHeaderCell,
-.universap-theme-dark .sapMListTblCell {
-    background-color: transparent;
-}
-
-.universap-theme-dark .sapMColumnHeader,
-.universap-theme-dark .sapMListTblSubCntRow,
-.universap-theme-dark .sapMListTblRow,
-.universap-theme-dark .sapMCLI,
-.universap-theme-dark .sapMLIB {
+.universap-theme-dark .uploadShellCard,
+.universap-theme-dark .purchaseOrderBulkEditPanel,
+.universap-theme-dark .purchaseOrderEditorCard,
+.universap-theme-dark .purchaseOrderEditorShell {
     background: var(--app-surface);
-    color: var(--app-text);
+    border-color: var(--app-border);
+    box-shadow: var(--app-shadow);
 }
 
-.universap-theme-dark .sapMListTblRowAlternate,
-.universap-theme-dark .sapMLIB:nth-child(even) {
-    background: var(--app-row-alt);
+.universap-theme-dark .uploadDropZone,
+.universap-theme-dark .uploadPreviewPanel,
+.universap-theme-dark .uploadResultsPanel,
+.universap-theme-dark .purchaseOrderSummaryTile,
+.universap-theme-dark .purchaseOrderMetricTile,
+.universap-theme-dark .purchaseOrderEditorSubCard,
+.universap-theme-dark .purchaseOrderFieldTable,
+.universap-theme-dark .purchaseOrderBulkEditList,
+.universap-theme-dark .uploadPreviewHtmlWrap {
+    background: var(--app-surface-alt);
+    border-color: var(--app-border-soft);
 }
 
-.universap-theme-dark .sapMMsgStrip {
+.universap-theme-dark .uploadFileStrip,
+.universap-theme-dark .uploadDropZone {
     background: var(--app-surface-soft);
     border-color: var(--app-border-strong);
 }
 
-.universap-theme-dark .sapMITBFilter .sapMITBText,
-.universap-theme-dark .sapMITBFilter .sapUiIcon {
-    color: var(--app-text-muted);
+.universap-theme-dark .uploadDropZone:hover,
+.universap-theme-dark .uploadDropZoneActive {
+    border-color: var(--app-accent);
+    background: var(--app-accent-soft);
+    box-shadow: 0 0 0 0.2rem rgba(93, 183, 255, 0.14);
 }
 
-.universap-theme-dark .sapMITBSelected .sapMITBText,
-.universap-theme-dark .sapMITBSelected .sapUiIcon {
+.universap-theme-dark .uploadDropIcon,
+.universap-theme-dark .uploadFileStripIcon {
     color: var(--app-accent);
 }
 
-.universap-theme-dark .purchaseOrderSectionTabs .sapMITBFilter .sapMITBText {
-    color: var(--app-text-muted);
-}
-
-.universap-theme-dark .purchaseOrderSectionTabs .sapMITBSelected {
-    border-color: var(--app-border);
-    border-bottom-color: var(--app-accent);
-    background: linear-gradient(180deg, var(--app-surface-soft) 0%, var(--app-surface) 100%);
-}
-
-.universap-theme-dark .purchaseOrderSectionTabs .sapMITBSelected .sapMITBText {
+.universap-theme-dark .uploadPreviewHtmlTable th,
+.universap-theme-dark .uploadPreviewHtmlTable td {
+    border-color: var(--app-border-softer);
     color: var(--app-text);
+}
+
+.universap-theme-dark .uploadPreviewHtmlTable th {
+    background: var(--app-surface-soft);
+}
+
+.universap-theme-dark .uploadPreviewHtmlTable tbody tr:nth-child(even) td {
+    background: var(--app-row-alt);
 }
 
 /* History page spacing and responsive fallbacks shared by upload/history/bulk

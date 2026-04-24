@@ -9,7 +9,8 @@ sap.ui.define([
     "sap/m/MessageToast",
     "com/universap/po/purchaseorderpfe/util/PurchaseOrderUpdateService",
     "com/universap/po/purchaseorderpfe/util/PurchaseOrderBulkEditHelper",
-    "com/universap/po/purchaseorderpfe/util/PurchaseOrderBulkEditFieldCatalog"
+    "com/universap/po/purchaseorderpfe/util/PurchaseOrderBulkEditFieldCatalog",
+    "com/universap/po/purchaseorderpfe/util/UploadService"
 ], function (
     Controller,
     Filter,
@@ -21,7 +22,8 @@ sap.ui.define([
     MessageToast,
     PurchaseOrderUpdateService,
     PurchaseOrderBulkEditHelper,
-    PurchaseOrderBulkEditFieldCatalog
+    PurchaseOrderBulkEditFieldCatalog,
+    UploadService
 ) {
     "use strict";
 
@@ -474,8 +476,6 @@ sap.ui.define([
         },
 
         _setBulkEditSectionSelection: function (sSectionKey) {
-            // Changing section invalidates queued field changes because each
-            // section targets a different entity set and key structure.
             var aSections = this._uiModel().getProperty("/bulkEdit/availableSections") || [];
             var bSectionExists = aSections.some(function (oSection) {
                 return oSection.key === sSectionKey;
@@ -484,9 +484,7 @@ sap.ui.define([
 
             this._uiModel().setProperty("/bulkEdit/activeSectionKey", sResolvedSectionKey);
             this._uiModel().setProperty("/bulkEdit/availableFields", this._bulkEditFieldsForSection(sResolvedSectionKey));
-            this._uiModel().setProperty("/bulkEdit/draftedChanges", []);
             this._uiModel().setProperty("/bulkEdit/activeFieldOptionsBusy", false);
-            this._resetBulkEditRecordSelection();
             this._setBulkEditFieldSelection("");
 
             if (this._sectionNeedsRecordSelection(sResolvedSectionKey)) {
@@ -510,11 +508,132 @@ sap.ui.define([
             return String(vValue);
         },
 
+        _currentUserText: function () {
+            try {
+                if (sap.ushell && sap.ushell.Container && sap.ushell.Container.getUser) {
+                    return sap.ushell.Container.getUser().getFullName() ||
+                        sap.ushell.Container.getUser().getId() ||
+                        "Current user";
+                }
+            } catch (oError) {
+                // Fall through to browser/user-agent fallback below.
+            }
+
+            return "Current user";
+        },
+
+        _recordIdFromUpdate: function (oUpdate) {
+            return (oUpdate.entitySet || "") + "::" + Object.keys(oUpdate.keys || {}).map(function (sKey) {
+                return sKey + "=" + oUpdate.keys[sKey];
+            }).join("|");
+        },
+
+        _editorRecordLookup: function (aEditorRows) {
+            var oLookup = {};
+
+            (aEditorRows || []).forEach(function (oEditorRow) {
+                (oEditorRow.sections || []).forEach(function (oSection) {
+                    (oSection.records || []).forEach(function (oRecord) {
+                        oLookup[oRecord.recordId] = {
+                            section: oSection,
+                            record: oRecord,
+                            fieldsByProperty: (oRecord.fields || []).reduce(function (oMap, oField) {
+                                oMap[oField.property] = oField;
+                                return oMap;
+                            }, {})
+                        };
+                    });
+                });
+            });
+
+            return oLookup;
+        },
+
+        _attachBulkEditChangeEntries: function (aUpdates, aEditorRows, sUser) {
+            var oRecordLookup = this._editorRecordLookup(aEditorRows);
+
+            return (aUpdates || []).map(function (oUpdate) {
+                var sRecordId = this._recordIdFromUpdate(oUpdate);
+                var oRecordInfo = oRecordLookup[sRecordId] || {};
+                var oFieldsByProperty = oRecordInfo.fieldsByProperty || {};
+                var oRecord = oRecordInfo.record || {};
+                var sEntity = oRecordInfo.section && oRecordInfo.section.title || oUpdate.entitySet;
+                var sItem = (oUpdate.keys || {}).PurchaseOrderItem || "";
+                var aChangeEntries = Object.keys(oUpdate.changes || {}).map(function (sProperty) {
+                    var oField = oFieldsByProperty[sProperty] || {};
+
+                    return {
+                        field: sProperty,
+                        label: oField.label || sProperty,
+                        oldValue: oField.value,
+                        newValue: oUpdate.changes[sProperty],
+                        entity: sEntity,
+                        item: sItem,
+                        sourceItem: sItem,
+                        user: sUser,
+                        purchaseOrder: oUpdate.purchaseOrder || (oUpdate.keys || {}).PurchaseOrder || "",
+                        recordLabel: oRecord.subtitle || oRecord.title || ""
+                    };
+                });
+
+                return Object.assign({}, oUpdate, {
+                    changeEntries: aChangeEntries
+                });
+            }.bind(this));
+        },
+
+        _buildBulkEditHistoryRecord: function (oResult, aDraftedChanges, sSectionTitle, sUser) {
+            var aSuccessfulResults = (oResult.results || []).filter(function (oEntry) {
+                return oEntry.success;
+            });
+            var aChangeEntries = [].concat.apply([], aSuccessfulResults.map(function (oEntry) {
+                return oEntry.changeEntries || [];
+            }));
+            var aPurchaseOrders = Array.from(new Set(aSuccessfulResults.map(function (oEntry) {
+                return oEntry.purchaseOrder;
+            }).filter(Boolean)));
+            var oNow = new Date();
+            var sSessionId = "bulk-" + oNow.getTime();
+            var sFields = (aDraftedChanges || []).map(function (oDraft) {
+                return oDraft.label || oDraft.property;
+            }).join(", ");
+            var sPoText = aPurchaseOrders.join(", ");
+
+            if (!aChangeEntries.length) {
+                return null;
+            }
+
+            return {
+                sessionId: sSessionId,
+                resultNo: "1",
+                timestamp: oNow.toISOString(),
+                timestampRaw: oNow.toISOString(),
+                timestampSort: oNow.getTime(),
+                uploadedBy: sUser,
+                fileName: "Bulk modification",
+                totalProcessed: aSuccessfulResults.length,
+                totalSuccess: aSuccessfulResults.length,
+                totalErrors: oResult.errorCount || 0,
+                purchaseOrderInput: sPoText,
+                purchaseOrderResult: sPoText,
+                action: "BULK_UPDATE",
+                success: !(oResult.errorCount > 0),
+                message: sUser + " changed " + aPurchaseOrders.length + " purchase order" + (aPurchaseOrders.length === 1 ? "" : "s") +
+                    " in " + sSectionTitle + ": " + sFields + ".",
+                changeEntries: aChangeEntries
+            };
+        },
+
         _upsertDraftedChange: function (oSelectedField, vValue) {
             // One property appears only once in the queue. Editing and pressing +
             // again replaces the previous value instead of producing duplicates.
             var aDraftedChanges = this._draftedChanges().slice();
+            var sSectionKey = this._uiModel().getProperty("/bulkEdit/activeSectionKey");
+            var oSectionConfig = this._bulkEditSectionConfig(sSectionKey);
             var oDraft = {
+                sectionKey: sSectionKey,
+                sectionTitle: oSectionConfig && oSectionConfig.title || "",
+                entitySet: oSectionConfig && oSectionConfig.entitySet || "",
                 property: oSelectedField.property,
                 label: oSelectedField.label,
                 type: oSelectedField.type,
@@ -523,7 +642,7 @@ sap.ui.define([
                 valueText: this._formatDraftValueForDisplay(vValue, oSelectedField.type)
             };
             var iExistingIndex = aDraftedChanges.findIndex(function (oEntry) {
-                return oEntry.property === oSelectedField.property;
+                return oEntry.sectionKey === oDraft.sectionKey && oEntry.property === oSelectedField.property;
             });
 
             if (iExistingIndex > -1) {
@@ -557,7 +676,7 @@ sap.ui.define([
         onRemoveBulkEditDraft: function (oEvent) {
             var oDraft = oEvent.getSource().getBindingContext("purchaseOrders").getObject();
             var aDraftedChanges = this._draftedChanges().filter(function (oEntry) {
-                return oEntry.property !== oDraft.property;
+                return !(oEntry.sectionKey === oDraft.sectionKey && oEntry.property === oDraft.property);
             });
 
             this._uiModel().setProperty("/bulkEdit/draftedChanges", aDraftedChanges);
@@ -572,6 +691,11 @@ sap.ui.define([
             // Rehydrate a queued field back into the editor. This is useful after
             // a backend error because the user can correct the value in place.
             var oDraft = oEvent.getSource().getBindingContext("purchaseOrders").getObject();
+
+            if (oDraft.sectionKey && oDraft.sectionKey !== this._uiModel().getProperty("/bulkEdit/activeSectionKey")) {
+                this._setBulkEditSectionSelection(oDraft.sectionKey);
+            }
+
             var aFields = this._uiModel().getProperty("/bulkEdit/availableFields") || [];
             var bFieldExists = aFields.some(function (oField) {
                 return oField.property === oDraft.property;
@@ -1187,6 +1311,50 @@ sap.ui.define([
             this._uiModel().setProperty("/bulkEdit/activeValue", !!oEvent.getParameter("selected"));
         },
 
+        _bulkEditDraftGroupsForSave: function (aDraftedChanges, sFallbackSectionKey) {
+            var oGroupsBySection = {};
+            var aGroups;
+
+            (aDraftedChanges || []).forEach(function (oDraft) {
+                var sSectionKey = oDraft.sectionKey || sFallbackSectionKey;
+                var oSectionConfig = this._bulkEditSectionConfig(sSectionKey);
+
+                if (!oSectionConfig) {
+                    return;
+                }
+
+                if (!oGroupsBySection[sSectionKey]) {
+                    oGroupsBySection[sSectionKey] = {
+                        sectionKey: sSectionKey,
+                        sectionConfig: oSectionConfig,
+                        draftedChanges: []
+                    };
+                }
+
+                oGroupsBySection[sSectionKey].draftedChanges.push(Object.assign({}, oDraft, {
+                    sectionKey: sSectionKey,
+                    sectionTitle: oSectionConfig.title,
+                    entitySet: oSectionConfig.entitySet
+                }));
+            }.bind(this));
+
+            aGroups = Object.keys(oGroupsBySection).map(function (sKey) {
+                return oGroupsBySection[sKey];
+            });
+
+            return aGroups.sort(function (oLeft, oRight) {
+                if (oLeft.sectionKey === "header") {
+                    return -1;
+                }
+
+                if (oRight.sectionKey === "header") {
+                    return 1;
+                }
+
+                return oLeft.sectionConfig.title.localeCompare(oRight.sectionConfig.title);
+            });
+        },
+
         onApplyBulkEdit: function () {
             // Save sequence:
             // 1. validate selection, section, target records, and queued fields
@@ -1195,21 +1363,18 @@ sap.ui.define([
             // 4. add/validate dependent fields such as OrderPriceUnit
             // 5. send the plans through PurchaseOrderUpdateService
             var sActiveSectionKey = this._uiModel().getProperty("/bulkEdit/activeSectionKey");
-            var oSectionConfig = this._bulkEditSectionConfig(sActiveSectionKey);
             var aDraftedChanges = this._draftedChanges();
+            var aDraftGroups = this._bulkEditDraftGroupsForSave(aDraftedChanges, sActiveSectionKey);
             var aSelectedRows = this._uiModel().getProperty("/bulkEdit/selectedRows") || [];
             var aSelectedRecordIds = this._uiModel().getProperty("/bulkEdit/selectedRecordIds") || [];
             var aUpdates;
             var aMissingSectionResults = [];
+            var aAuditDraftedChanges = aDraftedChanges.slice();
+            var sAuditUser = this._currentUserText();
             var that = this;
 
             if (!this._uiModel().getProperty("/bulkEdit/selectedCount")) {
                 this._setBulkEditMessage("Warning", "Select at least one purchase order to modify.", true);
-                return;
-            }
-
-            if (!oSectionConfig) {
-                this._setBulkEditMessage("Warning", "Choose one section before applying the change.", true);
                 return;
             }
 
@@ -1218,7 +1383,14 @@ sap.ui.define([
                 return;
             }
 
-            if (this._sectionNeedsRecordSelection(sActiveSectionKey) && !aSelectedRecordIds.length) {
+            if (!aDraftGroups.length) {
+                this._setBulkEditMessage("Warning", "Choose a valid section and add at least one field before saving.", true);
+                return;
+            }
+
+            if (aDraftGroups.some(function (oGroup) {
+                return this._sectionNeedsRecordSelection(oGroup.sectionKey);
+            }.bind(this)) && !aSelectedRecordIds.length) {
                 this._setBulkEditMessage("Warning", "Choose at least one target record before saving.", true);
                 return;
             }
@@ -1234,7 +1406,20 @@ sap.ui.define([
             Promise.all(aSelectedRows.map(function (oRow) {
                 return PurchaseOrderUpdateService.loadPurchaseOrderForBulkEdit(that.getOwnerComponent(), oRow.PurchaseOrder)
                     .then(function (oPurchaseOrder) {
-                        return that._recordUpdatesForSection(oPurchaseOrder, sActiveSectionKey, aDraftedChanges, aSelectedRecordIds);
+                        return {
+                            purchaseOrder: oRow.PurchaseOrder,
+                            preparedBySection: aDraftGroups.map(function (oGroup) {
+                                return Object.assign({
+                                    sectionKey: oGroup.sectionKey,
+                                    sectionConfig: oGroup.sectionConfig
+                                }, that._recordUpdatesForSection(
+                                    oPurchaseOrder,
+                                    oGroup.sectionKey,
+                                    oGroup.draftedChanges,
+                                    aSelectedRecordIds
+                                ));
+                            })
+                        };
                     })
                     .catch(function (oError) {
                         return {
@@ -1249,35 +1434,45 @@ sap.ui.define([
 
                     aUpdates = [];
                     aPreparedResults.forEach(function (oPreparedResult) {
+                        var aPreparedBySection;
+
                         if (oPreparedResult && oPreparedResult.error) {
-                            aMissingSectionResults.push({
-                                purchaseOrder: oPreparedResult.purchaseOrder,
-                                entitySet: oSectionConfig.entitySet,
-                                recordLabel: "PurchaseOrder=" + oPreparedResult.purchaseOrder,
-                                success: false,
-                                message: that._friendlyErrorMessage(oPreparedResult.error.message) || "Could not load purchase-order details."
+                            aDraftGroups.forEach(function (oGroup) {
+                                aMissingSectionResults.push({
+                                    purchaseOrder: oPreparedResult.purchaseOrder,
+                                    entitySet: oGroup.sectionConfig.entitySet,
+                                    recordLabel: "PurchaseOrder=" + oPreparedResult.purchaseOrder,
+                                    success: false,
+                                    message: that._friendlyErrorMessage(oPreparedResult.error.message) || "Could not load purchase-order details."
+                                });
                             });
                             return;
                         }
 
-                        if (oPreparedResult && oPreparedResult.editorRow) {
-                            aEditorRows.push(oPreparedResult.editorRow);
-                        }
+                        aPreparedBySection = oPreparedResult && oPreparedResult.preparedBySection || [];
 
-                        if (oPreparedResult && oPreparedResult.updates && oPreparedResult.updates.length) {
-                            aUpdates = aUpdates.concat(oPreparedResult.updates);
-                            return;
-                        }
+                        aPreparedBySection.forEach(function (oPreparedSection) {
+                            var oSectionConfig = oPreparedSection.sectionConfig;
 
-                        if (oPreparedResult && oPreparedResult.hasMatchingRecords === false) {
-                            aMissingSectionResults.push({
-                                purchaseOrder: oPreparedResult.editorRow && oPreparedResult.editorRow.PurchaseOrder || "",
-                                entitySet: oSectionConfig.entitySet,
-                                recordLabel: "PurchaseOrder=" + (oPreparedResult.editorRow && oPreparedResult.editorRow.PurchaseOrder || ""),
-                                success: false,
-                                message: "No " + oSectionConfig.title.toLowerCase() + " records were found for this purchase order."
-                            });
-                        }
+                            if (oPreparedSection.editorRow) {
+                                aEditorRows.push(oPreparedSection.editorRow);
+                            }
+
+                            if (oPreparedSection.updates && oPreparedSection.updates.length) {
+                                aUpdates = aUpdates.concat(oPreparedSection.updates);
+                                return;
+                            }
+
+                            if (oPreparedSection.hasMatchingRecords === false) {
+                                aMissingSectionResults.push({
+                                    purchaseOrder: oPreparedSection.editorRow && oPreparedSection.editorRow.PurchaseOrder || "",
+                                    entitySet: oSectionConfig.entitySet,
+                                    recordLabel: "PurchaseOrder=" + (oPreparedSection.editorRow && oPreparedSection.editorRow.PurchaseOrder || ""),
+                                    success: false,
+                                    message: "No " + oSectionConfig.title.toLowerCase() + " records were found for this purchase order."
+                                });
+                            }
+                        });
                     });
 
                     // Some SAP fields must travel together. The helper can add
@@ -1287,6 +1482,7 @@ sap.ui.define([
                     aDependencyIssues = PurchaseOrderBulkEditHelper.findDependentChangeIssues(aUpdates, aEditorRows);
 
                     if (aDependencyIssues.length) {
+                        that._uiModel().setProperty("/bulkEdit/draftedChanges", aAuditDraftedChanges);
                         that._uiModel().setProperty(
                             "/bulkEdit/results",
                             that._decorateUpdateResults(aDependencyIssues.concat(aMissingSectionResults))
@@ -1300,14 +1496,17 @@ sap.ui.define([
                     }
 
                     if (!aUpdates.length) {
+                        that._uiModel().setProperty("/bulkEdit/draftedChanges", aAuditDraftedChanges);
                         that._uiModel().setProperty("/bulkEdit/results", that._decorateUpdateResults(aMissingSectionResults));
                         that._setBulkEditMessage("Warning", "No matching records were found for the selected section.", true);
                         return null;
                     }
 
+                    aUpdates = that._attachBulkEditChangeEntries(aUpdates, aEditorRows, sAuditUser);
+
                     that._setBulkEditMessage(
                         "Information",
-                        "Applying " + aDraftedChanges.length + " field change" + (aDraftedChanges.length > 1 ? "s" : "") + " across " + aUpdates.length + " " + oSectionConfig.title.toLowerCase() + " record" + (aUpdates.length > 1 ? "s" : "") + ".",
+                        "Applying " + aDraftedChanges.length + " field change" + (aDraftedChanges.length > 1 ? "s" : "") + " across " + aUpdates.length + " record" + (aUpdates.length > 1 ? "s" : "") + ".",
                         true
                     );
 
@@ -1325,13 +1524,29 @@ sap.ui.define([
                         });
                 })
                 .then(function (oResult) {
+                    var oHistoryRecord;
+
                     if (!oResult) {
                         return;
                     }
 
                     that._uiModel().setProperty("/bulkEdit/results", that._decorateUpdateResults(oResult.results));
 
+                    oHistoryRecord = that._buildBulkEditHistoryRecord(
+                        oResult,
+                        aAuditDraftedChanges,
+                        aDraftGroups.map(function (oGroup) {
+                            return oGroup.sectionConfig.title;
+                        }).join(", "),
+                        sAuditUser
+                    );
+
+                    if (oHistoryRecord) {
+                        UploadService.appendBulkEditHistory(oHistoryRecord);
+                    }
+
                     if (oResult.errorCount) {
+                        that._uiModel().setProperty("/bulkEdit/draftedChanges", aAuditDraftedChanges);
                         that._setBulkEditMessage(
                             "Warning",
                             oResult.successCount + " change" + (oResult.successCount === 1 ? "" : "s") + " saved and " + oResult.errorCount + " need" + (oResult.errorCount === 1 ? "s" : "") + " your attention.",
@@ -1346,6 +1561,7 @@ sap.ui.define([
                 })
                 .catch(function (oError) {
                     that._clearBulkEditFeedbackTimer();
+                    that._uiModel().setProperty("/bulkEdit/draftedChanges", aAuditDraftedChanges);
                     that._setBulkEditMessage("Error", that._friendlyErrorMessage(oError.message) || "We could not save the changes right now.", true);
                 })
                 .finally(function () {

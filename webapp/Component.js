@@ -98,6 +98,8 @@ sap.ui.define([
                 oBody.classList.add(bDark ? "universap-theme-dark" : "universap-theme-light");
             }
 
+            sap.ui.getCore().applyTheme(bDark ? "sap_horizon_dark" : "sap_horizon");
+
             oUiModel.setData({
                 themeMode: bDark ? "dark" : "light",
                 themeButtonText: bDark ? "☀ Light" : "☾ Dark",

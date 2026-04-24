@@ -373,7 +373,8 @@ sap.ui.define([], function () {
                             entitySet: oRecordUpdate.entitySet,
                             recordLabel: _extractRecordLabel(oRecordUpdate),
                             success: true,
-                            message: "Updated successfully."
+                            message: "Updated successfully.",
+                            changeEntries: oRecordUpdate.changeEntries || []
                         };
                     });
                 }).catch(function (oError) {

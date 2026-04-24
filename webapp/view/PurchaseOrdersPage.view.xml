@@ -290,6 +290,9 @@
                                 class="historyTable sapUiSmallMarginBottom">
                                 <columns>
                                     <Column>
+                                        <Text text="Section" />
+                                    </Column>
+                                    <Column>
                                         <Text text="Queued Field" />
                                     </Column>
                                     <Column>
@@ -302,6 +305,7 @@
                                 <items>
                                     <ColumnListItem vAlign="Middle">
                                         <cells>
+                                            <Text text="{purchaseOrders>sectionTitle}" />
                                             <Text text="{purchaseOrders>label}" />
                                             <Text text="{purchaseOrders>valueText}" wrapping="true" />
                                             <HBox wrap="Wrap">

@@ -54,12 +54,12 @@ sap.ui.define([
                     oModel.setProperty("/failureText", oResult.failureCount + " failed");
                     oModel.setProperty("/messageVisible", !oResult.sessions.length);
                     oModel.setProperty("/messageType", "Information");
-                    oModel.setProperty("/messageText", "No upload history is available yet. Upload a file to see session results here.");
+                    oModel.setProperty("/messageText", "No change history is available yet. Upload a file or save a bulk modification to see results here.");
                 })
                 .catch(function (oError) {
                     oModel.setProperty("/messageVisible", true);
                     oModel.setProperty("/messageType", "Error");
-                    oModel.setProperty("/messageText", oError.message || "Could not load upload history.");
+                    oModel.setProperty("/messageText", oError.message || "Could not load change history.");
                 })
                 .finally(function () {
                     oModel.setProperty("/isLoading", false);
@@ -78,6 +78,7 @@ sap.ui.define([
                 "purchaseOrderInput",
                 "purchaseOrderResult",
                 "action",
+                "changeSummary",
                 "message"
             ];
 

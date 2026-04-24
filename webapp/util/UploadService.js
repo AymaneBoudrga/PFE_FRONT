@@ -17,6 +17,7 @@ sap.ui.define([
     };
     var TEMPLATE_FILENAME = "PO_Upload_Template Final.xlsx";
     var TEMPLATE_PATH = "assets/Template/PO_Upload_Template Final.xlsx";
+    var BULK_HISTORY_STORAGE_KEY = "universap-po-bulk-edit-history";
 
     // The official workbook template uses these exact sheet names. Each entry
     // maps a sheet to the payload array expected by the backend.
@@ -1309,6 +1310,46 @@ sap.ui.define([
         });
     }
 
+    function readLocalBulkEditHistory() {
+        var sRaw;
+        var aRecords;
+
+        try {
+            sRaw = window.localStorage.getItem(BULK_HISTORY_STORAGE_KEY);
+            aRecords = sRaw ? JSON.parse(sRaw) : [];
+        } catch (oError) {
+            aRecords = [];
+        }
+
+        return Array.isArray(aRecords) ? aRecords : [];
+    }
+
+    function appendBulkEditHistory(oRecord) {
+        var aRecords = readLocalBulkEditHistory();
+
+        if (!oRecord) {
+            return;
+        }
+
+        aRecords.unshift(oRecord);
+        aRecords = aRecords.slice(0, 100);
+
+        try {
+            window.localStorage.setItem(BULK_HISTORY_STORAGE_KEY, JSON.stringify(aRecords));
+        } catch (oError) {
+            // Audit history should not block a successful SAP update.
+        }
+    }
+
+    function _normalizeHistorySessions(aSessions) {
+        return (aSessions || []).map(HistoryFormatter.normalizeHistoryRecord).sort(function (oLeft, oRight) {
+            return (oRight.timestampSort || 0) - (oLeft.timestampSort || 0);
+        }).map(function (oSession, iIndex) {
+            oSession.sessionKey = String(iIndex);
+            return oSession;
+        });
+    }
+
     function fetchHistory() {
         return performJsonRequest(buildServiceUrl("history"), {
             method: "GET"
@@ -1316,12 +1357,17 @@ sap.ui.define([
             var oData = oRequestResult.data || {};
 
             return {
-                sessions: (oData.sessions || []).map(HistoryFormatter.normalizeHistoryRecord).sort(function (oLeft, oRight) {
-                    return (oRight.timestampSort || 0) - (oLeft.timestampSort || 0);
-                }).map(function (oSession, iIndex) {
-                    oSession.sessionKey = String(iIndex);
-                    return oSession;
-                })
+                sessions: _normalizeHistorySessions((oData.sessions || []).concat(readLocalBulkEditHistory()))
+            };
+        }).catch(function (oError) {
+            var aLocalSessions = readLocalBulkEditHistory();
+
+            if (!aLocalSessions.length) {
+                throw oError;
+            }
+
+            return {
+                sessions: _normalizeHistorySessions(aLocalSessions)
             };
         }).then(function (oResult) {
             return {
@@ -1341,6 +1387,7 @@ sap.ui.define([
         parseFile: parseFile,
         uploadPurchaseOrders: uploadPurchaseOrders,
         fetchHistory: fetchHistory,
+        appendBulkEditHistory: appendBulkEditHistory,
         exportFailedRowsAsTemplate: exportFailedRowsAsTemplate,
         serviceConfig: SERVICE_CONFIG,
         setServiceConfig: setServiceConfig,

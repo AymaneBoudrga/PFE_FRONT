@@ -11,7 +11,7 @@
             <Bar>
                 <contentLeft>
                     <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" />
-                    <Title text="Upload History" />
+                    <Title text="Change History" />
                 </contentLeft>
                 <contentRight>
                     <Button
@@ -24,7 +24,7 @@
             </Bar>
         </customHeader>
         <content>
-            <!-- History list binds to the shared history model loaded from UploadService.fetchHistory. -->
+            <!-- History list binds to upload backend rows plus local bulk-edit audit sessions. -->
             <VBox class="sapUiResponsiveContentPadding historyPageContent">
                 <HBox
                     wrap="Wrap"
@@ -32,8 +32,8 @@
                     alignItems="Center"
                     class="historyHeaderRow sapUiSmallMarginBottom">
                     <VBox class="historyIntroBlock">
-                        <Title text="Recent upload sessions" level="H2" />
-                        <Text text="Open a session to review what changed and who changed it." class="uploadPageSub" />
+                        <Title text="Recent changes" level="H2" />
+                        <Text text="Open a session to review uploads and bulk modifications with old and new values." class="uploadPageSub" />
                     </VBox>
                     <HBox wrap="Wrap" class="historyStatusRow">
                         <ObjectStatus text="{history>/successText}" state="Success" icon="sap-icon://accept" class="sapUiTinyMarginEnd" />
@@ -68,10 +68,10 @@
                             <Text text="Timestamp" />
                         </Column>
                         <Column minScreenWidth="Tablet" demandPopin="true">
-                            <Text text="Uploaded By" />
+                            <Text text="User" />
                         </Column>
                         <Column minScreenWidth="Tablet" demandPopin="true">
-                            <Text text="File" />
+                            <Text text="Source" />
                         </Column>
                         <Column width="7rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true">
                             <Text text="Processed" />
