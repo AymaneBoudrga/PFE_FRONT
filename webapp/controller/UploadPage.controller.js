@@ -13,6 +13,9 @@ sap.ui.define([
 ) {
     "use strict";
 
+    // Upload landing page controller. It handles file selection/drag-drop,
+    // builds an inline preview through UploadService + PreviewModelBuilder, runs
+    // the import call, and presents row-level success/error results.
     return Controller.extend("com.universap.po.purchaseorderpfe.controller.UploadPage", {
 
         onInit: function () {
@@ -41,6 +44,8 @@ sap.ui.define([
         },
 
         _resetUploadState: function () {
+            // Clear both UI model state and private parse cache. A timeout
+            // re-attaches DOM drop events after the view rerenders.
             var oInitialState = this.getOwnerComponent().getUploadInitialState();
             var that = this;
 
@@ -82,6 +87,8 @@ sap.ui.define([
         },
 
         _friendlyUploadMessage: function (sMessage, sFallback) {
+            // Backend/service messages can be very technical. This keeps the UI
+            // actionable while preserving row-level details in exported results.
             var sText = String(sMessage || "").trim();
             var sLower = sText.toLowerCase();
 
@@ -117,6 +124,8 @@ sap.ui.define([
         },
 
         _attachDropZoneEvents: function () {
+            // UI5 controls do not expose native file-drop events here, so the
+            // controller binds DOM listeners directly and cleans them up on exit.
             var oDropZone = this.byId("dropZone");
             var oDomRef = oDropZone && oDropZone.getDomRef();
 
@@ -289,6 +298,8 @@ sap.ui.define([
         },
 
         _handleSelectedFile: function (oFile) {
+            // Parse first, upload later. The preview and validation data are kept
+            // in private fields so Import sends exactly what the preview showed.
             var that = this;
 
             this._selectedFile = oFile;
@@ -369,6 +380,8 @@ sap.ui.define([
         },
 
         _normalizeResultRows: function (aRows) {
+            // Convert backend row results into the table shape used by the view,
+            // including friendly area names and navigation-ready PO numbers.
             return (aRows || []).map(function (oRow) {
                 var sPoNumber = oRow.poCreated || oRow.poInput || "";
                 var sMessage = this._friendlyUploadMessage(oRow.userMessage || oRow.technicalMessage || "", "Please review this row and try again.");
@@ -394,6 +407,8 @@ sap.ui.define([
         },
 
         _showResults: function (oResult) {
+            // Split rows into success/failed buckets for tabs, counters, failed
+            // row export, and optional navigation to created/updated POs.
             var aAll = this._normalizeResultRows(oResult.results);
             var aSuccess = aAll.filter(function (oRow) {
                 return oRow.success;
@@ -515,6 +530,9 @@ sap.ui.define([
         },
 
         onImportFile: function () {
+            // Import is intentionally blocked until parseFile has produced a
+            // preview payload; this prevents uploading a file the user has not
+            // reviewed in the app.
             var that = this;
             var fnRunUpload;
 
@@ -579,6 +597,8 @@ sap.ui.define([
         },
 
         onExportFailedRows: function () {
+            // Template uploads are exported back into the workbook shape when
+            // possible. Generic uploads fall back to a CSV with diagnostic fields.
             var aFailed = this._model().getProperty("/failedRows") || [];
             var aColumns = ["id", "poInput", "action", "userMessage", "fixHint", "sourceEntity", "sourceField", "sourceSheet", "sourceLine", "sourceItem"];
             var aHeaders = ["ID", "Input PO", "Action", "Message", "How to Fix", "Area", "Field", "Sheet", "Line", "Item"];

@@ -25,12 +25,14 @@
         </customHeader>
 
         <content>
+            <!-- Upload workspace: file metadata, preview tabs, validation issues, and import results all bind to the shared upload model. -->
             <VBox class="sapUiResponsiveContentPadding uploadPageContent">
                 <VBox class="uploadHeroSection sapUiMediumMarginBottom">
                     <Title text="Upload purchase orders" level="H2" class="uploadMainTitle" />
                     <Text text="Choose a file, review the preview, and import directly from one place." class="uploadPageSub sapUiTinyMarginTop" />
                 </VBox>
 
+                <!-- File selection card. The controller attaches native drag/drop listeners to dropZone after rendering. -->
                 <VBox class="uploadShellCard sapUiMediumMarginBottom">
                     <HBox
                         wrap="Wrap"
@@ -74,6 +76,7 @@
                         </VBox>
                     </HBox>
 
+                    <!-- Stage switches by upload>/contentState: empty drop zone, parsed preview, parse error, or backend results. -->
                     <VBox class="uploadContentStage">
                         <VBox
                             id="dropZone"
@@ -95,6 +98,7 @@
                                 class="sapUiTinyMarginTop" />
                         </VBox>
 
+                        <!-- Preview state: dynamic tabs are generated from the parsed CSV/template sheets. -->
                         <VBox
                             visible="{= ${upload>/contentState} === 'preview' }"
                             class="uploadPreviewPanel">
@@ -202,6 +206,7 @@
                             <Text text="Choose another file or download the updated template to prepare a supported layout." class="sapUiTinyMarginTop" textAlign="Center" />
                         </VBox>
 
+                        <!-- Results state: row-level backend responses are split into success and failed tabs. -->
                         <VBox
                             visible="{= ${upload>/contentState} === 'results' }"
                             class="uploadResultsPanel">

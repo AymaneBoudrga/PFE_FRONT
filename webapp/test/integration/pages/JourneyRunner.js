@@ -6,6 +6,9 @@ sap.ui.define([
 ], function (JourneyRunner, PurchaseOrderList, PurchaseOrderObjectPage, PurchaseOrderItemObjectPage) {
     'use strict';
 
+    // Central OPA runner used by FirstJourney. The launch URL opens the local
+    // FLP sandbox on the app-preview intent and wires readable page names to
+    // the Fiori elements test page objects below.
     var runner = new JourneyRunner({
         launchUrl: sap.ui.require.toUrl('com/universap/po/purchaseorderpfe') + '/test/flp.html#app-preview',
         pages: {
@@ -18,4 +21,3 @@ sap.ui.define([
 
     return runner;
 });
-

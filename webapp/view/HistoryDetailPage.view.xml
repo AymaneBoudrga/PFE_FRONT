@@ -24,6 +24,7 @@
             </Bar>
         </customHeader>
         <content>
+            <!-- Detail view reads history>/selectedSession, reconstructed from raw session rows by the controller. -->
             <VBox class="sapUiResponsiveContentPadding historyPageContent">
                 <MessageStrip
                     visible="{= !${history>/selectedSession} }"
@@ -48,6 +49,7 @@
                             icon="{= ${history>/selectedSession/success} ? 'sap-icon://accept' : 'sap-icon://error' }" />
                     </HBox>
 
+                    <!-- Session summary and references: file, input PO, result PO, backend action, and message. -->
                     <VBox class="uploadShellCard sapUiMediumMarginBottom">
                         <HBox wrap="Wrap" class="historyStatusRow sapUiSmallMarginBottom">
                             <ObjectStatus text="{history>/selectedSession/timestamp}" state="Information" icon="sap-icon://history" class="sapUiTinyMarginEnd" />
@@ -107,6 +109,7 @@
                                 noDataText="No field changes were captured.">
                                 <items>
                                     <CustomListItem>
+                                        <!-- Field-level changes merged from all rows in this backend session/result. -->
                                         <VBox class="uploadShellCard sapUiSmallMarginBottom">
                                             <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMarginBottom">
                                                 <ObjectIdentifier title="{history>field}" text="{history>locationText}" />

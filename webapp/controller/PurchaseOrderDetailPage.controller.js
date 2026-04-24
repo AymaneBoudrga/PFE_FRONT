@@ -5,6 +5,9 @@ sap.ui.define([
 ], function (Controller, History, JSONModel) {
     "use strict";
 
+    // Detail controller for a single purchase order. It loads one PO by route
+    // parameter, derives display metrics, and keeps a filtered/sorted item list
+    // separate from the raw OData response.
     return Controller.extend("com.universap.po.purchaseorderpfe.controller.PurchaseOrderDetailPage", {
 
         onInit: function () {
@@ -16,9 +19,12 @@ sap.ui.define([
                 messageText: "",
                 supplierAddressDisplay: "",
                 itemCount: 0,
+                filteredItemCount: 0,
                 partnerCount: 0,
                 noteCount: 0,
                 totalOrderQuantity: "0",
+                itemSearch: "",
+                items: [],
                 purchaseOrder: {}
             }), "purchaseOrderDetail");
         },
@@ -34,6 +40,8 @@ sap.ui.define([
         },
 
         _buildSupplierAddressText: function (oAddress) {
+            // Supplier addresses are optional in the expand response; build the
+            // compact multi-line text only from fields that actually exist.
             if (!oAddress) {
                 return "No supplier address returned.";
             }
@@ -50,7 +58,58 @@ sap.ui.define([
             return Array.isArray(aItems) ? aItems.length : 0;
         },
 
+        _normalizePurchaseOrderItems: function (aItems) {
+            // Item numbers are strings such as 00010/00020. Numeric localeCompare
+            // keeps that business order without converting the identifiers.
+            if (!Array.isArray(aItems)) {
+                return [];
+            }
+
+            return aItems.slice().sort(function (oLeft, oRight) {
+                return String(oLeft && oLeft.PurchaseOrderItem || "").localeCompare(
+                    String(oRight && oRight.PurchaseOrderItem || ""),
+                    undefined,
+                    { numeric: true }
+                );
+            });
+        },
+
+        _itemMatchesSearch: function (oItem, sQuery) {
+            var sNeedle = String(sQuery || "").trim().toLowerCase();
+
+            if (!sNeedle) {
+                return true;
+            }
+
+            return [
+                oItem && oItem.PurchaseOrderItem,
+                oItem && oItem.PurchaseOrderItemText,
+                oItem && oItem.Material,
+                oItem && oItem.Plant,
+                oItem && oItem.MaterialGroup
+            ].some(function (vValue) {
+                return String(vValue === undefined || vValue === null ? "" : vValue)
+                    .toLowerCase()
+                    .indexOf(sNeedle) > -1;
+            });
+        },
+
+        _applyItemFilter: function () {
+            // The view binds to /items instead of the nested OData array so item
+            // search does not mutate the loaded purchase-order object.
+            var aItems = this._normalizePurchaseOrderItems(this._uiModel().getProperty("/purchaseOrder/_PurchaseOrderItem"));
+            var sQuery = this._uiModel().getProperty("/itemSearch");
+            var aFilteredItems = aItems.filter(function (oItem) {
+                return this._itemMatchesSearch(oItem, sQuery);
+            }.bind(this));
+
+            this._uiModel().setProperty("/items", aFilteredItems);
+            this._uiModel().setProperty("/filteredItemCount", aFilteredItems.length);
+        },
+
         _sumOrderQuantity: function (aItems) {
+            // OrderQuantity arrives as strings in some services; Number coercion
+            // lets the summary tolerate both numeric and string values.
             var fTotal;
 
             if (!Array.isArray(aItems)) {
@@ -67,17 +126,20 @@ sap.ui.define([
         },
 
         _applySummaryMetrics: function (oPurchaseOrder) {
-            var aItems = oPurchaseOrder && oPurchaseOrder._PurchaseOrderItem;
+            var aItems = this._normalizePurchaseOrderItems(oPurchaseOrder && oPurchaseOrder._PurchaseOrderItem);
             var aPartners = oPurchaseOrder && oPurchaseOrder._PurchaseOrderPartner;
             var aNotes = oPurchaseOrder && oPurchaseOrder._PurchaseOrderNote;
 
             this._uiModel().setProperty("/itemCount", this._countCollection(aItems));
+            this._uiModel().setProperty("/filteredItemCount", this._countCollection(aItems));
             this._uiModel().setProperty("/partnerCount", this._countCollection(aPartners));
             this._uiModel().setProperty("/noteCount", this._countCollection(aNotes));
             this._uiModel().setProperty("/totalOrderQuantity", this._sumOrderQuantity(aItems));
         },
 
         _onRouteMatched: function (oEvent) {
+            // Route argument is the PO key. The expand mirrors the visible tabs:
+            // items, notes, partners, and supplier address.
             var sPurchaseOrderId = oEvent.getParameter("arguments").purchaseOrderId;
             var oModel = this.getOwnerComponent().getModel();
             var sEscapedPurchaseOrderId = String(sPurchaseOrderId || "").replace(/'/g, "''");
@@ -87,6 +149,8 @@ sap.ui.define([
             this._uiModel().setProperty("/busy", true);
             this._uiModel().setProperty("/purchaseOrder", {});
             this._uiModel().setProperty("/supplierAddressDisplay", "");
+            this._uiModel().setProperty("/itemSearch", "");
+            this._uiModel().setProperty("/items", []);
             this._applySummaryMetrics(null);
             this._setMessage("Information", "", false);
 
@@ -94,11 +158,16 @@ sap.ui.define([
                 "$expand": "_PurchaseOrderItem,_PurchaseOrderNote,_PurchaseOrderPartner,_SupplierAddress"
             }).requestObject()
                 .then(function (oPurchaseOrder) {
-                    that._uiModel().setProperty("/purchaseOrder", oPurchaseOrder || {});
-                    that._uiModel().setProperty("/supplierAddressDisplay", that._buildSupplierAddressText(oPurchaseOrder && oPurchaseOrder._SupplierAddress));
-                    that._applySummaryMetrics(oPurchaseOrder);
+                    var oResolvedPurchaseOrder = oPurchaseOrder || {};
 
-                    if (!oPurchaseOrder || !oPurchaseOrder.PurchaseOrder) {
+                    oResolvedPurchaseOrder._PurchaseOrderItem = that._normalizePurchaseOrderItems(oResolvedPurchaseOrder._PurchaseOrderItem);
+
+                    that._uiModel().setProperty("/purchaseOrder", oResolvedPurchaseOrder);
+                    that._uiModel().setProperty("/supplierAddressDisplay", that._buildSupplierAddressText(oResolvedPurchaseOrder._SupplierAddress));
+                    that._applySummaryMetrics(oResolvedPurchaseOrder);
+                    that._applyItemFilter();
+
+                    if (!oResolvedPurchaseOrder.PurchaseOrder) {
                         that._setMessage("Information", "No purchase-order details were returned for this number.", true);
                     }
                 })
@@ -108,6 +177,11 @@ sap.ui.define([
                 .finally(function () {
                     that._uiModel().setProperty("/busy", false);
                 });
+        },
+
+        onItemSearch: function (oEvent) {
+            this._uiModel().setProperty("/itemSearch", oEvent.getParameter("newValue") || "");
+            this._applyItemFilter();
         },
 
         onToggleTheme: function () {

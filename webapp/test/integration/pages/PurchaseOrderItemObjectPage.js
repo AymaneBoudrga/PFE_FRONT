@@ -1,6 +1,8 @@
 sap.ui.define(['sap/fe/test/ObjectPage'], function(ObjectPage) {
     'use strict';
 
+    // Page object for the purchase order item object page. The context path
+    // matches the child navigation from PurchaseOrder to _PurchaseOrderItem.
     var CustomPageDefinitions = {
         actions: {},
         assertions: {}

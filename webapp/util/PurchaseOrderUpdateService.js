@@ -1,6 +1,8 @@
 sap.ui.define([], function () {
     "use strict";
 
+    // Low-level OData service used by PurchaseOrdersPage. It owns URLs, CSRF
+    // token handling, PATCH requests, and record-level result normalization.
     var BULK_EDIT_EXPAND = [
         "_PurchaseOrderNote",
         "_PurchaseOrderItem($expand=_PurchaseOrderScheduleLineTP,_PurOrdAccountAssignment,_PurchaseOrderItemNote)"
@@ -79,6 +81,8 @@ sap.ui.define([], function () {
     }
 
     function _entitySetUrl(sRoot, sEntitySet, oKeys) {
+        // Builds key predicates for child entity PATCH calls. Numeric-looking
+        // item/account keys are padded to the format expected by SAP OData.
         var sPredicate = Object.keys(oKeys || {}).map(function (sKey) {
             return sKey + "=" + _formatKeyValue(_normalizeEntityKeyValue(sKey, oKeys[sKey]));
         }).join(",");
@@ -108,7 +112,56 @@ sap.ui.define([], function () {
         });
     }
 
+    function _runGroupedSequential(aItems, fnGroupKey, fnRunItem) {
+        // SAP often rejects or races concurrent PATCHes against the same PO.
+        // Run each PO group in sequence while allowing different POs to proceed
+        // in parallel, then restore the original result order for the UI.
+        var aGroups = [];
+        var oGroupByKey = {};
+
+        (aItems || []).forEach(function (oItem, iIndex) {
+            var sGroupKey = String(fnGroupKey(oItem) || "__ungrouped_" + iIndex);
+            var oGroup = oGroupByKey[sGroupKey];
+
+            if (!oGroup) {
+                oGroup = {
+                    key: sGroupKey,
+                    items: []
+                };
+                oGroupByKey[sGroupKey] = oGroup;
+                aGroups.push(oGroup);
+            }
+
+            oGroup.items.push({
+                index: iIndex,
+                item: oItem
+            });
+        });
+
+        return Promise.all(aGroups.map(function (oGroup) {
+            return oGroup.items.reduce(function (oChain, oIndexedItem) {
+                return oChain.then(function (aResults) {
+                    return fnRunItem(oIndexedItem.item).then(function (oResult) {
+                        aResults.push({
+                            index: oIndexedItem.index,
+                            result: oResult
+                        });
+                        return aResults;
+                    });
+                });
+            }, Promise.resolve([]));
+        })).then(function (aGroupedResults) {
+            return [].concat.apply([], aGroupedResults).sort(function (oLeft, oRight) {
+                return oLeft.index - oRight.index;
+            }).map(function (oIndexedResult) {
+                return oIndexedResult.result;
+            });
+        });
+    }
+
     function loadDistinctValuesForEntity(oComponent, sEntitySet, sField) {
+        // Value help for select fields. The caller caches by entity/property so
+        // repeated field selections do not keep hitting the backend.
         var sRoot = _serviceRoot(oComponent);
         var sUrl = sRoot + sEntitySet + "?$select=" + sField + "&$orderby=" + sField + "&$top=1000";
 
@@ -151,6 +204,8 @@ sap.ui.define([], function () {
     }
 
     function updatePurchaseOrders(oComponent, aPurchaseOrderIds, oChanges) {
+        // Header-only legacy updater: applies the same change object to every
+        // selected PO header entity.
         var sRoot = _serviceRoot(oComponent);
 
         return _fetchCsrfToken(sRoot).then(function (sToken) {
@@ -209,7 +264,9 @@ sap.ui.define([], function () {
         var sRoot = _serviceRoot(oComponent);
 
         return _fetchCsrfToken(sRoot).then(function (sToken) {
-            return Promise.all((aRowUpdates || []).map(function (oRowUpdate) {
+            return _runGroupedSequential(aRowUpdates || [], function (oRowUpdate) {
+                return oRowUpdate.purchaseOrder;
+            }, function (oRowUpdate) {
                 return fetch(_entityUrl(sRoot, oRowUpdate.purchaseOrder), {
                     method: "PATCH",
                     credentials: "include",
@@ -245,7 +302,7 @@ sap.ui.define([], function () {
                         message: oError.message || "Update failed."
                     };
                 });
-            }));
+            });
         }).then(function (aResults) {
             return {
                 total: aResults.length,
@@ -261,6 +318,8 @@ sap.ui.define([], function () {
     }
 
     function loadPurchaseOrderForBulkEdit(oComponent, sPurchaseOrderId) {
+        // Loads one PO with all child collections required by the bulk editor:
+        // notes, items, schedule lines, account assignments, and item notes.
         var sRoot = _serviceRoot(oComponent);
         var sUrl = _entityUrl(sRoot, sPurchaseOrderId) + "?$expand=" + encodeURIComponent(BULK_EDIT_EXPAND);
 
@@ -274,10 +333,15 @@ sap.ui.define([], function () {
     }
 
     function updateRecords(oComponent, aRecordUpdates) {
+        // Record-level updater used by current bulk edit. Each update includes
+        // entitySet + full keys + change object, so header and child sections can
+        // share the same request path.
         var sRoot = _serviceRoot(oComponent);
 
         return _fetchCsrfToken(sRoot).then(function (sToken) {
-            return Promise.all((aRecordUpdates || []).map(function (oRecordUpdate) {
+            return _runGroupedSequential(aRecordUpdates || [], function (oRecordUpdate) {
+                return oRecordUpdate.purchaseOrder || (oRecordUpdate.keys || {}).PurchaseOrder;
+            }, function (oRecordUpdate) {
                 var sUrl = _entitySetUrl(sRoot, oRecordUpdate.entitySet, oRecordUpdate.keys || {});
 
                 return fetch(sUrl, {
@@ -321,7 +385,7 @@ sap.ui.define([], function () {
                         message: oError.message || "Update failed."
                     };
                 });
-            }));
+            });
         }).then(function (aResults) {
             return {
                 total: aResults.length,

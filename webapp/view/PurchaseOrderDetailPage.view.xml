@@ -23,6 +23,7 @@
         </customHeader>
 
         <content>
+            <!-- Detail page binds to purchaseOrderDetail, loaded from one expanded PurchaseOrder request. -->
             <VBox class="sapUiResponsiveContentPadding historyPageContent">
                 <BusyIndicator
                     visible="{purchaseOrderDetail>/busy}"
@@ -47,6 +48,7 @@
                         </HBox>
                     </VBox>
 
+                    <!-- Header cards show raw header/commercial fields plus controller-derived counts and totals. -->
                     <HBox wrap="Wrap" class="purchaseOrderDetailGrid">
                         <VBox class="uploadShellCard purchaseOrderDetailCard">
                             <Title text="Header Overview" level="H5" class="sapUiSmallMarginBottom" />
@@ -101,12 +103,26 @@
                         </VBox>
                     </HBox>
 
+                    <!-- Item table binds to /items so controller search can filter without mutating the loaded PO object. -->
                     <VBox class="uploadShellCard sapUiMediumMarginBottom">
-                        <Title text="Items" level="H5" class="sapUiSmallMarginBottom" />
+                        <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+                            <VBox>
+                                <Title text="Items" level="H5" />
+                                <Text
+                                    text="{= ${purchaseOrderDetail>/filteredItemCount} === ${purchaseOrderDetail>/itemCount} ? ${purchaseOrderDetail>/itemCount} + ' items' : ${purchaseOrderDetail>/filteredItemCount} + ' of ' + ${purchaseOrderDetail>/itemCount} + ' items' }"
+                                    class="sapUiTinyMarginTop" />
+                            </VBox>
+                            <SearchField
+                                width="18rem"
+                                value="{purchaseOrderDetail>/itemSearch}"
+                                liveChange=".onItemSearch"
+                                placeholder="Search item, material, plant..." />
+                        </HBox>
                         <Table
-                            items="{purchaseOrderDetail>/purchaseOrder/_PurchaseOrderItem}"
+                            items="{purchaseOrderDetail>/items}"
                             growing="true"
                             growingScrollToLoad="true"
+                            growingThreshold="20"
                             noDataText="No items found for this purchase order."
                             class="historyTable">
                             <columns>
@@ -152,6 +168,7 @@
                         </Table>
                     </VBox>
 
+                    <!-- Partner and note tables display the remaining expanded child collections. -->
                     <HBox wrap="Wrap" class="purchaseOrderDetailGrid">
                         <VBox class="uploadShellCard purchaseOrderDetailCard">
                             <Title text="Partners" level="H5" class="sapUiSmallMarginBottom" />

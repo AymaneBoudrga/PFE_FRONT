@@ -23,6 +23,7 @@
         </customHeader>
 
         <content>
+            <!-- Page shell: header actions stay outside the table card so Refresh and Bulk Edit are always visible. -->
             <VBox class="sapUiResponsiveContentPadding historyPageContent">
                 <HBox
                     wrap="Wrap"
@@ -44,52 +45,12 @@
                 </HBox>
 
                 <VBox class="uploadShellCard sapUiMediumMarginBottom">
-                    <HBox wrap="Wrap" class="purchaseOrderFilterRow sapUiSmallMarginBottom">
-                        <SearchField
-                            width="20rem"
-                            value="{purchaseOrders>/filters/search}"
-                            liveChange=".onSearch"
-                            placeholder="Search by PO, supplier, org, group, creator, or currency" />
-                        <Input
-                            width="11rem"
-                            value="{purchaseOrders>/filters/companyCode}"
-                            liveChange=".onFilterChange"
-                            placeholder="Company Code" />
-                        <Input
-                            width="11rem"
-                            value="{purchaseOrders>/filters/supplier}"
-                            liveChange=".onFilterChange"
-                            placeholder="Supplier" />
-                        <Select
-                            width="12rem"
-                            selectedKey="{purchaseOrders>/filters/orderType}"
-                            change=".onFilterChange">
-                            <items>
-                                <core:Item key="" text="All Types" />
-                                <core:Item key="NB" text="NB" />
-                                <core:Item key="FO" text="FO" />
-                                <core:Item key="UB" text="UB" />
-                            </items>
-                        </Select>
-                        <Select
-                            width="15rem"
-                            selectedKey="{purchaseOrders>/sortKey}"
-                            change=".onSortChange">
-                            <items>
-                                <core:Item key="changedDesc" text="Latest updated first" />
-                                <core:Item key="createdDesc" text="Latest created first" />
-                                <core:Item key="poDesc" text="Highest PO first" />
-                                <core:Item key="poAsc" text="Lowest PO first" />
-                            </items>
-                        </Select>
-                        <Button text="Clear Filters" type="Transparent" press=".onClearFilters" />
-                    </HBox>
-
+                    <!-- Bulk Modify panel: only visible in bulk edit mode. It prepares section/field/value drafts and target records before Save Changes. -->
                     <VBox
                         visible="{purchaseOrders>/bulkEdit/enabled}"
                         class="purchaseOrderBulkEditPanel sapUiSmallMarginBottom">
                         <Text
-                            text="Use the filters to narrow the list, then select the purchase orders you want to update."
+                            text="Use the filters to narrow the list, choose the section, field, and value here on the page, then select the purchase orders to update."
                             class="uploadHelperText sapUiSmallMarginBottom" />
 
                         <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="purchaseOrderBulkEditToolbar sapUiSmallMarginBottom">
@@ -120,40 +81,246 @@
 
                         <MessageStrip
                             visible="{= ${purchaseOrders>/bulkEdit/selectedCount} === 0 }"
-                            text="Select one or more purchase orders below, then open the update screen."
+                            text="Prepare the bulk change below, then choose the purchase orders to update directly in the table."
                             type="Information"
                             showIcon="true"
                             class="sapUiSmallMarginBottom" />
 
                         <VBox
-                            visible="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 }"
                             class="sapUiSmallMarginBottom">
                             <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="purchaseOrderBulkEditToolbar">
                                 <HBox wrap="Wrap" class="historyStatusRow">
                                     <ObjectStatus
-                                        text="{= ${purchaseOrders>/bulkEdit/dialogOpen} ? 'Selected purchase orders are open for editing' : 'Selection is ready' }"
-                                        state="{= ${purchaseOrders>/bulkEdit/editingActive} ? 'Information' : 'Success' }"
-                                        icon="{= ${purchaseOrders>/bulkEdit/editingActive} ? 'sap-icon://edit' : 'sap-icon://accept' }"
+                                        text="{= ${purchaseOrders>/bulkEdit/editingActive} ? 'Bulk modify is ready on the page' : 'Bulk modify is loading' }"
+                                        state="{= ${purchaseOrders>/bulkEdit/editingActive} ? 'Information' : 'Warning' }"
+                                        icon="{= ${purchaseOrders>/bulkEdit/editingActive} ? 'sap-icon://edit' : 'sap-icon://process' }"
                                         class="sapUiTinyMarginEnd" />
                                     <ObjectStatus
-                                        text="{= ${purchaseOrders>/bulkEdit/saving} ? 'Saving changes...' : (${purchaseOrders>/bulkEdit/dialogOpen} ? 'Review the values, then save your changes' : 'Select rows, then open the update screen') }"
+                                        text="{= ${purchaseOrders>/bulkEdit/saving} ? 'Saving changes...' : (${purchaseOrders>/bulkEdit/editorBusy} ? 'Loading available sections and fields...' : 'Choose the section, field, value, and purchase orders to update') }"
                                         state="Information"
                                         icon="sap-icon://activity-individual" />
                                 </HBox>
-                            <HBox wrap="Wrap" class="historyStatusRow">
-                                <Button
-                                    text="Open Update Screen"
-                                    type="Emphasized"
-                                    visible="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 }"
+                                <HBox wrap="Wrap" class="historyStatusRow">
+                                    <Button
+                                        text="Reset Bulk Edit"
+                                        type="Transparent"
                                         press=".onOpenBulkEditDialog"
-                                        enabled="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
+                                        enabled="{= !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }" />
+                                    <Button
+                                        text="Cancel Draft"
+                                        type="Transparent"
+                                        press=".onCloseBulkEditDialog"
+                                        enabled="{= !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; (${purchaseOrders>/bulkEdit/activeFieldKey} !== '' || ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0) }" />
+                                    <Button
+                                        text="Save Changes"
+                                        type="Emphasized"
+                                        press=".onApplyBulkEdit"
+                                        enabled="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }" />
+                                </HBox>
                             </HBox>
-                        </HBox>
-                        <Text
-                            text="You can update several purchase orders at once. The screen opens all available areas such as overview, items, deliveries, accounting, and notes."
-                            class="uploadHelperText sapUiTinyMarginTop"
-                            visible="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 }" />
-                    </VBox>
+
+                            <Text
+                                text="Bulk modify applies the queued field changes to the specific records you choose from the selected purchase orders."
+                                class="uploadHelperText sapUiTinyMarginTop sapUiSmallMarginBottom" />
+
+                            <MessageStrip
+                                visible="{purchaseOrders>/bulkEdit/editorBusy}"
+                                text="Loading the available sections and editable fields..."
+                                type="Information"
+                                showIcon="true"
+                                class="sapUiSmallMarginBottom" />
+
+                            <MessageStrip
+                                visible="{purchaseOrders>/bulkEdit/activeFieldOptionsBusy}"
+                                text="Loading values for the selected field..."
+                                type="Information"
+                                showIcon="true"
+                                class="sapUiSmallMarginBottom" />
+
+                            <MessageStrip
+                                visible="{purchaseOrders>/bulkEdit/recordOptionsBusy}"
+                                text="Loading the available records for the selected purchase orders..."
+                                type="Information"
+                                showIcon="true"
+                                class="sapUiSmallMarginBottom" />
+
+                            <MessageStrip
+                                visible="{= !${purchaseOrders>/bulkEdit/activeSectionKey} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }"
+                                text="Start by choosing the section you want to modify."
+                                type="Information"
+                                showIcon="true"
+                                class="sapUiSmallMarginBottom" />
+
+                            <MessageStrip
+                                visible="{= !!${purchaseOrders>/bulkEdit/activeFieldKey} &amp;&amp; !${purchaseOrders>/bulkEdit/resultMessageVisible} }"
+                                text="{= ${purchaseOrders>/bulkEdit/activeField/label} ? ${purchaseOrders>/bulkEdit/activeField/label} + ' is ready. Use + to add it to the change list.' : '' }"
+                                type="Warning"
+                                showIcon="true"
+                                class="sapUiSmallMarginBottom" />
+
+                            <MessageStrip
+                                visible="{= ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/resultMessageVisible} }"
+                                text="{= ${purchaseOrders>/bulkEdit/draftedChanges}.length + ' field change' + (${purchaseOrders>/bulkEdit/draftedChanges}.length !== 1 ? 's are' : ' is') + ' queued. Now choose the purchase orders and save.' }"
+                                type="Success"
+                                showIcon="true"
+                                class="sapUiSmallMarginBottom" />
+
+                            <VBox class="purchaseOrderEditorCard sapUiSmallMarginBottom">
+                                <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="End" class="purchaseOrderBulkEditToolbar sapUiSmallMarginBottom">
+                                    <VBox width="22rem">
+                                        <Label text="Section To Modify" labelFor="bulkEditSectionSelect" />
+                                        <ComboBox
+                                            id="bulkEditSectionSelect"
+                                            width="100%"
+                                            selectedKey="{purchaseOrders>/bulkEdit/activeSectionKey}"
+                                            change=".onBulkEditSectionChange"
+                                            forceSelection="false"
+                                            enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} }"
+                                            items="{purchaseOrders>/bulkEdit/availableSections}">
+                                            <items>
+                                                <core:ListItem key="{purchaseOrders>key}" text="{purchaseOrders>title}" />
+                                            </items>
+                                        </ComboBox>
+                                    </VBox>
+
+                                    <VBox width="22rem">
+                                        <Label text="Field To Modify" labelFor="bulkEditFieldSelect" />
+                                        <ComboBox
+                                            id="bulkEditFieldSelect"
+                                            width="100%"
+                                            filterSecondaryValues="true"
+                                            selectedKey="{purchaseOrders>/bulkEdit/activeFieldKey}"
+                                            change=".onBulkEditFieldChange"
+                                            forceSelection="false"
+                                            enabled="{= !!${purchaseOrders>/bulkEdit/activeSectionKey} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }"
+                                            placeholder="Search a field"
+                                            items="{purchaseOrders>/bulkEdit/availableFields}">
+                                            <items>
+                                                <core:ListItem
+                                                    key="{purchaseOrders>property}"
+                                                    text="{purchaseOrders>label}"
+                                                    additionalText="{purchaseOrders>property}" />
+                                            </items>
+                                        </ComboBox>
+                                    </VBox>
+
+                                    <VBox width="22rem">
+                                        <Label
+                                            text="Target Records"
+                                            labelFor="bulkEditRecordSelect"
+                                            visible="{= ${purchaseOrders>/bulkEdit/activeSectionKey} !== 'header' }" />
+                                        <MultiComboBox
+                                            id="bulkEditRecordSelect"
+                                            width="100%"
+                                            filterSecondaryValues="true"
+                                            selectedKeys="{purchaseOrders>/bulkEdit/selectedRecordIds}"
+                                            selectionChange=".onBulkEditRecordSelectionChange"
+                                            selectionFinish=".onBulkEditRecordSelectionChange"
+                                            enabled="{= !!${purchaseOrders>/bulkEdit/activeSectionKey} &amp;&amp; ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/recordOptionsBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; ${purchaseOrders>/bulkEdit/activeSectionKey} !== 'header' }"
+                                            visible="{= ${purchaseOrders>/bulkEdit/activeSectionKey} !== 'header' }"
+                                            placeholder="Search and choose records"
+                                            items="{purchaseOrders>/bulkEdit/availableRecords}">
+                                            <items>
+                                                <core:ListItem
+                                                    key="{purchaseOrders>key}"
+                                                    text="{purchaseOrders>text}"
+                                                    additionalText="{purchaseOrders>additionalText}" />
+                                            </items>
+                                        </MultiComboBox>
+                                    </VBox>
+
+                                    <VBox width="22rem">
+                                        <Label text="New Value" labelFor="bulkEditValueInput" />
+                                        <Select
+                                            width="100%"
+                                            selectedKey="{purchaseOrders>/bulkEdit/activeValue}"
+                                            change=".onBulkEditSelectChange"
+                                            forceSelection="false"
+                                            enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/activeFieldOptionsBusy} }"
+                                            visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'select' }"
+                                            items="{purchaseOrders>/bulkEdit/activeFieldOptions}">
+                                            <items>
+                                                <core:Item key="{purchaseOrders>key}" text="{purchaseOrders>text}" />
+                                            </items>
+                                        </Select>
+                                        <Input
+                                            id="bulkEditValueInput"
+                                            width="100%"
+                                            value="{purchaseOrders>/bulkEdit/activeValue}"
+                                            liveChange=".onBulkEditTextChange"
+                                            enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} }"
+                                            visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'text' }" />
+                                        <DatePicker
+                                            width="100%"
+                                            value="{purchaseOrders>/bulkEdit/activeValue}"
+                                            change=".onBulkEditDateChange"
+                                            valueFormat="yyyy-MM-dd"
+                                            displayFormat="yyyy-MM-dd"
+                                            enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} }"
+                                            visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'date' }" />
+                                        <CheckBox
+                                            text="Set value to true"
+                                            selected="{parts:[{path:'purchaseOrders>/bulkEdit/activeValue'},{path:'purchaseOrders>/bulkEdit/activeField/type'}],formatter:'.coerceBooleanFieldValue'}"
+                                            select=".onBulkEditBooleanSelect"
+                                            enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} }"
+                                            visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'boolean' }" />
+                                    </VBox>
+
+                                    <VBox width="8rem">
+                                        <Label text="Add Field" />
+                                        <Button
+                                            text="+"
+                                            type="Emphasized"
+                                            press=".onAddBulkEditField"
+                                            enabled="{= !!${purchaseOrders>/bulkEdit/activeFieldKey} &amp;&amp; !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/activeFieldOptionsBusy} }" />
+                                    </VBox>
+                                </HBox>
+
+                                <Text
+                                    text="{= ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0 ? (${purchaseOrders>/bulkEdit/activeSectionKey} === 'header' ? 'The selected purchase orders will receive all queued header changes.' : 'Only the target records chosen above will receive the queued changes.') : (${purchaseOrders>/bulkEdit/activeField/label} ? 'Use + to add ' + ${purchaseOrders>/bulkEdit/activeField/label} + ' to the queued changes.' : (${purchaseOrders>/bulkEdit/activeSectionKey} ? 'Choose a field and target records to continue.' : 'Choose a section to continue.')) }"
+                                    class="uploadFileMeta" />
+                            </VBox>
+
+                            <Table
+                                visible="{= ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0 }"
+                                items="{purchaseOrders>/bulkEdit/draftedChanges}"
+                                growing="true"
+                                growingThreshold="10"
+                                noDataText="No field changes added yet."
+                                class="historyTable sapUiSmallMarginBottom">
+                                <columns>
+                                    <Column>
+                                        <Text text="Queued Field" />
+                                    </Column>
+                                    <Column>
+                                        <Text text="Value" />
+                                    </Column>
+                                    <Column width="12rem">
+                                        <Text text="Action" />
+                                    </Column>
+                                </columns>
+                                <items>
+                                    <ColumnListItem vAlign="Middle">
+                                        <cells>
+                                            <Text text="{purchaseOrders>label}" />
+                                            <Text text="{purchaseOrders>valueText}" wrapping="true" />
+                                            <HBox wrap="Wrap">
+                                                <Button
+                                                    text="Edit"
+                                                    type="Transparent"
+                                                    press=".onEditBulkEditDraft"
+                                                    enabled="{= !${purchaseOrders>/bulkEdit/saving} }" />
+                                                <Button
+                                                    text="Remove"
+                                                    type="Transparent"
+                                                    press=".onRemoveBulkEditDraft"
+                                                    enabled="{= !${purchaseOrders>/bulkEdit/saving} }" />
+                                            </HBox>
+                                        </cells>
+                                    </ColumnListItem>
+                                </items>
+                            </Table>
+                        </VBox>
 
                         <MessageStrip
                             visible="{purchaseOrders>/bulkEdit/resultMessageVisible}"
@@ -203,6 +370,65 @@
                         </Table>
                     </VBox>
 
+                    <!-- Table filter bar: always visible. Users choose header fields from the full PurchaseOrder catalog, then value inputs appear below. -->
+                    <VBox class="purchaseOrderBulkEditPanel sapUiSmallMarginBottom">
+                        <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="End" class="purchaseOrderBulkEditToolbar sapUiSmallMarginBottom">
+                            <VBox width="20rem">
+                                <Label text="Filters" labelFor="purchaseOrderAdaptFilters" />
+                                <MultiComboBox
+                                    id="purchaseOrderAdaptFilters"
+                                    width="100%"
+                                    selectedKeys="{purchaseOrders>/filters/selectedFieldKeys}"
+                                    selectionFinish=".onFilterFieldsSelectionChange"
+                                    placeholder="Adapt filters"
+                                    items="{purchaseOrders>/filters/availableFields}">
+                                    <items>
+                                        <core:Item key="{purchaseOrders>key}" text="{purchaseOrders>label}" />
+                                    </items>
+                                </MultiComboBox>
+                            </VBox>
+                            <VBox width="15rem">
+                                <Label text="Sort Table" labelFor="purchaseOrderSortSelect" />
+                                <Select
+                                    id="purchaseOrderSortSelect"
+                                    width="100%"
+                                    selectedKey="{purchaseOrders>/sortKey}"
+                                    change=".onSortChange">
+                                    <items>
+                                        <core:Item key="changedDesc" text="Latest updated first" />
+                                        <core:Item key="createdDesc" text="Latest created first" />
+                                        <core:Item key="poDesc" text="Highest PO first" />
+                                        <core:Item key="poAsc" text="Lowest PO first" />
+                                    </items>
+                                </Select>
+                            </VBox>
+                            <HBox wrap="Wrap" class="historyStatusRow">
+                                <Button
+                                    text="Clear Filters"
+                                    type="Transparent"
+                                    press=".onClearFilters"
+                                    enabled="{= ${purchaseOrders>/filters/selectedFieldKeys}.length > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
+                            </HBox>
+                        </HBox>
+
+                        <HBox
+                            wrap="Wrap"
+                            alignItems="End"
+                            class="purchaseOrderFilterRow"
+                            items="{purchaseOrders>/filters/activeFilters}">
+                            <items>
+                                <VBox width="14rem">
+                                    <Label text="{purchaseOrders>label}" />
+                                    <Input
+                                        width="100%"
+                                        value="{purchaseOrders>value}"
+                                        liveChange=".onTableFilterValueChange" />
+                                </VBox>
+                            </items>
+                        </HBox>
+                    </VBox>
+
+                    <!-- Purchase order list: switches from navigation-only rows to MultiSelect rows when Bulk Edit is enabled. -->
                     <Table
                         id="purchaseOrdersTable"
                         mode="{purchaseOrders>/bulkEdit/tableMode}"
@@ -287,235 +513,6 @@
                 </VBox>
             </VBox>
 
-            <Dialog
-                id="bulkEditDialog"
-                title="Update Purchase Orders"
-                contentWidth="88rem"
-                contentHeight="42rem"
-                stretchOnPhone="true"
-                draggable="true"
-                resizable="true">
-                <content>
-                    <VBox class="purchaseOrderEditorShell" busy="{purchaseOrders>/bulkEdit/editorBusy}">
-                        <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="purchaseOrderBulkEditToolbar sapUiSmallMarginBottom">
-                            <VBox class="historyIntroBlock">
-                                <Title text="Selected Purchase Orders" level="H3" />
-                                <Text
-                                    text="Review the selected purchase orders here, make your changes, then save them together."
-                                    class="uploadHelperText" />
-                            </VBox>
-                            <HBox wrap="Wrap" class="historyStatusRow">
-                                <ObjectStatus
-                                    text="{= ${purchaseOrders>/bulkEdit/selectedCount} + ' selected' }"
-                                    state="Information"
-                                    icon="sap-icon://edit" />
-                                <ObjectStatus
-                                    text="{= ${purchaseOrders>/bulkEdit/draftCount} ? ${purchaseOrders>/bulkEdit/draftCount} + ' unsaved change' + (${purchaseOrders>/bulkEdit/draftCount} > 1 ? 's' : '') : 'No unsaved changes' }"
-                                    state="{= ${purchaseOrders>/bulkEdit/draftCount} ? 'Warning' : 'Success' }"
-                                    icon="{= ${purchaseOrders>/bulkEdit/draftCount} ? 'sap-icon://pending' : 'sap-icon://accept' }" />
-                            </HBox>
-                        </HBox>
-
-                        <MessageStrip
-                            visible="{= ${purchaseOrders>/bulkEdit/selectedCount} > 1 }"
-                            text="Several purchase orders are selected, so loading may take a little longer."
-                            type="Information"
-                            showIcon="true"
-                            class="sapUiSmallMarginBottom" />
-
-                        <MessageStrip
-                            visible="{= ${purchaseOrders>/bulkEdit/draftCount} === 0 &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }"
-                            text="No edits yet. Changed fields will be highlighted so you can review them before saving."
-                            type="Information"
-                            showIcon="true"
-                            class="sapUiSmallMarginBottom" />
-
-                        <MessageStrip
-                            visible="{= ${purchaseOrders>/bulkEdit/draftCount} > 0 }"
-                            text="{= ${purchaseOrders>/bulkEdit/draftCount} + ' unsaved change' + (${purchaseOrders>/bulkEdit/draftCount} > 1 ? 's are' : ' is') + ' ready to review.' }"
-                            type="Warning"
-                            showIcon="true"
-                            class="sapUiSmallMarginBottom" />
-
-                        <ScrollContainer width="100%" height="34rem" vertical="true">
-                            <List
-                                items="{purchaseOrders>/bulkEdit/editorRows}"
-                                showSeparators="None"
-                                class="purchaseOrderBulkEditEditorList">
-                                <items>
-                                    <CustomListItem class="purchaseOrderBulkEditEditorItem">
-                                        <VBox class="purchaseOrderEditorCard">
-                                            <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="purchaseOrderEditorHeader sapUiSmallMarginBottom">
-                                                <VBox class="purchaseOrderEditorHeaderCopy">
-                                                    <ObjectIdentifier
-                                                        title="{purchaseOrders>PurchaseOrder}"
-                                                        text="{= 'Supplier ' + ${purchaseOrders>Supplier} + ' · Company Code ' + ${purchaseOrders>CompanyCode} }" />
-                                                    <Text
-                                                        text="{= 'Document Type ' + ${purchaseOrders>PurchaseOrderType} + ' · Purchasing Organization ' + ${purchaseOrders>PurchasingOrganization} + ' · Purchasing Group ' + ${purchaseOrders>PurchasingGroup} }"
-                                                        class="uploadPageSub" />
-                                                </VBox>
-                                                <HBox wrap="Wrap" class="historyStatusRow">
-                                                    <ObjectStatus
-                                                        text="{= 'Created By ' + ${purchaseOrders>CreatedByUser} }"
-                                                        state="Information"
-                                                        icon="sap-icon://employee" />
-                                                    <ObjectStatus
-                                                        text="{= 'Last Changed ' + ${purchaseOrders>LastChangeDateTime} }"
-                                                        state="Information"
-                                                        icon="sap-icon://history" />
-                                                    <ObjectStatus
-                                                        text="{parts:[{path:'purchaseOrders>PurchaseOrder'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.draftStatusTextForRow'}"
-                                                        state="{parts:[{path:'purchaseOrders>PurchaseOrder'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.draftStatusStateForRow'}"
-                                                        icon="sap-icon://pending" />
-                                                </HBox>
-                                            </HBox>
-
-                                            <VBox class="purchaseOrderSectionTabsWrap sapUiSmallMarginTop">
-                                                <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="End" class="purchaseOrderSectionTabsToolbar sapUiSmallMarginBottom">
-                                                    <SearchField
-                                                        width="18rem"
-                                                        value="{purchaseOrders>fieldSearchQuery}"
-                                                        liveChange=".onEditorFieldSearch"
-                                                        search=".onEditorFieldSearch"
-                                                        placeholder="Filter fields by name or current value" />
-                                                    <Text
-                                                        text="Use the tabs to choose a section, then filter to reach the field faster."
-                                                        class="uploadFileMeta" />
-                                                </HBox>
-
-                                                <IconTabBar
-                                                    expandable="false"
-                                                    selectedKey="{purchaseOrders>selectedSectionKey}"
-                                                    select=".onEditorSectionChange"
-                                                    items="{purchaseOrders>sections}"
-                                                    class="purchaseOrderSectionTabs">
-                                                    <items>
-                                                        <IconTabFilter
-                                                            key="{purchaseOrders>key}"
-                                                            text="{= ${purchaseOrders>title} + ' (' + ${purchaseOrders>count} + ')' }">
-                                                            <VBox>
-                                                                <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="purchaseOrderSectionSummary sapUiSmallMarginBottom">
-                                                                    <VBox>
-                                                                        <Title text="{purchaseOrders>title}" level="H5" />
-                                                                        <Text
-                                                                            text="{= ${purchaseOrders>filteredRecordCount} + ' matching record' + (${purchaseOrders>filteredRecordCount} !== 1 ? 's' : '') }"
-                                                                            class="uploadFileMeta" />
-                                                                    </VBox>
-                                                                </HBox>
-
-                                                                <List items="{purchaseOrders>records}" class="purchaseOrderBulkEditEditorList">
-                                                                    <items>
-                                                                        <CustomListItem class="purchaseOrderBulkEditEditorItem" visible="{purchaseOrders>visible}">
-                                                                            <VBox class="purchaseOrderEditorSubCard">
-                                                                                <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMarginBottom">
-                                                                                    <VBox>
-                                                                                        <Title text="{purchaseOrders>title}" level="H5" />
-                                                                                        <Text text="{purchaseOrders>subtitle}" class="uploadFileMeta" />
-                                                                                    </VBox>
-                                                                                    <HBox wrap="Wrap" class="historyStatusRow">
-                                                                                        <ObjectStatus
-                                                                                            text="{= ${purchaseOrders>visibleFieldCount} + ' matching field' + (${purchaseOrders>visibleFieldCount} !== 1 ? 's' : '') }"
-                                                                                            state="Information"
-                                                                                            icon="sap-icon://table-view" />
-                                                                                        <ObjectStatus
-                                                                                            text="{parts:[{path:'purchaseOrders>recordId'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.draftStatusTextForRecord'}"
-                                                                                            state="{parts:[{path:'purchaseOrders>recordId'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.draftStatusStateForRecord'}"
-                                                                                            icon="sap-icon://edit" />
-                                                                                    </HBox>
-                                                                                </HBox>
-                                                                                <Table
-                                                                                    items="{purchaseOrders>fields}"
-                                                                                    growing="true"
-                                                                                    growingThreshold="100"
-                                                                                    width="100%"
-                                                                                    class="purchaseOrderFieldTable"
-                                                                                    noDataText="No fields are available to update here.">
-                                                                                    <columns>
-                                                                                        <Column width="22rem">
-                                                                                            <Text text="Field" />
-                                                                                        </Column>
-                                                                                        <Column>
-                                                                                            <Text text="New Value" />
-                                                                                        </Column>
-                                                                                    </columns>
-                                                                                    <items>
-                                                                                        <ColumnListItem
-                                                                                            vAlign="Middle"
-                                                                                            visible="{purchaseOrders>visible}"
-                                                                                            highlight="{parts:[{path:'purchaseOrders>recordId'},{path:'purchaseOrders>property'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.fieldRowHighlightForDraft'}">
-                                                                                            <cells>
-                                                                                                <VBox>
-                                                                                                    <Text text="{purchaseOrders>label}" />
-                                                                                                    <Text text="{= 'Current value: ' + ${purchaseOrders>currentValueText} }" class="uploadFileMeta" />
-                                                                                                </VBox>
-                                                                                                <VBox>
-                                                                                                    <Select
-                                                                                                        width="100%"
-                                                                                                        selectedKey="{purchaseOrders>value}"
-                                                                                                        change=".onInlineSelectChange"
-                                                                                                        forceSelection="false"
-                                                                                                        valueState="{parts:[{path:'purchaseOrders>recordId'},{path:'purchaseOrders>property'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.fieldValueStateForDraft'}"
-                                                                                                        valueStateText="{parts:[{path:'purchaseOrders>recordId'},{path:'purchaseOrders>property'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.fieldValueStateTextForDraft'}"
-                                                                                                        visible="{= ${purchaseOrders>type} === 'select' }"
-                                                                                                        items="{purchaseOrders>options}">
-                                                                                                        <items>
-                                                                                                            <core:Item key="{purchaseOrders>key}" text="{purchaseOrders>text}" />
-                                                                                                        </items>
-                                                                                                    </Select>
-                                                                                                    <Input
-                                                                                                        width="100%"
-                                                                                                        value="{purchaseOrders>value}"
-                                                                                                        liveChange=".onInlineTextChange"
-                                                                                                        valueState="{parts:[{path:'purchaseOrders>recordId'},{path:'purchaseOrders>property'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.fieldValueStateForDraft'}"
-                                                                                                        valueStateText="{parts:[{path:'purchaseOrders>recordId'},{path:'purchaseOrders>property'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.fieldValueStateTextForDraft'}"
-                                                                                                        visible="{= ${purchaseOrders>type} === 'text' }" />
-                                                                                                    <DatePicker
-                                                                                                        width="100%"
-                                                                                                        value="{purchaseOrders>value}"
-                                                                                                        change=".onInlineDateChange"
-                                                                                                        valueFormat="yyyy-MM-dd"
-                                                                                                        displayFormat="yyyy-MM-dd"
-                                                                                                        valueState="{parts:[{path:'purchaseOrders>recordId'},{path:'purchaseOrders>property'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.fieldValueStateForDraft'}"
-                                                                                                        valueStateText="{parts:[{path:'purchaseOrders>recordId'},{path:'purchaseOrders>property'},{path:'purchaseOrders>/bulkEdit/rowDrafts'}],formatter:'.fieldValueStateTextForDraft'}"
-                                                                                                        visible="{= ${purchaseOrders>type} === 'date' }" />
-                                                                                                    <CheckBox
-                                                                                                        selected="{parts:[{path:'purchaseOrders>value'},{path:'purchaseOrders>type'}],formatter:'.coerceBooleanFieldValue'}"
-                                                                                                        select=".onInlineBooleanSelect"
-                                                                                                        visible="{= ${purchaseOrders>type} === 'boolean' }" />
-                                                                                                </VBox>
-                                                                                            </cells>
-                                                                                        </ColumnListItem>
-                                                                                    </items>
-                                                                                </Table>
-                                                                            </VBox>
-                                                                        </CustomListItem>
-                                                                    </items>
-                                                                </List>
-                                                            </VBox>
-                                                        </IconTabFilter>
-                                                    </items>
-                                                </IconTabBar>
-                                            </VBox>
-                                        </VBox>
-                                    </CustomListItem>
-                                </items>
-                            </List>
-                        </ScrollContainer>
-                    </VBox>
-                </content>
-                <buttons>
-                    <Button
-                        text="Close"
-                        type="Transparent"
-                        press=".onCloseBulkEditDialog"
-                        enabled="{= !${purchaseOrders>/bulkEdit/saving} }" />
-                    <Button
-                        text="Save Changes"
-                        type="Emphasized"
-                        press=".onApplyBulkEdit"
-                        enabled="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; ${purchaseOrders>/bulkEdit/draftCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
-                </buttons>
-            </Dialog>
         </content>
     </Page>
 </mvc:View>

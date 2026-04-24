@@ -1,6 +1,9 @@
 sap.ui.define([], function () {
     "use strict";
 
+    // Builds the upload preview model consumed by UploadPage. The preview is
+    // rendered as HTML tables so every uploaded sheet can display dynamic
+    // columns without creating XML table columns at runtime.
     function _escapeHtml(vValue) {
         return String(vValue === undefined || vValue === null ? "" : vValue)
             .replace(/&/g, "&amp;")
@@ -10,6 +13,8 @@ sap.ui.define([], function () {
     }
 
     function _pickColumns(aRows) {
+        // Internal parser fields start with "__" and should not appear in the
+        // preview table shown to business users.
         return Object.keys(aRows[0] || {}).filter(function (sKey) {
             return sKey !== "__source" && sKey.indexOf("__") !== 0;
         });
@@ -28,6 +33,8 @@ sap.ui.define([], function () {
     }
 
     function _filterRows(aRows, aColumns, sQuery, sFilterKey) {
+        // Preview search can target all visible columns or one selected column
+        // inside a specific sheet tab.
         var sNormalizedQuery = String(sQuery || "").toLowerCase().trim();
         var aTargetColumns = sFilterKey && sFilterKey !== "__all" ? [sFilterKey] : aColumns;
 
@@ -45,6 +52,8 @@ sap.ui.define([], function () {
     }
 
     function _buildPreviewHtml(aColumns, aRows) {
+        // Values are escaped before concatenating HTML because uploaded
+        // spreadsheet content is user-controlled.
         var aHtml = ['<div class="uploadPreviewHtmlWrap"><table class="uploadPreviewHtmlTable"><thead><tr>'];
 
         aHtml.push('<th class="uploadPreviewIndexCol">#</th>');
@@ -132,6 +141,8 @@ sap.ui.define([], function () {
     }
 
     function buildTemplatePreview(oPayload, oSheetMap, oValidation) {
+        // Template previews keep one tab per non-empty workbook sheet. Notes make
+        // the CREATE/UPDATE grouping rules visible before import.
         var aTabs = Object.keys(oSheetMap).reduce(function (aAccumulator, sSheetName) {
             var oSheetMeta = oSheetMap[sSheetName];
             var aRows = oPayload[oSheetMeta.key] || [];

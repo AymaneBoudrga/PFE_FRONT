@@ -1,3 +1,6 @@
+// QUnit bootstrap for OPA integration tests. It loads the UI5 test shims,
+// disables automatic startup until dependencies are ready, then starts the
+// purchase order smoke journey.
 sap.ui.loader.config({
     shim: {
         "sap/ui/qunit/qunit-junit": {

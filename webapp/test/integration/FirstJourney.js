@@ -4,6 +4,9 @@ sap.ui.define([
 ], function (opaTest, runner) {
     "use strict";
 
+    // Smoke-test journey for the generated Fiori elements purchase order pages.
+    // It starts the FLP sandbox, verifies that the list report is available,
+    // navigates to the first purchase order object page, then tears the app down.
     function journey() {
         QUnit.module("First journey");
 

@@ -5,6 +5,9 @@ sap.ui.define([
 ], function (Controller, History, HistoryFormatter) {
     "use strict";
 
+    // Shows one upload-history session. The route carries a synthetic sessionKey;
+    // the controller finds the source row and lets HistoryFormatter reconstruct
+    // all related result/change entries for the same backend session/result.
     return Controller.extend("com.universap.po.purchaseorderpfe.controller.HistoryDetailPage", {
 
         onInit: function () {
@@ -16,6 +19,8 @@ sap.ui.define([
         },
 
         _onRouteMatched: function (oEvent) {
+            // rawSessions is preferred because the list can be searched/filtered
+            // while detail still needs the complete set of backend rows.
             var sSessionKey = oEvent.getParameter("arguments").sessionKey;
             var aRawSessions = this._model().getProperty("/rawSessions") || this._model().getProperty("/sessions") || [];
             var oSourceSession = aRawSessions.find(function (oSession) {
@@ -43,6 +48,8 @@ sap.ui.define([
         },
 
         onOpenPurchaseOrder: function () {
+            // Use the backend-created PO when available; otherwise fall back to
+            // the uploaded PO input for update/error sessions.
             var oSelectedSession = this._model().getProperty("/selectedSession");
             var sPurchaseOrderId = oSelectedSession && (oSelectedSession.purchaseOrderResult || oSelectedSession.purchaseOrderInput);
 

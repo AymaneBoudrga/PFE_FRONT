@@ -7,6 +7,9 @@ sap.ui.define([
 ], function (Controller, Filter, FilterOperator, History, UploadService) {
     "use strict";
 
+    // Lists previous upload backend results. The controller stores both raw
+    // sessions and filtered sessions because HistoryDetailPage needs the raw
+    // backend records to rebuild grouped change details.
     return Controller.extend("com.universap.po.purchaseorderpfe.controller.HistoryPage", {
 
         onInit: function () {
@@ -22,6 +25,9 @@ sap.ui.define([
         },
 
         _loadHistory: function () {
+            // UploadService.fetchHistory normalizes backend rows into session
+            // summaries; this method only maps those summaries into the shared
+            // history model used by the list and detail routes.
             var oModel = this._model();
 
             oModel.setData({
@@ -61,6 +67,8 @@ sap.ui.define([
         },
 
         onSearch: function (oEvent) {
+            // Search is client-side across the displayed session columns so users
+            // can quickly locate a run by file, user, PO, action, or message.
             var sValue = (oEvent.getParameter("newValue") || "").trim();
             var oBinding = this.byId("historyTable").getBinding("items");
             var aFields = [

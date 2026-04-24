@@ -24,6 +24,7 @@
             </Bar>
         </customHeader>
         <content>
+            <!-- History list binds to the shared history model loaded from UploadService.fetchHistory. -->
             <VBox class="sapUiResponsiveContentPadding historyPageContent">
                 <HBox
                     wrap="Wrap"
@@ -47,6 +48,7 @@
                     showIcon="true"
                     class="sapUiSmallMarginBottom" />
 
+                <!-- Search filters displayed sessions client-side; rawSessions stays intact for the detail page. -->
                 <SearchField
                     width="100%"
                     liveChange=".onSearch"

@@ -2,5 +2,8 @@
     xmlns:mvc="sap.ui.core.mvc"
     xmlns="sap.m"
     displayBlock="true">
+    <!-- Root navigation container. Component routing injects Upload, History,
+         History Detail, Purchase Order List, and Purchase Order Detail pages
+         into this App control through the rootApp aggregation. -->
     <App id="rootApp" />
 </mvc:View>

@@ -1,3 +1,5 @@
+// UI5 test-suite entry file. The runner discovers this global suite function
+// and adds the OPA integration page as the executable test page.
 window.suite = function() {
     'use strict';
 

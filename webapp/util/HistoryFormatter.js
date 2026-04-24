@@ -1,6 +1,9 @@
 sap.ui.define([], function () {
     "use strict";
 
+    // Normalizes upload-history rows returned by the backend. The backend can
+    // send changes as JSON arrays, message text, or before/after fields, so this
+    // utility canonicalizes them for HistoryPage and HistoryDetailPage.
     var CHANGE_FIELD_LABELS = {
         supplier: "Supplier",
         purchasinggroup: "Purchasing Group",
@@ -25,6 +28,8 @@ sap.ui.define([], function () {
     };
 
     function parseTimestamp(sTimestamp) {
+        // ABAP timestamps can arrive as YYYYMMDDhhmmss.mmm, while other rows may
+        // already look like browser-readable dates. Support both for sorting.
         var oMatch;
         var sNormalized;
         var oParsed;
@@ -126,6 +131,8 @@ sap.ui.define([], function () {
     }
 
     function _normalizeFieldLabel(sField) {
+        // Known technical fields get business labels. Unknown names fall back to
+        // a readable split of camelCase/snake_case text.
         var sCanonical = _canonicalize(sField);
 
         if (!sCanonical) {
@@ -207,6 +214,8 @@ sap.ui.define([], function () {
     }
 
     function _isFalseChange(sField, vFromValue, vToValue) {
+        // Some backend logs repeat unchanged values as field changes. Suppress
+        // those so the UI only shows meaningful before/after differences.
         var sFieldCanonical = _canonicalize(sField);
         var sFromNorm = _normalizeValueForCompare(vFromValue);
         var sToNorm = _normalizeValueForCompare(vToValue);
@@ -320,6 +329,8 @@ sap.ui.define([], function () {
     }
 
     function _extractChangesFromMessage(sMessage, oRecord) {
+        // Older result messages embed text like "X changed from A to B". Extract
+        // those changes when structured change arrays are not available.
         var oRegex = /([A-Za-z0-9_ ]+?)\s+changed\s+from\s+(.+?)\s+to\s+(.+?)(?:[.;]|$)/gi;
         var oMatch;
         var aMatches = [];
@@ -402,6 +413,8 @@ sap.ui.define([], function () {
     }
 
     function normalizeHistoryRecord(oRecord) {
+        // Produce the stable row shape used by both history views, independent
+        // of backend casing/naming variants.
         var bSuccess = oRecord.success === "X"
             || oRecord.success === true
             || oRecord.success === "true";
@@ -465,6 +478,8 @@ sap.ui.define([], function () {
     }
 
     function buildSessionHistory(aRecords, sCurrentSessionId, sCurrentResultNo) {
+        // A detail page combines rows that share the same backend session/result
+        // identifiers so all changes from one import are visible together.
         var aRows = normalizeHistoryRecordsForSession(aRecords, sCurrentSessionId, sCurrentResultNo);
         var oPrimaryRow;
         var aMergedEntries;

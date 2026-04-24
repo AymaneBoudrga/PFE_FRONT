@@ -4,6 +4,9 @@ sap.ui.define([
 ], function (PreviewModelBuilder, HistoryFormatter) {
     "use strict";
 
+    // Handles the full upload pipeline: parse CSV/XLSX, normalize template rows,
+    // validate CREATE/UPDATE grouping rules, call the ABAP HTTP endpoint, and
+    // return UI-ready result/history structures.
     var DEFAULT_SERVICE_BASE_URL = "/sap/bc/http/sap/ZHTTPS_PO_UPLOAD";
     var SERVICE_CONFIG = {
         baseUrl: "",
@@ -15,6 +18,8 @@ sap.ui.define([
     var TEMPLATE_FILENAME = "PO_Upload_Template Final.xlsx";
     var TEMPLATE_PATH = "assets/Template/PO_Upload_Template Final.xlsx";
 
+    // The official workbook template uses these exact sheet names. Each entry
+    // maps a sheet to the payload array expected by the backend.
     var SHEET_CONFIG = {
         "1 - PurchaseOrder": {
             key: "headers",
@@ -182,6 +187,8 @@ sap.ui.define([
     }
 
     function _loadXlsxLibrary() {
+        // The app loads xlsx only when an Excel file or export requires it,
+        // trying multiple CDNs before failing back to a user-facing error.
         return new Promise(function (resolve, reject) {
             if (window.XLSX) {
                 resolve(window.XLSX);
@@ -299,6 +306,8 @@ sap.ui.define([
     }
 
     function _parseCsv(sText) {
+        // CSV is treated as a generic header-only upload. It still receives
+        // source metadata so failed rows can be traced back to line numbers.
         var aLines = sText.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
         var aHeaders;
 
@@ -390,6 +399,8 @@ sap.ui.define([
     }
 
     function _readTemplateSheetRows(XLSX, oSheet, sSheetName) {
+        // The template keeps API headers on row 4 and user labels on row 5, with
+        // data starting at row 8. Prefer API headers and fall back to labels.
         var aRaw = XLSX.utils.sheet_to_json(oSheet, {
             header: 1,
             defval: "",
@@ -442,6 +453,8 @@ sap.ui.define([
     }
 
     function _parseExcel(oFile) {
+        // Excel files are either recognized templates or generic single-sheet
+        // uploads. Template mode preserves all configured sheets separately.
         return _loadXlsxLibrary().then(function (XLSX) {
             return _readFileAsArrayBuffer(oFile).then(function (oBuffer) {
                 var oWorkbook = XLSX.read(new Uint8Array(oBuffer), {
@@ -541,6 +554,8 @@ sap.ui.define([
     }
 
     function buildRequestHeaders(oOptions) {
+        // X-Filename lets backend logs and history rows refer back to the file
+        // displayed in UploadPage.
         var oHeaders = {
             "Content-Type": "application/json"
         };
@@ -726,6 +741,8 @@ sap.ui.define([
     }
 
     function _normalizeTemplateRow(oRow, oSheetConfig) {
+        // Normalize each workbook row while preserving source sheet/line/item
+        // diagnostics for validation messages and failed-row export.
         return Object.keys(oRow).reduce(function (oNormalized, sKey) {
             if (sKey === "__source") {
                 return oNormalized;
@@ -895,6 +912,8 @@ sap.ui.define([
     }
 
     function _buildValidationSummary(oTemplateRowsByKey) {
+        // Validate grouping before upload. CREATE rows must group by ID, UPDATE
+        // rows by Purchase Order; child rows need a matching header/item context.
         var oIndex = _indexTemplateRows(oTemplateRowsByKey);
         var iErrorCount = 0;
         var iWarningCount = 0;
@@ -958,6 +977,8 @@ sap.ui.define([
     }
 
     function _mapHeaderRow(oRow) {
+        // Map friendly template column names into the snake_case request contract
+        // consumed by the ABAP HTTP endpoint.
         return _mergeAdditionalPayloadFields({
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
@@ -1068,6 +1089,8 @@ sap.ui.define([
     }
 
     function _parseTemplatePayload(oTemplateRowsByKey) {
+        // Convert parsed workbook sheets into normalized rows, validation
+        // details, and the flat backend payload arrays.
         var oNormalizedRowsByKey = {};
         var oConfigByKey = Object.keys(SHEET_CONFIG).reduce(function (oMap, sSheetName) {
             oMap[SHEET_CONFIG[sSheetName].key] = SHEET_CONFIG[sSheetName];
@@ -1106,6 +1129,8 @@ sap.ui.define([
     }
 
     function parseFile(oFile) {
+        // Public parse entry point used by UploadPage. It returns the backend
+        // payload and the preview model from the same normalized row set.
         var sExtension = _validateExtension(oFile.name);
 
         if (sExtension === "csv") {
@@ -1160,6 +1185,8 @@ sap.ui.define([
     }
 
     function uploadPurchaseOrders(oPayload, sFileName) {
+        // Public upload entry point. It posts the already-previewed payload and
+        // normalizes backend row results for display/export/navigation.
         var oRequestBody;
 
         if (!(oPayload.headers || []).length) {
@@ -1203,6 +1230,8 @@ sap.ui.define([
     }
 
     function exportFailedRowsAsTemplate(oFile, oPayload, aFailedRows, sOriginalFileName) {
+        // Rebuild a workbook containing only failed source rows, grouped back
+        // into the original template sheet structure.
         var oFailureLookup = (aFailedRows || []).reduce(function (oLookup, oRow) {
             if (oRow.sourceSheet && oRow.sourceLine) {
                 oLookup[oRow.sourceSheet + "::" + oRow.sourceLine] = true;
