@@ -618,6 +618,7 @@ sap.ui.define([
                 UploadService.uploadPurchaseOrders(that._parsedPayload, that._selectedFile.name)
                     .then(function (oResult) {
                         that._showResults(oResult);
+                        UploadService.appendUploadHistory(oResult, that._selectedFile.name);
                         MessageToast.show("Import completed.");
                     })
                     .catch(function (oError) {

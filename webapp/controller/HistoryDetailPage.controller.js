@@ -35,6 +35,14 @@ sap.ui.define([
                     oSourceSession.sessionId,
                     oSourceSession.resultNo
                 ) || HistoryFormatter.normalizeHistoryRecord(oSourceSession);
+
+                if ((!oSelectedSession.changeEntries || !oSelectedSession.changeEntries.length) &&
+                    oSourceSession.changeEntries &&
+                    oSourceSession.changeEntries.length) {
+                    oSelectedSession.changeEntries = oSourceSession.changeEntries;
+                    oSelectedSession.changeCount = oSourceSession.changeEntries.length;
+                    oSelectedSession.changeSummary = oSourceSession.changeEntries.length + " field changes captured";
+                }
             }
 
             this._model().setProperty("/selectedSession", oSelectedSession);

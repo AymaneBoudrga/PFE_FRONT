@@ -53,6 +53,21 @@ sap.ui.define([], function () {
             );
         }
 
+        oMatch = String(sTimestamp).match(
+            /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:[,.](\d+))?Z?$/
+        );
+        if (oMatch) {
+            return new Date(
+                Number(oMatch[1]),
+                Number(oMatch[2]) - 1,
+                Number(oMatch[3]),
+                Number(oMatch[4]),
+                Number(oMatch[5]),
+                Number(oMatch[6]),
+                Number((oMatch[7] || "0").slice(0, 3).padEnd(3, "0"))
+            );
+        }
+
         sNormalized = String(sTimestamp).replace(",", ".");
         oParsed = new Date(sNormalized);
         return isNaN(oParsed.getTime()) ? null : oParsed;
@@ -97,11 +112,29 @@ sap.ui.define([], function () {
     function _getValueByVariants(oSource, aKeys) {
         var i;
         var sKey;
+        var sCanonicalKey;
+        var aSourceKeys;
 
         for (i = 0; i < aKeys.length; i++) {
             sKey = aKeys[i];
             if (oSource && oSource[sKey] !== undefined && oSource[sKey] !== null) {
                 return oSource[sKey];
+            }
+        }
+
+        if (!oSource || typeof oSource !== "object") {
+            return undefined;
+        }
+
+        aSourceKeys = Object.keys(oSource);
+        for (i = 0; i < aKeys.length; i++) {
+            sCanonicalKey = _canonicalize(aKeys[i]);
+            var sMatchedKey = aSourceKeys.find(function (sSourceKey) {
+                return _canonicalize(sSourceKey) === sCanonicalKey;
+            });
+
+            if (sMatchedKey && oSource[sMatchedKey] !== undefined && oSource[sMatchedKey] !== null) {
+                return oSource[sMatchedKey];
             }
         }
 
@@ -193,6 +226,24 @@ sap.ui.define([], function () {
 
     function _coerceChangeArray(vValue) {
         var vParsed = _safeParseJson(vValue);
+        var vSource;
+        var aArrayKeys = [
+            "items",
+            "changes",
+            "changeDetails",
+            "changedetails",
+            "change_details",
+            "changedFields",
+            "changedfields",
+            "changed_fields",
+            "details",
+            "delta",
+            "deltas",
+            "changeEntries",
+            "changeentries",
+            "change_entries"
+        ];
+        var i;
 
         if (Array.isArray(vValue)) {
             return vValue;
@@ -202,12 +253,35 @@ sap.ui.define([], function () {
             return vParsed;
         }
 
-        if (vValue && typeof vValue === "object" && Array.isArray(vValue.items)) {
-            return vValue.items;
+        for (i = 0; i < aArrayKeys.length; i++) {
+            if (vValue && typeof vValue === "object" && Array.isArray(vValue[aArrayKeys[i]])) {
+                return vValue[aArrayKeys[i]];
+            }
         }
 
-        if (vParsed && typeof vParsed === "object" && Array.isArray(vParsed.items)) {
-            return vParsed.items;
+        for (i = 0; i < aArrayKeys.length; i++) {
+            if (vParsed && typeof vParsed === "object" && Array.isArray(vParsed[aArrayKeys[i]])) {
+                return vParsed[aArrayKeys[i]];
+            }
+        }
+
+        vSource = vParsed || vValue;
+
+        if (vSource && typeof vSource === "object") {
+            return Object.keys(vSource).map(function (sKey) {
+                var vEntry = vSource[sKey];
+
+                if (vEntry && typeof vEntry === "object" && !Array.isArray(vEntry)) {
+                    return Object.assign({}, vEntry, {
+                        field: vEntry.field || vEntry.fieldName || vEntry.property || sKey
+                    });
+                }
+
+                return {
+                    field: sKey,
+                    newValue: vEntry
+                };
+            });
         }
 
         return [];
@@ -235,8 +309,14 @@ sap.ui.define([], function () {
         var sFieldRaw = _getValueByVariants(oChange, [
             "field",
             "Field",
+            "fieldName",
+            "FieldName",
             "changedField",
+            "changed_field",
             "property",
+            "propertyName",
+            "PropertyName",
+            "path",
             "name"
         ]) || "";
         var sFieldCanonical = _canonicalize(sFieldRaw);
@@ -245,20 +325,41 @@ sap.ui.define([], function () {
             "oldvalue",
             "oldValue",
             "OldValue",
+            "old",
+            "Old",
             "from",
+            "From",
             "before",
+            "Before",
+            "beforeValue",
+            "BeforeValue",
             "previousValue",
-            "fromValue"
+            "previous",
+            "Previous",
+            "fromValue",
+            "FromValue",
+            "valueBefore"
         ]);
         var vToRaw = _getValueByVariants(oChange, [
             "new_value",
             "newvalue",
             "newValue",
             "NewValue",
+            "new",
+            "New",
             "to",
+            "To",
             "after",
+            "After",
+            "afterValue",
+            "AfterValue",
             "currentValue",
-            "toValue"
+            "current",
+            "Current",
+            "toValue",
+            "ToValue",
+            "valueAfter",
+            "value"
         ]);
         var sFieldLabel;
         var sUser;
@@ -402,13 +503,13 @@ sap.ui.define([], function () {
 
     function _extractChangeEntries(oRecord) {
         var aCandidates = []
-            .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["changes"])))
-            .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["changeDetails"])))
-            .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["changedFields"])))
+            .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["changes", "Changes"])))
+            .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["changeDetails", "changedetails", "change_details", "ChangeDetails"])))
+            .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["changedFields", "changedfields", "changed_fields", "ChangedFields"])))
             .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["details"])))
             .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["delta"])))
             .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["deltas"])))
-            .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["changeEntries"])));
+            .concat(_coerceChangeArray(_getValueByVariants(oRecord, ["changeEntries", "changeentries", "change_entries", "ChangeEntries"])));
 
         if (aCandidates.length) {
             return _dedupeChangeEntries(aCandidates.map(function (oChange, iIndex) {
@@ -498,6 +599,10 @@ sap.ui.define([], function () {
         var aRows = normalizeHistoryRecordsForSession(aRecords, sCurrentSessionId, sCurrentResultNo);
         var oPrimaryRow;
         var aMergedEntries;
+
+        if (!aRows.length && sCurrentSessionId !== undefined && sCurrentSessionId !== null && sCurrentSessionId !== "") {
+            aRows = normalizeHistoryRecordsForSession(aRecords, sCurrentSessionId, "");
+        }
 
         if (!aRows.length) {
             return null;

@@ -15,8 +15,8 @@ sap.ui.define([
         basicAuthUser: "",
         basicAuthPassword: ""
     };
-    var TEMPLATE_FILENAME = "PO_Upload_Template Final.xlsx";
-    var TEMPLATE_PATH = "assets/Template/PO_Upload_Template Final.xlsx";
+    var TEMPLATE_FILENAME = "PO_UPLOAD_TEMPLATE.xlsx";
+    var TEMPLATE_PATH = "assets/Template/PO_UPLOAD_TEMPLATE.xlsx";
     var BULK_HISTORY_STORAGE_KEY = "universap-po-bulk-edit-history";
     var LANGUAGE_CODE_ALIASES = {
         "1": "EN",
@@ -811,8 +811,82 @@ sap.ui.define([
             sourceField: oResult.sourceField || oResult.source_field || "",
             sourceSheet: sSourceSheet,
             sourceLine: sSourceLine,
-            sourceItem: sSourceItem
+            sourceItem: sSourceItem,
+            changes: oResult.changes || oResult.Changes || "",
+            changeDetails: oResult.changeDetails || oResult.changedetails || oResult.change_details || oResult.ChangeDetails || "",
+            changedFields: oResult.changedFields || oResult.changedfields || oResult.changed_fields || oResult.ChangedFields || "",
+            changeEntries: oResult.changeEntries || oResult.changeentries || oResult.change_entries || oResult.ChangeEntries || ""
         };
+    }
+
+    function _containsHistoryPersistenceWarning(vValue) {
+        var sText;
+
+        try {
+            sText = typeof vValue === "string" ? vValue : JSON.stringify(vValue || {});
+        } catch (oError) {
+            sText = String(vValue || "");
+        }
+
+        return /History persistence warning|CX_SY_OPEN_SQL_DB/i.test(sText);
+    }
+
+    function _parseJsonObjectFromText(sText) {
+        var sRaw = String(sText || "").trim();
+        var iStart;
+        var iEnd;
+
+        if (!sRaw) {
+            return null;
+        }
+
+        try {
+            return JSON.parse(sRaw);
+        } catch (oError) {
+            iStart = sRaw.indexOf("{");
+            iEnd = sRaw.lastIndexOf("}");
+
+            if (iStart === -1 || iEnd <= iStart) {
+                return null;
+            }
+
+            try {
+                return JSON.parse(sRaw.slice(iStart, iEnd + 1));
+            } catch (oNestedError) {
+                return null;
+            }
+        }
+    }
+
+    function _cleanHistoryMessage(sMessage) {
+        return String(sMessage || "")
+            .replace(/\s*\[SAP code:[^\]]+\]/gi, "")
+            .replace(/\s*\[Target:[^\]]+\]/gi, "")
+            .replace(/\s*History persistence warning:.*$/i, "")
+            .trim();
+    }
+
+    function _getReadableHistoryMessage(oRow) {
+        var sDirect = oRow.userMessage || oRow.user_message || "";
+        var sRaw = oRow.message || oRow.technicalMessage || "";
+        var oParsed = _parseJsonObjectFromText(sRaw);
+        var sParsedMessage = (
+            oParsed &&
+            oParsed.error &&
+            oParsed.error.message
+        ) || (
+            oParsed &&
+            oParsed.error &&
+            oParsed.error.details &&
+            oParsed.error.details[0] &&
+            oParsed.error.details[0].message
+        ) || "";
+
+        if (sDirect && sParsedMessage && /faulty account assignments|\[SAP code:|\[Target:|History persistence warning:/i.test(sDirect)) {
+            return sParsedMessage;
+        }
+
+        return _cleanHistoryMessage(sDirect || sParsedMessage || sRaw || "Upload failed.");
     }
 
     function _extractIdFromPoRef(sPoRef) {
@@ -1429,12 +1503,14 @@ sap.ui.define([
         })
             .then(function (oRequestResult) {
                 var oData = oRequestResult.data || {};
+                var aResults = (oData.results || []).map(_normalizeBackendResult);
 
                 return {
-                    totalProcessed: oData.totalProcessed || (oData.results || []).length,
+                    totalProcessed: oData.totalProcessed || aResults.length,
                     totalSuccess: oData.totalSuccess || 0,
                     totalErrors: oData.totalErrors || 0,
-                    results: (oData.results || []).map(_normalizeBackendResult)
+                    results: aResults,
+                    historyPersistenceWarning: _containsHistoryPersistenceWarning(oData)
                 };
             })
             .catch(function (oError) {
@@ -1557,6 +1633,62 @@ sap.ui.define([
         }
     }
 
+    function appendUploadHistory(oUploadResult, sFileName) {
+        var aRecords = readLocalBulkEditHistory();
+        var sSessionId = (oUploadResult && oUploadResult.localHistorySessionId) || "local-upload-" + Date.now();
+        var sTimestamp = new Date().toISOString();
+        var aResults = (oUploadResult && oUploadResult.results) || [];
+
+        if (aRecords.some(function (oRecord) {
+            return oRecord && oRecord.sessionId === sSessionId;
+        })) {
+            return;
+        }
+
+        if (oUploadResult) {
+            oUploadResult.localHistorySessionId = sSessionId;
+        }
+
+        aResults.forEach(function (oRow, iIndex) {
+            var sMessage = _getReadableHistoryMessage(oRow);
+
+            aRecords.unshift({
+                sessionId: sSessionId,
+                resultNo: String(iIndex + 1),
+                timestamp: sTimestamp,
+                uploadedBy: "Current user",
+                fileName: sFileName || "",
+                totalProcessed: oUploadResult.totalProcessed || aResults.length,
+                totalSuccess: oUploadResult.totalSuccess || 0,
+                totalErrors: oUploadResult.totalErrors || 0,
+                purchaseOrderInput: oRow.poInput || "",
+                purchaseOrderResult: oRow.poCreated || "",
+                action: oRow.action || "",
+                success: !!oRow.success,
+                localHistoryKind: "uploadFallback",
+                userMessage: sMessage,
+                message: sMessage,
+                sourceEntity: oRow.sourceEntity || "",
+                sourceField: oRow.sourceField || "",
+                sourceSheet: oRow.sourceSheet || "",
+                sourceLine: oRow.sourceLine || "",
+                sourceItem: oRow.sourceItem || "",
+                changes: oRow.changes || "",
+                changeDetails: oRow.changeDetails || "",
+                changedFields: oRow.changedFields || "",
+                changeEntries: oRow.changeEntries || ""
+            });
+        });
+
+        aRecords = aRecords.slice(0, 100);
+
+        try {
+            window.localStorage.setItem(BULK_HISTORY_STORAGE_KEY, JSON.stringify(aRecords));
+        } catch (oError) {
+            // Local history fallback should not block the completed upload.
+        }
+    }
+
     function _normalizeHistorySessions(aSessions) {
         return (aSessions || []).map(HistoryFormatter.normalizeHistoryRecord).sort(function (oLeft, oRight) {
             return (oRight.timestampSort || 0) - (oLeft.timestampSort || 0);
@@ -1566,17 +1698,179 @@ sap.ui.define([
         });
     }
 
+    function _getHistoryRows(oData) {
+        var vRows;
+        var aKeys = [
+            "sessions",
+            "results",
+            "history",
+            "entries",
+            "value",
+            "d"
+        ];
+        var i;
+        var sKey;
+
+        function fnCanonical(sValue) {
+            return String(sValue || "").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+        }
+
+        function fnLooksLikeHistoryRows(aRows) {
+            var oFirst = aRows && aRows[0];
+
+            if (!Array.isArray(aRows)) {
+                return false;
+            }
+
+            if (!aRows.length) {
+                return false;
+            }
+
+            return !!(oFirst && typeof oFirst === "object" && Object.keys(oFirst).some(function (sRowKey) {
+                return [
+                    "sessionid",
+                    "resultno",
+                    "sessiontimestamp",
+                    "uploadedby",
+                    "filename",
+                    "purchaseorderinput",
+                    "purchaseorderresult",
+                    "changes"
+                ].indexOf(fnCanonical(sRowKey)) > -1;
+            }));
+        }
+
+        if (Array.isArray(oData)) {
+            return oData;
+        }
+
+        if (!oData || typeof oData !== "object") {
+            return [];
+        }
+
+        for (i = 0; i < aKeys.length; i++) {
+            sKey = Object.keys(oData).find(function (sCandidate) {
+                return sCandidate.toLowerCase() === aKeys[i];
+            });
+
+            if (!sKey) {
+                continue;
+            }
+
+            vRows = oData[sKey];
+
+            if (Array.isArray(vRows) && (!vRows.length || fnLooksLikeHistoryRows(vRows))) {
+                return vRows;
+            }
+
+            if (vRows && typeof vRows === "object") {
+                if (Array.isArray(vRows.results)) {
+                    return vRows.results;
+                }
+
+                vRows = _getHistoryRows(vRows);
+                if (vRows.length) {
+                    return vRows;
+                }
+            }
+        }
+
+        sKey = Object.keys(oData).find(function (sCandidate) {
+            return fnLooksLikeHistoryRows(oData[sCandidate]);
+        });
+
+        if (sKey) {
+            return oData[sKey];
+        }
+
+        for (i = 0; i < Object.keys(oData).length; i++) {
+            vRows = oData[Object.keys(oData)[i]];
+            if (vRows && typeof vRows === "object" && !Array.isArray(vRows)) {
+                vRows = _getHistoryRows(vRows);
+                if (vRows.length) {
+                    return vRows;
+                }
+            }
+        }
+
+        return [];
+    }
+
+    function _isLocalUploadFallback(oRow) {
+        return oRow && (
+            oRow.localHistoryKind === "uploadFallback" ||
+            String(oRow.sessionId || oRow.session_id || "").indexOf("local-upload-") === 0
+        );
+    }
+
+    function _historyMatchValue(oRow, aKeys) {
+        var i;
+        var vValue;
+
+        for (i = 0; i < aKeys.length; i++) {
+            vValue = oRow && oRow[aKeys[i]];
+
+            if (vValue !== undefined && vValue !== null && String(vValue).trim()) {
+                return String(vValue).trim();
+            }
+        }
+
+        return "";
+    }
+
+    function _historyIdentity(oRow) {
+        return [
+            _historyMatchValue(oRow, ["fileName", "filename", "file_name"]),
+            _historyMatchValue(oRow, ["action"]).toUpperCase(),
+            _historyMatchValue(oRow, ["purchaseOrderResult", "purchaseorderresult", "purchase_order_result"]),
+            _historyMatchValue(oRow, ["purchaseOrderInput", "purchaseorderinput", "purchase_order_input"])
+        ].join("|");
+    }
+
+    function _mergeBackendAndLocalHistory(aBackendRows, aLocalRows) {
+        var oBackendIdentities = (aBackendRows || []).reduce(function (oLookup, oRow) {
+            var sKey = _historyIdentity(oRow);
+
+            if (sKey.replace(/\|/g, "")) {
+                oLookup[sKey] = true;
+            }
+
+            return oLookup;
+        }, {});
+
+        return (aBackendRows || []).concat((aLocalRows || []).filter(function (oRow) {
+            if (!_isLocalUploadFallback(oRow)) {
+                return true;
+            }
+
+            return !oBackendIdentities[_historyIdentity(oRow)];
+        }));
+    }
+
     function fetchHistory() {
         return performJsonRequest(buildServiceUrl("history"), {
             method: "GET"
         }).then(function (oRequestResult) {
             var oData = oRequestResult.data || {};
+            var aBackendRows = _getHistoryRows(oData);
+            var aLocalRows = readLocalBulkEditHistory();
+
+            window.__lastHistoryFetch = {
+                backendRowCount: aBackendRows.length,
+                localRowCount: aLocalRows.length,
+                raw: oData
+            };
 
             return {
-                sessions: _normalizeHistorySessions((oData.sessions || []).concat(readLocalBulkEditHistory()))
+                sessions: _normalizeHistorySessions(_mergeBackendAndLocalHistory(aBackendRows, aLocalRows))
             };
         }).catch(function (oError) {
             var aLocalSessions = readLocalBulkEditHistory();
+
+            window.__lastHistoryFetch = {
+                error: oError && (oError.message || String(oError)),
+                localRowCount: aLocalSessions.length
+            };
 
             if (!aLocalSessions.length) {
                 throw oError;
@@ -1604,6 +1898,7 @@ sap.ui.define([
         uploadPurchaseOrders: uploadPurchaseOrders,
         fetchHistory: fetchHistory,
         appendBulkEditHistory: appendBulkEditHistory,
+        appendUploadHistory: appendUploadHistory,
         exportFailedRowsAsTemplate: exportFailedRowsAsTemplate,
         serviceConfig: SERVICE_CONFIG,
         setServiceConfig: setServiceConfig,

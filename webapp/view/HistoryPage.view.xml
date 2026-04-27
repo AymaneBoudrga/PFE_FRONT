@@ -59,7 +59,7 @@
                     id="historyTable"
                     growing="true"
                     growingScrollToLoad="false"
-                    growingThreshold="5"
+                    growingThreshold="25"
                     items="{history>/sessions}"
                     noDataText="{= ${history>/isLoading} ? 'Loading upload history...' : 'No upload history found yet.' }"
                     class="historyTable">
