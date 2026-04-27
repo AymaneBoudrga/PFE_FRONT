@@ -23,9 +23,10 @@ sap.ui.define([
             // while detail still needs the complete set of backend rows.
             var sSessionKey = oEvent.getParameter("arguments").sessionKey;
             var aRawSessions = this._model().getProperty("/rawSessions") || this._model().getProperty("/sessions") || [];
+            var oCurrentSelectedSession = this._model().getProperty("/selectedSession");
             var oSourceSession = aRawSessions.find(function (oSession) {
                 return oSession.sessionKey === sSessionKey;
-            }) || null;
+            }) || (oCurrentSelectedSession && oCurrentSelectedSession.sessionKey === sSessionKey ? oCurrentSelectedSession : null);
             var oSelectedSession = null;
 
             if (oSourceSession) {
@@ -33,7 +34,7 @@ sap.ui.define([
                     aRawSessions,
                     oSourceSession.sessionId,
                     oSourceSession.resultNo
-                );
+                ) || HistoryFormatter.normalizeHistoryRecord(oSourceSession);
             }
 
             this._model().setProperty("/selectedSession", oSelectedSession);

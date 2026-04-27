@@ -73,19 +73,6 @@ sap.ui.define([
             return new Date(iTimestamp).toLocaleString();
         },
 
-        _friendlyResultArea: function (sArea) {
-            return {
-                validation: "Validation",
-                technical: "System",
-                PurchaseOrder: "Overview",
-                PurchaseOrderItem: "Item",
-                PurchaseOrderScheduleLine: "Delivery",
-                PurchaseOrderAccountAssignment: "Accounting",
-                PurchaseOrderNote: "Header Note",
-                PurchaseOrderItemNote: "Item Note"
-            }[sArea] || (sArea || "Purchase Order");
-        },
-
         _friendlyUploadMessage: function (sMessage, sFallback) {
             // Backend/service messages can be very technical. This keeps the UI
             // actionable while preserving row-level details in exported results.
@@ -97,7 +84,7 @@ sap.ui.define([
             }
 
             if (/backend connectivity|authorization issue/.test(sLower)) {
-                return "The system is not ready to process this row right now. Please try again later.";
+                return sFallback || sText;
             }
 
             if (/xml stream|cx_sxml_parse_error|malformed syntax|bad request/.test(sLower)) {
@@ -115,12 +102,82 @@ sap.ui.define([
             return sText;
         },
 
-        _friendlyFixHint: function (sHint) {
-            return String(sHint || "")
-                .replace(/backend or authorization issue/gi, "system issue")
-                .replace(/destination setup/gi, "system setup")
-                .replace(/backend message/gi, "message above")
+        getReadableMessage: function (oResult) {
+            var sDirect = oResult.userMessage || oResult.user_message;
+            var sRaw;
+            var oParsed;
+            var sParsedMessage;
+
+            sRaw = oResult.message || oResult.technicalMessage || "";
+            oParsed = this._parseSapErrorPayload(sRaw);
+            sParsedMessage = (
+                oParsed &&
+                oParsed.error &&
+                oParsed.error.message
+            ) || (
+                oParsed &&
+                oParsed.error &&
+                oParsed.error.details &&
+                oParsed.error.details[0] &&
+                oParsed.error.details[0].message
+            ) || "";
+
+            if (sDirect) {
+                if (sParsedMessage && this._isTechnicalWrapperMessage(sDirect)) {
+                    return sParsedMessage;
+                }
+
+                return this._cleanUserMessage(sDirect);
+            }
+
+            return sParsedMessage || this._cleanUserMessage(sRaw) || "Upload failed.";
+        },
+
+        getFixHint: function (oResult) {
+            return (
+                oResult.fixHint ||
+                oResult.fix_hint ||
+                "Correct the highlighted value in the Excel template and upload again."
+            );
+        },
+
+        _cleanUserMessage: function (sMessage) {
+            return String(sMessage || "")
+                .replace(/\s*\[SAP code:[^\]]+\]/gi, "")
+                .replace(/\s*\[Target:[^\]]+\]/gi, "")
+                .replace(/\s*History persistence warning:.*$/i, "")
                 .trim();
+        },
+
+        _isTechnicalWrapperMessage: function (sMessage) {
+            return /faulty account assignments|\[SAP code:|\[Target:|History persistence warning:/i.test(String(sMessage || ""));
+        },
+
+        _parseSapErrorPayload: function (sText) {
+            var sRaw = String(sText || "").trim();
+            var iStart;
+            var iEnd;
+
+            if (!sRaw) {
+                return null;
+            }
+
+            try {
+                return JSON.parse(sRaw);
+            } catch (oError) {
+                iStart = sRaw.indexOf("{");
+                iEnd = sRaw.lastIndexOf("}");
+
+                if (iStart === -1 || iEnd <= iStart) {
+                    return null;
+                }
+
+                try {
+                    return JSON.parse(sRaw.slice(iStart, iEnd + 1));
+                } catch (oNestedError) {
+                    return null;
+                }
+            }
         },
 
         _attachDropZoneEvents: function () {
@@ -215,7 +272,21 @@ sap.ui.define([
         },
 
         formatSourceReference: function (sSheet, sLine, sItem) {
-            return "Sheet " + (sSheet || "-") + " · Line " + (sLine || "-") + " · Item " + (sItem || "-");
+            var aParts = [];
+
+            if (sSheet) {
+                aParts.push("Sheet: " + sSheet);
+            }
+
+            if (sLine) {
+                aParts.push("Line: " + sLine);
+            }
+
+            if (sItem) {
+                aParts.push("Item: " + sItem);
+            }
+
+            return aParts.length ? aParts.join(" · ") : "Location not available";
         },
 
         formatResultStateText: function (bSuccess) {
@@ -381,10 +452,11 @@ sap.ui.define([
 
         _normalizeResultRows: function (aRows) {
             // Convert backend row results into the table shape used by the view,
-            // including friendly area names and navigation-ready PO numbers.
+            // including navigation-ready PO numbers and backend-supplied error details.
             return (aRows || []).map(function (oRow) {
                 var sPoNumber = oRow.poCreated || oRow.poInput || "";
-                var sMessage = this._friendlyUploadMessage(oRow.userMessage || oRow.technicalMessage || "", "Please review this row and try again.");
+                var sBackendMessage = oRow.userMessage || oRow.user_message || oRow.message || oRow.technicalMessage || "";
+                var sMessage = sBackendMessage ? this.getReadableMessage(oRow) : "The system is not ready to process this row right now. Please try again later.";
 
                 return {
                     id: oRow.id || "",
@@ -395,13 +467,14 @@ sap.ui.define([
                     poNumber: sPoNumber,
                     hasPoDetails: !!sPoNumber,
                     userMessage: sMessage,
-                    fixHint: this._friendlyFixHint(oRow.fixHint || ""),
+                    fixHint: this.getFixHint(oRow),
                     httpStatus: oRow.httpStatus || "",
-                    sourceEntity: this._friendlyResultArea(oRow.sourceEntity || "technical"),
-                    sourceField: oRow.sourceField || "",
-                    sourceSheet: oRow.sourceSheet || "",
-                    sourceLine: oRow.sourceLine || "",
-                    sourceItem: oRow.sourceItem || ""
+                    sourceEntity: oRow.sourceEntity || oRow.source_entity || "",
+                    sourceField: oRow.sourceField || oRow.source_field || "",
+                    sourceSheet: oRow.sourceSheet || oRow.source_sheet || "",
+                    sourceLine: oRow.sourceLine || oRow.source_line || "",
+                    sourceItem: oRow.sourceItem || oRow.source_item || "",
+                    technicalMessage: oRow.message || oRow.technicalMessage || ""
                 };
             }.bind(this));
         },
@@ -597,34 +670,16 @@ sap.ui.define([
         },
 
         onExportFailedRows: function () {
-            // Template uploads are exported back into the workbook shape when
-            // possible. Generic uploads fall back to a CSV with diagnostic fields.
+            // Export the failed result diagnostics exactly as shown in the UI.
             var aFailed = this._model().getProperty("/failedRows") || [];
-            var aColumns = ["id", "poInput", "action", "userMessage", "fixHint", "sourceEntity", "sourceField", "sourceSheet", "sourceLine", "sourceItem"];
-            var aHeaders = ["ID", "Input PO", "Action", "Message", "How to Fix", "Area", "Field", "Sheet", "Line", "Item"];
+            var aColumns = ["id", "action", "poInput", "sourceEntity", "sourceField", "userMessage", "fixHint", "sourceSheet", "sourceLine", "sourceItem", "technicalMessage"];
+            var aHeaders = ["ID", "Action", "Input PO", "Area", "Field", "Message", "Fix Hint", "Sheet", "Line", "Item", "Technical Message"];
             var sCsv;
             var oBlob;
             var sUrl;
             var oLink;
-            var that = this;
 
             if (!aFailed.length) {
-                return;
-            }
-
-            if (this._model().getProperty("/previewMode") === "template" && this._parsedPayload) {
-                UploadService.exportFailedRowsAsTemplate(
-                    this._selectedFile,
-                    this._parsedPayload,
-                    aFailed,
-                    this._selectedFile && this._selectedFile.name
-                )
-                    .then(function () {
-                        MessageToast.show("Failed rows exported.");
-                    })
-                    .catch(function (oError) {
-                        MessageToast.show(that._friendlyUploadMessage(oError.message, "Could not export the failed rows right now."));
-                    });
                 return;
             }
 

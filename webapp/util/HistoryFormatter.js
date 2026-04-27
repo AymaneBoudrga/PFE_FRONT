@@ -269,6 +269,7 @@ sap.ui.define([], function () {
         var sEntity;
         var sItem;
         var sSourceItem;
+        var sPurchaseOrder;
         var sLocationText;
         var sDescription;
 
@@ -303,9 +304,22 @@ sap.ui.define([], function () {
             "includeSourceItem",
             "sourceItem"
         ]);
+        sPurchaseOrder = _toText(_getValueByVariants(oChange, [
+            "purchaseOrder",
+            "PurchaseOrder",
+            "purchase_order"
+        ]) || _getValueByVariants(oRecord, [
+            "purchaseOrderResult",
+            "purchaseorderresult",
+            "purchase_order_result",
+            "purchaseOrderInput",
+            "purchaseorderinput",
+            "purchase_order_input"
+        ])).trim();
         sLocationText = _buildLocationText(sEntity, sItem, sSourceItem);
 
-        sDescription = sLocationText || sFieldLabel;
+        sDescription = (sPurchaseOrder ? "PO " + sPurchaseOrder + (sLocationText ? " · " : "") : "") +
+            (sLocationText || sFieldLabel);
 
         return {
             id: String(iIndex),
@@ -315,7 +329,8 @@ sap.ui.define([], function () {
             description: sDescription,
             entity: _toText(sEntity),
             item: _toText(sItem || sSourceItem),
-            locationText: sLocationText,
+            purchaseOrder: sPurchaseOrder,
+            locationText: sDescription,
             user: sUser,
             sessionId: _valueOrEmpty(_getValueByVariants(oRecord, ["sessionId", "session_id", "sessionid"])),
             resultNo: _valueOrEmpty(_getValueByVariants(oRecord, ["resultNo", "result_no", "resultno"])),

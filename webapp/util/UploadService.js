@@ -18,6 +18,29 @@ sap.ui.define([
     var TEMPLATE_FILENAME = "PO_Upload_Template Final.xlsx";
     var TEMPLATE_PATH = "assets/Template/PO_Upload_Template Final.xlsx";
     var BULK_HISTORY_STORAGE_KEY = "universap-po-bulk-edit-history";
+    var LANGUAGE_CODE_ALIASES = {
+        "1": "EN",
+        "e": "EN",
+        "en": "EN",
+        "english": "EN"
+    };
+    var PO_NOTE_TEXT_OBJECT_TYPE_ALIASES = {
+        "1": "F01",
+        "01": "F01",
+        "f01": "F01",
+        "header": "F01",
+        "header note": "F01",
+        "po note": "F01"
+    };
+    var ITEM_NOTE_TEXT_OBJECT_TYPE_ALIASES = {
+        "1": "F02",
+        "01": "F02",
+        "2": "F02",
+        "02": "F02",
+        "f02": "F02",
+        "item": "F02",
+        "item note": "F02"
+    };
 
     // The official workbook template uses these exact sheet names. Each entry
     // maps a sheet to the payload array expected by the backend.
@@ -77,6 +100,9 @@ sap.ui.define([
         PaymentTerms: "Payment Terms",
         IncotermsClassification: "Incoterms",
         IncotermsLocation1: "Incoterms Location 1",
+        IncotermsLocation2: "Incoterms Location 2",
+        IncotermsTransferLocation: "Incoterms Transfer Location",
+        TaxCode: "Tax Code",
         Material: "Material",
         PurchaseOrderItemText: "Short Text",
         Plant: "Plant",
@@ -115,6 +141,9 @@ sap.ui.define([
         incotermsclassification: "Incoterms",
         incoterms: "Incoterms",
         incotermslocation1: "Incoterms Location 1",
+        incotermslocation2: "Incoterms Location 2",
+        incotermstransferlocation: "Incoterms Transfer Location",
+        taxcode: "TaxCode",
         material: "Material",
         purchaseorderitem: "Item Number",
         purchaseorderitemtext: "Short Text",
@@ -244,6 +273,85 @@ sap.ui.define([
 
     function _toTrimmedString(vValue) {
         return vValue === undefined || vValue === null ? "" : String(vValue).trim();
+    }
+
+    function _normalizeLanguageCode(vValue) {
+        var sValue = _toTrimmedString(vValue);
+        var sAliasKey = sValue.toLowerCase();
+
+        return LANGUAGE_CODE_ALIASES[sAliasKey] || sValue.toUpperCase();
+    }
+
+    function _normalizeTextObjectType(vValue, sDefaultValue, oAliases) {
+        var sValue = _toTrimmedString(vValue);
+        var sAliasKey = sValue.toLowerCase();
+
+        if (!sValue) {
+            return sDefaultValue;
+        }
+
+        return oAliases[sAliasKey] || sValue.toUpperCase();
+    }
+
+    function _firstTrimmedRowValue(oRow, aKeys) {
+        var i;
+        var sValue;
+
+        for (i = 0; i < aKeys.length; i++) {
+            sValue = _toTrimmedString(oRow[aKeys[i]]);
+
+            if (sValue) {
+                return sValue;
+            }
+        }
+
+        return "";
+    }
+
+    function _normalizeIncotermsClassification(oRow) {
+        return _firstTrimmedRowValue(oRow, [
+            "IncotermsClassification",
+            "Incoterms",
+            "incoterms_classification",
+            "incoterms"
+        ]).toUpperCase();
+    }
+
+    function _normalizeTaxCode(vValue) {
+        var sValue = _toTrimmedString(vValue).toUpperCase();
+
+        if (/^\d$/.test(sValue)) {
+            return "0" + sValue;
+        }
+
+        return sValue;
+    }
+
+    function _isUpdateRow(oRow) {
+        return _deriveFlowType(oRow) === "UPDATE";
+    }
+
+    function _compactUpdatePayload(oPayload, oRow, aAlwaysKeep) {
+        var oKeep = (aAlwaysKeep || []).reduce(function (oMap, sKey) {
+            oMap[sKey] = true;
+            return oMap;
+        }, {});
+
+        if (!_isUpdateRow(oRow)) {
+            return oPayload;
+        }
+
+        Object.keys(oPayload || {}).forEach(function (sKey) {
+            if (oKeep[sKey]) {
+                return;
+            }
+
+            if (_toTrimmedString(oPayload[sKey]) === "") {
+                delete oPayload[sKey];
+            }
+        });
+
+        return oPayload;
     }
 
     function _canonicalizeHeaderKey(sHeader) {
@@ -399,14 +507,44 @@ sap.ui.define([
         }, []);
     }
 
+    function _sheetToDisplayMatrix(XLSX, oSheet) {
+        var oRange;
+        var aMatrix = [];
+        var iRow;
+        var iColumn;
+
+        if (!oSheet || !oSheet["!ref"]) {
+            return aMatrix;
+        }
+
+        oRange = XLSX.utils.decode_range(oSheet["!ref"]);
+
+        for (iRow = oRange.s.r; iRow <= oRange.e.r; iRow++) {
+            aMatrix[iRow] = [];
+
+            for (iColumn = oRange.s.c; iColumn <= oRange.e.c; iColumn++) {
+                var oCell = oSheet[XLSX.utils.encode_cell({
+                    r: iRow,
+                    c: iColumn
+                })];
+
+                if (!oCell) {
+                    aMatrix[iRow][iColumn] = "";
+                    continue;
+                }
+
+                aMatrix[iRow][iColumn] = oCell.w !== undefined ? oCell.w :
+                    (XLSX.utils.format_cell ? XLSX.utils.format_cell(oCell) : oCell.v);
+            }
+        }
+
+        return aMatrix;
+    }
+
     function _readTemplateSheetRows(XLSX, oSheet, sSheetName) {
         // The template keeps API headers on row 4 and user labels on row 5, with
         // data starting at row 8. Prefer API headers and fall back to labels.
-        var aRaw = XLSX.utils.sheet_to_json(oSheet, {
-            header: 1,
-            defval: "",
-            raw: false
-        });
+        var aRaw = _sheetToDisplayMatrix(XLSX, oSheet);
         var aApiHeaders = aRaw[3] || [];
         var aLabelHeaders = aRaw[4] || [];
         var iMaxColumns = Math.max(aApiHeaders.length, aLabelHeaders.length);
@@ -468,11 +606,7 @@ sap.ui.define([
 
                 if (!bIsTemplate) {
                     var sFirstSheet = oWorkbook.SheetNames[0];
-                    var aGenericMatrix = XLSX.utils.sheet_to_json(oWorkbook.Sheets[sFirstSheet], {
-                        header: 1,
-                        defval: "",
-                        raw: false
-                    });
+                    var aGenericMatrix = _sheetToDisplayMatrix(XLSX, oWorkbook.Sheets[sFirstSheet]);
 
                     if (!aGenericMatrix || aGenericMatrix.length < 2) {
                         throw new Error("The Excel file is empty or has no data rows.");
@@ -648,38 +782,19 @@ sap.ui.define([
         });
     }
 
-    function _isTechnicalBackendIssue(oResult) {
-        var sMessage = String(oResult.message || oResult.userMessage || "").toLowerCase();
-        var iStatus = Number(oResult.httpStatus || 0);
-
-        return iStatus >= 500 || /csrf|unauthorized|forbidden|authenticate|authorization|connect|gateway|destination|timeout|refused/.test(sMessage);
-    }
-
     function _buildFixHint(oResult) {
-        var sField = _friendlyFieldName(oResult.sourceField || "");
-
-        if (_isTechnicalBackendIssue(oResult)) {
-            return "This looks like a backend or authorization issue. Check connectivity, destination setup, and user authorizations.";
-        }
-
-        if (oResult.fixHint) {
-            return oResult.fixHint;
-        }
-
-        if (sField && sField !== "Not provided") {
-            return "Check and correct the '" + sField + "' value in the file.";
-        }
-
-        return "Review the row values and correct the field mentioned in the backend message.";
+        return (
+            oResult.fixHint ||
+            oResult.fix_hint ||
+            "Correct the highlighted value in the Excel template and upload again."
+        );
     }
 
     function _normalizeBackendResult(oResult) {
         var oInclude = oResult.include || {};
-        var sUserMessage = oResult.userMessage || "No buyer-friendly message was returned.";
-
-        if (_isTechnicalBackendIssue(oResult)) {
-            sUserMessage = "Backend connectivity or authorization issue while processing this request.";
-        }
+        var sSourceSheet = oResult.sourceSheet || oResult.source_sheet || oInclude.sourceSheet || oInclude.source_sheet || "";
+        var sSourceLine = oResult.sourceLine || oResult.source_line || oInclude.sourceLine || oInclude.source_line || "";
+        var sSourceItem = oResult.sourceItem || oResult.source_item || oInclude.sourceItem || oInclude.source_item || "";
 
         return {
             id: oResult.id || "",
@@ -687,15 +802,16 @@ sap.ui.define([
             action: oResult.action || "PROCESS",
             poInput: oResult.purchaseOrderInput || "",
             poCreated: oResult.purchaseOrderCreated || "",
-            userMessage: sUserMessage,
+            userMessage: oResult.userMessage || oResult.user_message || "",
+            message: oResult.message || "",
             technicalMessage: oResult.message || "",
             fixHint: _buildFixHint(oResult),
             httpStatus: oResult.httpStatus || "",
-            sourceEntity: oResult.sourceEntity || "technical",
-            sourceField: _friendlyFieldName(oResult.sourceField || ""),
-            sourceSheet: oInclude.sourceSheet || "",
-            sourceLine: oInclude.sourceLine || "",
-            sourceItem: oInclude.sourceItem || ""
+            sourceEntity: oResult.sourceEntity || oResult.source_entity || "",
+            sourceField: oResult.sourceField || oResult.source_field || "",
+            sourceSheet: sSourceSheet,
+            sourceLine: sSourceLine,
+            sourceItem: sSourceItem
         };
     }
 
@@ -804,6 +920,14 @@ sap.ui.define([
             sPayloadKey = _toSnakeCaseKey(sKey);
             vValue = sKey.indexOf("Date") > -1 ? _formatDate(oRow[sKey]) : _toTrimmedString(oRow[sKey]);
 
+            if (sPayloadKey === "incoterms" && oBasePayload.incoterms_classification) {
+                return;
+            }
+
+            if (sPayloadKey === "tax_code") {
+                vValue = _normalizeTaxCode(vValue);
+            }
+
             if (!sPayloadKey || !vValue || Object.prototype.hasOwnProperty.call(oBasePayload, sPayloadKey)) {
                 return;
             }
@@ -885,6 +1009,10 @@ sap.ui.define([
             } else if (sFlowType === "UPDATE" && !oIndex.updateItems[sGroupKey + "::" + sItemNumber]) {
                 aWarnings.push("This UPDATE child row does not match any uploaded item row with the same Purchase Order and Item Number.");
             }
+        }
+
+        if (oRow.__sheetKey === "items" && sFlowType === "UPDATE" && !sItemNumber) {
+            aErrors.push("UPDATE item rows require Item Number so the existing item can be changed.");
         }
 
         return {
@@ -980,10 +1108,12 @@ sap.ui.define([
     function _mapHeaderRow(oRow) {
         // Map friendly template column names into the snake_case request contract
         // consumed by the ABAP HTTP endpoint.
-        return _mergeAdditionalPayloadFields({
+        var sPurchaseOrderType = _toTrimmedString(oRow["PO Type"]);
+
+        return _compactUpdatePayload(_mergeAdditionalPayloadFields({
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
-            purchase_order_type: _toTrimmedString(oRow["PO Type"]) || "NB",
+            purchase_order_type: sPurchaseOrderType || (_isUpdateRow(oRow) ? "" : "NB"),
             company_code: _toTrimmedString(oRow["Company Code"]),
             purchasing_organization: _toTrimmedString(oRow["Purchasing Org"]),
             purchasing_group: _toTrimmedString(oRow["Purchasing Group"]),
@@ -991,19 +1121,21 @@ sap.ui.define([
             document_currency: _toTrimmedString(oRow.Currency),
             purchase_order_date: _formatDate(oRow["Document Date"]),
             payment_terms: _toTrimmedString(oRow["Payment Terms"]),
-            incoterms_classification: _toTrimmedString(oRow.Incoterms),
-            incoterms_location1: _toTrimmedString(oRow["Incoterms Location 1"]),
+            incoterms_classification: _normalizeIncotermsClassification(oRow),
+            incoterms_transfer_location: _firstTrimmedRowValue(oRow, ["IncotermsTransferLocation", "Incoterms Transfer Location", "incoterms_transfer_location"]),
+            incoterms_location1: _firstTrimmedRowValue(oRow, ["IncotermsLocation1", "Incoterms Location 1", "incoterms_location1"]),
+            incoterms_location2: _firstTrimmedRowValue(oRow, ["IncotermsLocation2", "Incoterms Location 2", "incoterms_location2"]),
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow);
+        }, oRow), oRow, ["purchase_order", "source_sheet", "source_line", "source_item"]);
     }
 
     function _mapItemRow(oRow) {
-        return _mergeAdditionalPayloadFields({
+        return _compactUpdatePayload(_mergeAdditionalPayloadFields({
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
-            purchase_order_item: _toTrimmedString(oRow["Item Number"]) || "00010",
+            purchase_order_item: _toTrimmedString(oRow["Item Number"]) || (_isUpdateRow(oRow) ? "" : "00010"),
             plant: _toTrimmedString(oRow.Plant),
             material: _toTrimmedString(oRow.Material),
             purchase_order_item_text: _toTrimmedString(oRow["Short Text"]),
@@ -1015,14 +1147,19 @@ sap.ui.define([
             order_price_unit: _toTrimmedString(oRow["Order Price Unit"]),
             account_assignment_category: _toTrimmedString(oRow["Account Assignment"]),
             storage_location: _toTrimmedString(oRow["Storage Location"]),
+            tax_code: _normalizeTaxCode(_firstTrimmedRowValue(oRow, ["TaxCode", "Tax Code", "tax_code"])),
+            incoterms_classification: _normalizeIncotermsClassification(oRow),
+            incoterms_transfer_location: _firstTrimmedRowValue(oRow, ["IncotermsTransferLocation", "Incoterms Transfer Location", "incoterms_transfer_location"]),
+            incoterms_location1: _firstTrimmedRowValue(oRow, ["IncotermsLocation1", "Incoterms Location 1", "incoterms_location1"]),
+            incoterms_location2: _firstTrimmedRowValue(oRow, ["IncotermsLocation2", "Incoterms Location 2", "incoterms_location2"]),
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow);
+        }, oRow), oRow, ["purchase_order", "purchase_order_item", "source_sheet", "source_line", "source_item"]);
     }
 
     function _mapScheduleRow(oRow) {
-        return _mergeAdditionalPayloadFields({
+        return _compactUpdatePayload(_mergeAdditionalPayloadFields({
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
             purchase_order_item: _toTrimmedString(oRow["Item Number"]),
@@ -1033,31 +1170,39 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow);
+        }, oRow), oRow, ["purchase_order", "purchase_order_item", "schedule_line", "source_sheet", "source_line", "source_item"]);
     }
 
     function _mapAccountAssignmentRow(oRow) {
-        return _mergeAdditionalPayloadFields({
+        return _compactUpdatePayload(_mergeAdditionalPayloadFields({
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
             purchase_order_item: _toTrimmedString(oRow["Item Number"]),
             account_assignment_number: _toTrimmedString(oRow["Account Assignment Number"]) || "01",
             cost_center: _toTrimmedString(oRow["Cost Center"]),
             gl_account: _toTrimmedString(oRow["GL Account"]),
+            tax_code: _normalizeTaxCode(_firstTrimmedRowValue(oRow, ["TaxCode", "Tax Code", "tax_code"])),
             document_currency: _toTrimmedString(oRow.Currency),
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow);
+        }, oRow), oRow, ["purchase_order", "purchase_order_item", "account_assignment_number", "source_sheet", "source_line", "source_item"]);
     }
 
     function _mapPoNoteRow(oRow) {
+        var sTextObjectType = _normalizeTextObjectType(oRow["Text Object Type"], "F01", PO_NOTE_TEXT_OBJECT_TYPE_ALIASES);
+        var sLanguage = _normalizeLanguageCode(oRow.Language) || "EN";
+        var sPlainLongText = _toTrimmedString(oRow["Long Text"] || oRow.PlainLongText);
+
         return _mergeAdditionalPayloadFields({
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
-            text_object_type: _toTrimmedString(oRow["Text Object Type"]) || "F01",
-            language: _toTrimmedString(oRow.Language) || "EN",
-            plain_long_text: _toTrimmedString(oRow["Long Text"] || oRow.PlainLongText),
+            text_object_type: sTextObjectType,
+            language: sLanguage,
+            plain_long_text: sPlainLongText,
+            TextObjectType: sTextObjectType,
+            Language: sLanguage,
+            PlainLongText: sPlainLongText,
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
@@ -1065,17 +1210,85 @@ sap.ui.define([
     }
 
     function _mapItemNoteRow(oRow) {
+        var sTextObjectType = _normalizeTextObjectType(oRow["Text Object Type"], "F02", ITEM_NOTE_TEXT_OBJECT_TYPE_ALIASES);
+        var sLanguage = _normalizeLanguageCode(oRow.Language) || "EN";
+        var sPlainLongText = _toTrimmedString(oRow["Long Text"] || oRow.PlainLongText);
+
         return _mergeAdditionalPayloadFields({
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
             purchase_order_item: _toTrimmedString(oRow["Item Number"]),
-            text_object_type: _toTrimmedString(oRow["Text Object Type"]) || "F02",
-            language: _toTrimmedString(oRow.Language) || "EN",
-            plain_long_text: _toTrimmedString(oRow["Long Text"] || oRow.PlainLongText),
+            text_object_type: sTextObjectType,
+            language: sLanguage,
+            plain_long_text: sPlainLongText,
+            TextObjectType: sTextObjectType,
+            Language: sLanguage,
+            PlainLongText: sPlainLongText,
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
         }, oRow);
+    }
+
+    function _groupNotesByPoReference(aNotes, bItemNotes) {
+        return (aNotes || []).reduce(function (oLookup, oNote) {
+            var sKey = oNote.purchase_order || oNote.id;
+            var oODataNote;
+
+            if (!sKey || !oNote.plain_long_text) {
+                return oLookup;
+            }
+
+            oODataNote = {
+                TextObjectType: oNote.TextObjectType || oNote.text_object_type,
+                Language: oNote.Language || oNote.language,
+                PlainLongText: oNote.PlainLongText || oNote.plain_long_text
+            };
+
+            if (bItemNotes) {
+                oODataNote.PurchaseOrderItem = oNote.purchase_order_item;
+            }
+
+            if (!oLookup[sKey]) {
+                oLookup[sKey] = [];
+            }
+
+            oLookup[sKey].push(oODataNote);
+            return oLookup;
+        }, {});
+    }
+
+    function _attachODataNotesToPayload(oRequestBody) {
+        var oHeaderNotesByRef = _groupNotesByPoReference(oRequestBody.po_notes, false);
+        var oItemNotesByRef = _groupNotesByPoReference(oRequestBody.item_notes, true);
+
+        oRequestBody.headers.forEach(function (oHeader) {
+            var sHeaderRef = oHeader.purchase_order || oHeader.id;
+            var aHeaderNotes = oHeaderNotesByRef[sHeaderRef] || [];
+
+            if (aHeaderNotes.length) {
+                oHeader._PurchaseOrderNote = aHeaderNotes;
+            }
+        });
+
+        oRequestBody.items.forEach(function (oItem) {
+            var sItemRef = oItem.purchase_order || oItem.id;
+            var aItemNotes = (oItemNotesByRef[sItemRef] || []).filter(function (oNote) {
+                return !oNote.PurchaseOrderItem || oNote.PurchaseOrderItem === oItem.purchase_order_item;
+            }).map(function (oNote) {
+                return {
+                    TextObjectType: oNote.TextObjectType,
+                    Language: oNote.Language,
+                    PlainLongText: oNote.PlainLongText
+                };
+            });
+
+            if (aItemNotes.length) {
+                oItem._PurchaseOrderItemNote = aItemNotes;
+            }
+        });
+
+        return oRequestBody;
     }
 
     function _buildFlatPayload(oTemplateRowsByKey) {
@@ -1189,19 +1402,22 @@ sap.ui.define([
         // Public upload entry point. It posts the already-previewed payload and
         // normalizes backend row results for display/export/navigation.
         var oRequestBody;
+        var iPayloadRowCount = ["headers", "items", "schedule_lines", "account_assign", "po_notes", "item_notes"].reduce(function (iTotal, sKey) {
+            return iTotal + ((oPayload[sKey] || []).length);
+        }, 0);
 
-        if (!(oPayload.headers || []).length) {
-            return Promise.reject(new Error("No header rows were found to upload."));
+        if (!iPayloadRowCount) {
+            return Promise.reject(new Error("No rows were found to upload."));
         }
 
-        oRequestBody = {
+        oRequestBody = _attachODataNotesToPayload({
             headers: oPayload.headers || [],
             items: oPayload.items || [],
             schedule_lines: oPayload.schedule_lines || [],
             account_assign: oPayload.account_assign || [],
             po_notes: oPayload.po_notes || [],
             item_notes: oPayload.item_notes || []
-        };
+        });
 
         window.__lastUploadRequestBody = oRequestBody;
         console.log("UPLOAD REQUEST BODY", JSON.stringify(oRequestBody, null, 2));
