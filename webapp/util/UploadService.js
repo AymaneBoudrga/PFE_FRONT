@@ -7,7 +7,9 @@ sap.ui.define([
     // Handles the full upload pipeline: parse CSV/XLSX, normalize template rows,
     // validate CREATE/UPDATE grouping rules, call the ABAP HTTP endpoint, and
     // return UI-ready result/history structures.
-    var DEFAULT_SERVICE_BASE_URL = "/sap/bc/http/sap/ZHTTPS_PO_UPLOAD";
+    var PO_UPLOAD_BACKEND_TARGET_URL = "https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap.eu10.hana.ondemand.com/sap/bc/http/sap/zhttps_po_upload?sap-client=100";
+    var PO_UPLOAD_SERVICE_URL = "/sap/bc/http/sap/zhttps_po_upload?sap-client=100";
+    var DEFAULT_SERVICE_BASE_URL = PO_UPLOAD_SERVICE_URL;
     var SERVICE_CONFIG = {
         baseUrl: "",
         sapClient: "100",
@@ -17,6 +19,8 @@ sap.ui.define([
     };
     var TEMPLATE_FILENAME = "PO_UPLOAD_TEMPLATE.xlsx";
     var TEMPLATE_PATH = "assets/Template/PO_UPLOAD_TEMPLATE.xlsx";
+    var CUSTOM_FIELD_MIN_COLUMN_WIDTH = 26;
+    var CUSTOM_FIELD_MAX_COLUMN_WIDTH = 42;
     var BULK_HISTORY_STORAGE_KEY = "universap-po-bulk-edit-history";
     var LANGUAGE_CODE_ALIASES = {
         "1": "EN",
@@ -50,6 +54,7 @@ sap.ui.define([
      *   odataName: string,
      *   label: string,
      *   edmType?: string,
+     *   templateSheet: string,
      *   valueType: CustomFieldValueType,
      *   nullable?: boolean,
      *   maxLength?: string
@@ -108,6 +113,14 @@ sap.ui.define([
             requiresItem: true
         }
     };
+
+    var SHEET_NAME_BY_TEMPLATE_NAME = Object.keys(SHEET_CONFIG).reduce(function (oMap, sSheetName) {
+        var sTemplateName = sSheetName.replace(/^\d+\s*-\s*/, "");
+
+        oMap[sTemplateName] = sSheetName;
+        oMap[sSheetName] = sSheetName;
+        return oMap;
+    }, {});
 
     var FRIENDLY_FIELD_LABELS = {
         ID: "ID",
@@ -290,6 +303,59 @@ sap.ui.define([
                 .catch(function () {
                     clearTimeout(iTimeoutId);
                     reject(new Error("Excel preview is currently unavailable. Please try CSV if the issue continues."));
+                });
+        });
+    }
+
+    function _loadJsZipLibrary() {
+        return new Promise(function (resolve, reject) {
+            if (window.JSZip) {
+                resolve(window.JSZip);
+                return;
+            }
+
+            var bTimedOut = false;
+            var iTimeoutId = setTimeout(function () {
+                bTimedOut = true;
+                reject(new Error("Timeout loading workbook packaging support."));
+            }, 8000);
+
+            [
+                "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+                "https://unpkg.com/jszip@3.10.1/dist/jszip.min.js",
+                "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
+            ].reduce(function (oPrev, sUrl) {
+                return oPrev.catch(function () {
+                    return new Promise(function (resolveScript, rejectScript) {
+                        if (bTimedOut) {
+                            rejectScript(new Error("Timed out"));
+                            return;
+                        }
+
+                        var oScript = document.createElement("script");
+                        oScript.src = sUrl;
+                        oScript.async = true;
+                        oScript.onload = function () {
+                            if (window.JSZip) {
+                                resolveScript(window.JSZip);
+                            } else {
+                                rejectScript(new Error("Workbook packaging library did not initialize."));
+                            }
+                        };
+                        oScript.onerror = function () {
+                            rejectScript(new Error("Could not load " + sUrl));
+                        };
+                        document.head.appendChild(oScript);
+                    });
+                });
+            }, Promise.reject())
+                .then(function (JSZip) {
+                    clearTimeout(iTimeoutId);
+                    resolve(JSZip);
+                })
+                .catch(function () {
+                    clearTimeout(iTimeoutId);
+                    reject(new Error("Workbook packaging support is currently unavailable."));
                 });
         });
     }
@@ -691,45 +757,26 @@ sap.ui.define([
         return _toTrimmedString(sRawText);
     }
 
-    function buildServiceUrl(sAction) {
-        var sUrl = _getConfiguredServiceBaseUrl();
-        var aParams = [];
-        var sSapClient = _toTrimmedString(SERVICE_CONFIG.sapClient);
+    function withQueryParam(sUrl, sKey, sValue) {
+        var sSeparator = sUrl.indexOf("?") > -1 ? "&" : "?";
 
-        if (sSapClient) {
-            aParams.push("sap-client=" + encodeURIComponent(sSapClient));
-        }
+        return sUrl + sSeparator + encodeURIComponent(sKey) + "=" + encodeURIComponent(sValue);
+    }
 
-        if (_toTrimmedString(sAction)) {
-            aParams.push("action=" + encodeURIComponent(sAction));
-        }
-
-        if (!aParams.length) {
-            return sUrl;
-        }
-
-        return sUrl + (sUrl.indexOf("?") === -1 ? "?" : "&") + aParams.join("&");
+    function buildServiceUrl() {
+        return _getConfiguredServiceBaseUrl();
     }
 
     function buildResourceUrl(sResource) {
-        var sUrl = _getConfiguredServiceBaseUrl();
-        var aParams = [];
-        var sSapClient = _toTrimmedString(SERVICE_CONFIG.sapClient);
-
-        if (sSapClient) {
-            aParams.push("sap-client=" + encodeURIComponent(sSapClient));
-        }
-
-        aParams.push("resource=" + encodeURIComponent(sResource));
-
-        return sUrl + (sUrl.indexOf("?") === -1 ? "?" : "&") + aParams.join("&");
+        return withQueryParam(_getConfiguredServiceBaseUrl(), "resource", sResource);
     }
 
     function buildRequestHeaders(oOptions) {
         // X-Filename lets backend logs and history rows refer back to the file
         // displayed in UploadPage.
         var oHeaders = {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            Accept: "application/json"
         };
         var sFileName = oOptions && _toTrimmedString(oOptions.fileName);
         var sUser = _toTrimmedString(SERVICE_CONFIG.basicAuthUser);
@@ -823,6 +870,41 @@ sap.ui.define([
         return undefined;
     }
 
+    function inferTemplateSheet(sEntity) {
+        if (sEntity === "HEADER") {
+            return "PurchaseOrder";
+        }
+
+        if (sEntity === "ITEM") {
+            return "PurchaseOrderItem";
+        }
+
+        return sEntity;
+    }
+
+    function _normalizeCustomFieldValueType(sValueType) {
+        var sNormalized = _toTrimmedString(sValueType).toUpperCase();
+
+        return ["STRING", "NUMBER", "BOOLEAN", "DATE"].indexOf(sNormalized) > -1 ? sNormalized : "STRING";
+    }
+
+    function _normalizeAvailableCustomField(oField) {
+        var sODataName = _firstDefined(oField.odataName, oField.odata_name);
+        var sEntity = _toTrimmedString(oField.entity).toUpperCase();
+        var sTemplateSheet = _firstDefined(oField.templateSheet, oField.template_sheet, inferTemplateSheet(sEntity));
+
+        return {
+            entity: sEntity,
+            odataName: _toTrimmedString(sODataName),
+            label: _toTrimmedString(_firstDefined(oField.label, sODataName)),
+            edmType: _toTrimmedString(_firstDefined(oField.edmType, oField.edm_type)),
+            valueType: _normalizeCustomFieldValueType(_firstDefined(oField.valueType, oField.value_type, "STRING")),
+            templateSheet: _toTrimmedString(sTemplateSheet),
+            nullable: oField.nullable === true || oField.nullable === "X",
+            maxLength: _toTrimmedString(_firstDefined(oField.maxLength, oField.max_length, ""))
+        };
+    }
+
     /**
      * @returns {Promise<AvailableCustomField[]>}
      */
@@ -841,19 +923,14 @@ sap.ui.define([
 
             return oResponse.json();
         }).then(function (aFields) {
-            return (Array.isArray(aFields) ? aFields : []).map(function (oField) {
-                var sODataName = _firstDefined(oField.odataName, oField.odata_name);
-
-                return {
-                    entity: oField.entity,
-                    odataName: sODataName,
-                    label: _firstDefined(oField.label, sODataName),
-                    edmType: _firstDefined(oField.edmType, oField.edm_type),
-                    valueType: _firstDefined(oField.valueType, oField.value_type, "STRING"),
-                    nullable: oField.nullable === true || oField.nullable === "X",
-                    maxLength: _firstDefined(oField.maxLength, oField.max_length, "")
-                };
+            var aCustomFields = (Array.isArray(aFields) ? aFields : []).map(function (oField) {
+                return _normalizeAvailableCustomField(oField);
+            }).filter(function (oField) {
+                return oField.odataName && (oField.entity === "HEADER" || oField.entity === "ITEM") && oField.templateSheet;
             });
+
+            console.log("Available SAP custom fields", aCustomFields);
+            return aCustomFields;
         });
     }
 
@@ -1065,12 +1142,243 @@ sap.ui.define([
             .toLowerCase();
     }
 
-    function _mergeAdditionalPayloadFields(oBasePayload, oRow) {
+    function _customFieldLookup(aAvailableCustomFields) {
+        return (aAvailableCustomFields || []).reduce(function (oLookup, oField) {
+            if (oField && oField.odataName) {
+                oLookup[oField.odataName] = true;
+            }
+            return oLookup;
+        }, Object.create(null));
+    }
+
+    function _sheetKeyForTemplateSheet(sTemplateSheet) {
+        var sResolvedSheetName = SHEET_NAME_BY_TEMPLATE_NAME[_toTrimmedString(sTemplateSheet)];
+
+        return sResolvedSheetName && SHEET_CONFIG[sResolvedSheetName] ? SHEET_CONFIG[sResolvedSheetName].key : "";
+    }
+
+    function _normalizeBooleanCustomValue(vValue) {
+        var sValue = _toTrimmedString(vValue).toLowerCase();
+
+        if (!sValue) {
+            return "";
+        }
+
+        if (["true", "x", "yes", "y", "1"].indexOf(sValue) > -1) {
+            return "true";
+        }
+
+        if (["false", "no", "n", "0"].indexOf(sValue) > -1) {
+            return "false";
+        }
+
+        return _toTrimmedString(vValue);
+    }
+
+    function _normalizeNumberCustomValue(vValue) {
+        var sValue = _toTrimmedString(vValue);
+
+        if (!sValue) {
+            return "";
+        }
+
+        if (sValue.indexOf(",") > -1 && sValue.indexOf(".") > -1) {
+            sValue = sValue.replace(/,/g, "");
+        } else if (sValue.indexOf(",") > -1) {
+            sValue = sValue.replace(",", ".");
+        }
+
+        return sValue.replace(/\s/g, "");
+    }
+
+    function _normalizeDateCustomValue(vValue) {
+        return _formatDate(vValue);
+    }
+
+    function _normalizeCustomFieldValue(vValue, sValueType) {
+        if (sValueType === "NUMBER") {
+            return _normalizeNumberCustomValue(vValue);
+        }
+
+        if (sValueType === "BOOLEAN") {
+            return _normalizeBooleanCustomValue(vValue);
+        }
+
+        if (sValueType === "DATE") {
+            return _normalizeDateCustomValue(vValue);
+        }
+
+        return _toTrimmedString(vValue);
+    }
+
+    function _customFieldTargetText(oField) {
+        if (_toTrimmedString(oField.purchaseOrder)) {
+            return "UPDATE - PO " + _toTrimmedString(oField.purchaseOrder);
+        }
+
+        return "CREATE - ID " + _toTrimmedString(oField.id);
+    }
+
+    function _customFieldDuplicateKey(oField) {
+        return [
+            oField.entity || "",
+            oField.id || "",
+            oField.purchaseOrder || "",
+            oField.purchaseOrderItem || "",
+            oField.odataName || ""
+        ].join("::");
+    }
+
+    function _validationIssue(sSeverity, oField, sMessage) {
+        return {
+            severity: sSeverity,
+            reference: ((oField.__source && oField.__source.sourceSheet) || "Custom Fields") +
+                (((oField.__source && oField.__source.sourceLine) || "") ? " line " + oField.__source.sourceLine : ""),
+            flowType: _toTrimmedString(oField.purchaseOrder) ? "UPDATE" : "CREATE",
+            groupKey: _toTrimmedString(oField.purchaseOrder) || _toTrimmedString(oField.id) || "(missing)",
+            message: sMessage
+        };
+    }
+
+    function _validateExtractedCustomFields(aCustomFields, aAvailableCustomFields) {
+        var oMetadataByName = (aAvailableCustomFields || []).reduce(function (oMap, oField) {
+            if (oField && oField.odataName) {
+                oMap[oField.odataName] = oField;
+            }
+            return oMap;
+        }, Object.create(null));
+        var oSeen = Object.create(null);
+        var aIssues = [];
+
+        (aCustomFields || []).forEach(function (oField) {
+            var oMetadata = oMetadataByName[oField.odataName] || {};
+            var sValue = _toTrimmedString(oField.value);
+            var sDuplicateKey = _customFieldDuplicateKey(oField);
+
+            if (!oField.entity) {
+                aIssues.push(_validationIssue("Error", oField, "Entity is required for every custom field."));
+            }
+            if (!oField.odataName) {
+                aIssues.push(_validationIssue("Error", oField, "OData field name is required for every custom field."));
+            }
+            if (!oField.valueType) {
+                aIssues.push(_validationIssue("Error", oField, "Value type is required for every custom field."));
+            }
+            if (!sValue && oMetadata.nullable === false) {
+                aIssues.push(_validationIssue("Error", oField, "Value is required for non-nullable custom field " + oField.odataName + "."));
+            }
+            if (oField.entity === "HEADER" && !oField.id && !oField.purchaseOrder) {
+                aIssues.push(_validationIssue("Error", oField, "Header custom fields require ID or Purchase Order."));
+            }
+            if (oField.entity === "ITEM" && !oField.purchaseOrderItem) {
+                aIssues.push(_validationIssue("Error", oField, "Item custom fields require Item Number."));
+            }
+            if (oField.entity === "ITEM" && !oField.id && !oField.purchaseOrder) {
+                aIssues.push(_validationIssue("Error", oField, "Item custom fields require ID or Purchase Order."));
+            }
+            if (oField.valueType === "NUMBER" && sValue && isNaN(Number(sValue))) {
+                aIssues.push(_validationIssue("Error", oField, "Number custom field " + oField.odataName + " must be numeric."));
+            }
+            if (oField.valueType === "BOOLEAN" && sValue && ["true", "false"].indexOf(sValue) === -1) {
+                aIssues.push(_validationIssue("Error", oField, "Boolean custom field " + oField.odataName + " must be true or false."));
+            }
+            if (oField.valueType === "STRING" && oMetadata.maxLength && sValue.length > Number(oMetadata.maxLength)) {
+                aIssues.push(_validationIssue("Error", oField, "Value for " + oField.odataName + " must be " + oMetadata.maxLength + " characters or fewer."));
+            }
+            if (oField.odataName && oSeen[sDuplicateKey]) {
+                aIssues.push(_validationIssue("Error", oField, "Duplicate custom field for the same target: " + oField.odataName + "."));
+            }
+            oSeen[sDuplicateKey] = true;
+        });
+
+        return aIssues;
+    }
+
+    function _extractCustomFieldsFromRows(oRowsByKey, aAvailableCustomFields) {
+        var aCustomFields = [];
+
+        (aAvailableCustomFields || []).forEach(function (oMetadata) {
+            var sSheetKey = _sheetKeyForTemplateSheet(oMetadata.templateSheet);
+            var aRows = sSheetKey ? (oRowsByKey[sSheetKey] || []) : [];
+
+            aRows.forEach(function (oRow, iIndex) {
+                var sRawValue;
+                var sValue;
+                var oField;
+
+                if (!Object.prototype.hasOwnProperty.call(oRow, oMetadata.odataName)) {
+                    return;
+                }
+
+                sRawValue = oRow[oMetadata.odataName];
+                sValue = _normalizeCustomFieldValue(sRawValue, oMetadata.valueType);
+
+                if (!sValue) {
+                    return;
+                }
+
+                oField = {
+                    rowId: "excel-" + oMetadata.odataName + "-" + sSheetKey + "-" + iIndex,
+                    entity: oMetadata.entity,
+                    id: _deriveFlowType(oRow) === "UPDATE" ? "" : _toTrimmedString(oRow.ID),
+                    purchaseOrder: _toTrimmedString(oRow["Purchase Order"]),
+                    purchaseOrderItem: oMetadata.entity === "ITEM" ? _toTrimmedString(oRow["Item Number"]) : "",
+                    odataName: oMetadata.odataName,
+                    label: oMetadata.label || oMetadata.odataName,
+                    edmType: oMetadata.edmType || "",
+                    value: sValue,
+                    valueType: oMetadata.valueType,
+                    nullable: !!oMetadata.nullable,
+                    maxLength: oMetadata.maxLength || "",
+                    templateSheet: oMetadata.templateSheet,
+                    sourceSheet: oRow.__source && oRow.__source.sourceSheet,
+                    sourceLine: oRow.__source && oRow.__source.sourceLine,
+                    targetLabel: _customFieldTargetText({
+                        id: _deriveFlowType(oRow) === "UPDATE" ? "" : _toTrimmedString(oRow.ID),
+                        purchaseOrder: _toTrimmedString(oRow["Purchase Order"])
+                    }),
+                    __source: oRow.__source
+                };
+
+                aCustomFields.push(oField);
+            });
+        });
+
+        console.log("Extracted customFields", aCustomFields);
+        return aCustomFields;
+    }
+
+    function _mergeCustomFieldValidation(oValidation, aCustomFieldIssues) {
+        var aIssues = (aCustomFieldIssues || []).map(function (oIssue) {
+            return Object.assign({}, oIssue, {
+                customField: true
+            });
+        });
+        var iErrorCount = aIssues.filter(function (oIssue) {
+            return oIssue.severity === "Error";
+        }).length;
+        var iWarningCount = aIssues.length - iErrorCount;
+        var oNextValidation = Object.assign({}, oValidation || {});
+
+        oNextValidation.errorCount = (oNextValidation.errorCount || 0) + iErrorCount;
+        oNextValidation.warningCount = (oNextValidation.warningCount || 0) + iWarningCount;
+        oNextValidation.issues = (oNextValidation.issues || []).concat(aIssues);
+        oNextValidation.summaryText = (oNextValidation.summaryText || "") +
+            (aIssues.length ? " Custom fields: " + iErrorCount + " blocking issues, " + iWarningCount + " warnings." : "");
+
+        return oNextValidation;
+    }
+
+    function _mergeAdditionalPayloadFields(oBasePayload, oRow, oCustomFieldLookup) {
         Object.keys(oRow || {}).forEach(function (sKey) {
             var sPayloadKey;
             var vValue;
 
             if (sKey.indexOf("__") === 0) {
+                return;
+            }
+
+            if (oCustomFieldLookup && oCustomFieldLookup[sKey]) {
                 return;
             }
 
@@ -1262,7 +1570,7 @@ sap.ui.define([
         };
     }
 
-    function _mapHeaderRow(oRow) {
+    function _mapHeaderRow(oRow, oCustomFieldLookup) {
         // Map friendly template column names into the snake_case request contract
         // consumed by the ABAP HTTP endpoint.
         var sPurchaseOrderType = _toTrimmedString(oRow["PO Type"]);
@@ -1285,10 +1593,10 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow), oRow, ["purchase_order", "source_sheet", "source_line", "source_item"]);
+        }, oRow, oCustomFieldLookup), oRow, ["purchase_order", "source_sheet", "source_line", "source_item"]);
     }
 
-    function _mapItemRow(oRow) {
+    function _mapItemRow(oRow, oCustomFieldLookup) {
         return _compactUpdatePayload(_mergeAdditionalPayloadFields({
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
@@ -1312,10 +1620,10 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow), oRow, ["purchase_order", "purchase_order_item", "source_sheet", "source_line", "source_item"]);
+        }, oRow, oCustomFieldLookup), oRow, ["purchase_order", "purchase_order_item", "source_sheet", "source_line", "source_item"]);
     }
 
-    function _mapScheduleRow(oRow) {
+    function _mapScheduleRow(oRow, oCustomFieldLookup) {
         return _compactUpdatePayload(_mergeAdditionalPayloadFields({
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
@@ -1327,10 +1635,10 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow), oRow, ["purchase_order", "purchase_order_item", "schedule_line", "source_sheet", "source_line", "source_item"]);
+        }, oRow, oCustomFieldLookup), oRow, ["purchase_order", "purchase_order_item", "schedule_line", "source_sheet", "source_line", "source_item"]);
     }
 
-    function _mapAccountAssignmentRow(oRow) {
+    function _mapAccountAssignmentRow(oRow, oCustomFieldLookup) {
         return _compactUpdatePayload(_mergeAdditionalPayloadFields({
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
@@ -1343,10 +1651,10 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow), oRow, ["purchase_order", "purchase_order_item", "account_assignment_number", "source_sheet", "source_line", "source_item"]);
+        }, oRow, oCustomFieldLookup), oRow, ["purchase_order", "purchase_order_item", "account_assignment_number", "source_sheet", "source_line", "source_item"]);
     }
 
-    function _mapPoNoteRow(oRow) {
+    function _mapPoNoteRow(oRow, oCustomFieldLookup) {
         var sTextObjectType = _normalizeTextObjectType(oRow["Text Object Type"], "F01", PO_NOTE_TEXT_OBJECT_TYPE_ALIASES);
         var sLanguage = _normalizeLanguageCode(oRow.Language) || "EN";
         var sPlainLongText = _toTrimmedString(oRow["Long Text"] || oRow.PlainLongText);
@@ -1363,10 +1671,10 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow);
+        }, oRow, oCustomFieldLookup);
     }
 
-    function _mapItemNoteRow(oRow) {
+    function _mapItemNoteRow(oRow, oCustomFieldLookup) {
         var sTextObjectType = _normalizeTextObjectType(oRow["Text Object Type"], "F02", ITEM_NOTE_TEXT_OBJECT_TYPE_ALIASES);
         var sLanguage = _normalizeLanguageCode(oRow.Language) || "EN";
         var sPlainLongText = _toTrimmedString(oRow["Long Text"] || oRow.PlainLongText);
@@ -1384,7 +1692,7 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow);
+        }, oRow, oCustomFieldLookup);
     }
 
     function _groupNotesByPoReference(aNotes, bItemNotes) {
@@ -1448,14 +1756,28 @@ sap.ui.define([
         return oRequestBody;
     }
 
-    function _buildFlatPayload(oTemplateRowsByKey) {
+    function _buildFlatPayload(oTemplateRowsByKey, aAvailableCustomFields) {
+        var oCustomFieldLookup = _customFieldLookup(aAvailableCustomFields);
+
         return {
-            headers: (oTemplateRowsByKey.headers || []).map(_mapHeaderRow),
-            items: (oTemplateRowsByKey.items || []).map(_mapItemRow),
-            schedule_lines: (oTemplateRowsByKey.schedule_lines || []).map(_mapScheduleRow),
-            account_assign: (oTemplateRowsByKey.account_assign || []).map(_mapAccountAssignmentRow),
-            po_notes: (oTemplateRowsByKey.po_notes || []).map(_mapPoNoteRow),
-            item_notes: (oTemplateRowsByKey.item_notes || []).map(_mapItemNoteRow)
+            headers: (oTemplateRowsByKey.headers || []).map(function (oRow) {
+                return _mapHeaderRow(oRow, oCustomFieldLookup);
+            }),
+            items: (oTemplateRowsByKey.items || []).map(function (oRow) {
+                return _mapItemRow(oRow, oCustomFieldLookup);
+            }),
+            schedule_lines: (oTemplateRowsByKey.schedule_lines || []).map(function (oRow) {
+                return _mapScheduleRow(oRow, oCustomFieldLookup);
+            }),
+            account_assign: (oTemplateRowsByKey.account_assign || []).map(function (oRow) {
+                return _mapAccountAssignmentRow(oRow, oCustomFieldLookup);
+            }),
+            po_notes: (oTemplateRowsByKey.po_notes || []).map(function (oRow) {
+                return _mapPoNoteRow(oRow, oCustomFieldLookup);
+            }),
+            item_notes: (oTemplateRowsByKey.item_notes || []).map(function (oRow) {
+                return _mapItemNoteRow(oRow, oCustomFieldLookup);
+            })
         };
     }
 
@@ -1478,14 +1800,17 @@ sap.ui.define([
                 purchaseOrder: _toTrimmedString(oField.purchaseOrder),
                 purchaseOrderItem: _toTrimmedString(oField.purchaseOrderItem),
                 odataName: _toTrimmedString(oField.odataName),
-                value: _toTrimmedString(oField.value),
-                valueType: oField.valueType
+                value: _normalizeCustomFieldValue(oField.value, oField.valueType),
+                valueType: _normalizeCustomFieldValueType(oField.valueType)
             };
+        }).filter(function (oField) {
+            return oField.entity && oField.odataName && oField.valueType && oField.value;
         });
+        console.log("Final payload before POST", oNextPayload);
         return oNextPayload;
     }
 
-    function _parseTemplatePayload(oTemplateRowsByKey) {
+    function _parseTemplatePayload(oTemplateRowsByKey, aAvailableCustomFields) {
         // Convert parsed workbook sheets into normalized rows, validation
         // details, and the flat backend payload arrays.
         var oNormalizedRowsByKey = {};
@@ -1493,6 +1818,9 @@ sap.ui.define([
             oMap[SHEET_CONFIG[sSheetName].key] = SHEET_CONFIG[sSheetName];
             return oMap;
         }, {});
+        var aCustomFields;
+        var aCustomFieldIssues;
+        var oValidation;
 
         Object.keys(oTemplateRowsByKey).forEach(function (sKey) {
             oNormalizedRowsByKey[sKey] = (oTemplateRowsByKey[sKey] || []).map(function (oRow) {
@@ -1500,14 +1828,19 @@ sap.ui.define([
             });
         });
 
+        aCustomFields = _extractCustomFieldsFromRows(oNormalizedRowsByKey, aAvailableCustomFields || []);
+        aCustomFieldIssues = _validateExtractedCustomFields(aCustomFields, aAvailableCustomFields || []);
+        oValidation = _mergeCustomFieldValidation(_buildValidationSummary(oNormalizedRowsByKey), aCustomFieldIssues);
+
         return {
             rowsByKey: oNormalizedRowsByKey,
-            validation: _buildValidationSummary(oNormalizedRowsByKey),
-            payload: _buildFlatPayload(oNormalizedRowsByKey)
+            customFields: aCustomFields,
+            validation: oValidation,
+            payload: _buildFlatPayload(oNormalizedRowsByKey, aAvailableCustomFields || [])
         };
     }
 
-    function _buildGenericPayload(aRows) {
+    function _buildGenericPayload(aRows, aAvailableCustomFields) {
         return _parseTemplatePayload({
             headers: aRows.map(function (oRow) {
                 return Object.assign({}, oRow, {
@@ -1522,6 +1855,20 @@ sap.ui.define([
             account_assign: [],
             po_notes: [],
             item_notes: []
+        }, aAvailableCustomFields || []);
+    }
+
+    function _loadAvailableCustomFieldsForImport() {
+        return fetchAvailableCustomFields().then(function (aFields) {
+            return {
+                fields: aFields,
+                warning: ""
+            };
+        }).catch(function () {
+            return {
+                fields: [],
+                warning: "Could not load SAP custom fields. Standard template/upload is still available."
+            };
         });
     }
 
@@ -1531,13 +1878,21 @@ sap.ui.define([
         var sExtension = _validateExtension(oFile.name);
 
         if (sExtension === "csv") {
-            return _readFileAsText(oFile).then(function (sContent) {
+            return Promise.all([
+                _readFileAsText(oFile),
+                _loadAvailableCustomFieldsForImport()
+            ]).then(function (aResults) {
+                var sContent = aResults[0];
+                var oCustomFieldResult = aResults[1];
                 var aRows = _parseCsv(sContent);
-                var oParsed = _buildGenericPayload(aRows);
+                var oParsed = _buildGenericPayload(aRows, oCustomFieldResult.fields);
 
                 return {
                     payload: oParsed.payload,
                     validation: oParsed.validation,
+                    customFields: oParsed.customFields,
+                    availableCustomFields: oCustomFieldResult.fields,
+                    customFieldsWarning: oCustomFieldResult.warning,
                     preview: PreviewModelBuilder.buildGenericPreview("CSV preview", oParsed.rowsByKey.headers, oParsed.validation),
                     meta: {
                         rowCount: aRows.length,
@@ -1548,14 +1903,22 @@ sap.ui.define([
             });
         }
 
-        return _parseExcel(oFile).then(function (oExcelResult) {
+        return Promise.all([
+            _parseExcel(oFile),
+            _loadAvailableCustomFieldsForImport()
+        ]).then(function (aResults) {
+            var oExcelResult = aResults[0];
+            var oCustomFieldResult = aResults[1];
             var oParsed;
 
             if (oExcelResult.mode === "generic") {
-                oParsed = _buildGenericPayload(oExcelResult.rows);
+                oParsed = _buildGenericPayload(oExcelResult.rows, oCustomFieldResult.fields);
                 return {
                     payload: oParsed.payload,
                     validation: oParsed.validation,
+                    customFields: oParsed.customFields,
+                    availableCustomFields: oCustomFieldResult.fields,
+                    customFieldsWarning: oCustomFieldResult.warning,
                     preview: PreviewModelBuilder.buildGenericPreview(oExcelResult.sheetName || "Excel preview", oParsed.rowsByKey.headers, oParsed.validation),
                     meta: {
                         rowCount: oExcelResult.rows.length,
@@ -1565,10 +1928,13 @@ sap.ui.define([
                 };
             }
 
-            oParsed = _parseTemplatePayload(oExcelResult.sheets);
+            oParsed = _parseTemplatePayload(oExcelResult.sheets, oCustomFieldResult.fields);
             return {
                 payload: oParsed.payload,
                 validation: oParsed.validation,
+                customFields: oParsed.customFields,
+                availableCustomFields: oCustomFieldResult.fields,
+                customFieldsWarning: oCustomFieldResult.warning,
                 preview: PreviewModelBuilder.buildTemplatePreview(oParsed.rowsByKey, SHEET_CONFIG, oParsed.validation),
                 meta: {
                     rowCount: Object.keys(oParsed.rowsByKey).reduce(function (iTotal, sKey) {
@@ -1611,7 +1977,7 @@ sap.ui.define([
 
         return performJsonRequest(buildServiceUrl(""), {
             method: "POST",
-            fileName: sFileName || "",
+            fileName: sFileName || "po-upload.xlsx",
             body: oRequestBody
         })
             .then(function (oRequestResult) {
@@ -1678,41 +2044,904 @@ sap.ui.define([
         });
     }
 
+    function _arrayBufferFromBlob(oBlob) {
+        if (oBlob.arrayBuffer) {
+            return oBlob.arrayBuffer();
+        }
+
+        return new Promise(function (resolve, reject) {
+            var oReader = new FileReader();
+
+            oReader.onload = function (oEvent) {
+                resolve(oEvent.target.result);
+            };
+            oReader.onerror = function () {
+                reject(new Error("Could not read the template."));
+            };
+            oReader.readAsArrayBuffer(oBlob);
+        });
+    }
+
+    function _downloadBlob(oBlob, sFileName) {
+        var sBlobUrl = window.URL.createObjectURL(oBlob);
+        var oLink = document.createElement("a");
+
+        oLink.href = sBlobUrl;
+        oLink.download = sFileName || TEMPLATE_FILENAME;
+        oLink.style.display = "none";
+        document.body.appendChild(oLink);
+        oLink.click();
+        setTimeout(function () {
+            document.body.removeChild(oLink);
+            window.URL.revokeObjectURL(sBlobUrl);
+        }, 100);
+    }
+
+    function _escapeXml(sValue) {
+        return _toTrimmedString(sValue)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&apos;");
+    }
+
+    function _columnIndexToName(iColumnIndex) {
+        var sName = "";
+        var iIndex = iColumnIndex;
+
+        while (iIndex >= 0) {
+            sName = String.fromCharCode((iIndex % 26) + 65) + sName;
+            iIndex = Math.floor(iIndex / 26) - 1;
+        }
+
+        return sName;
+    }
+
+    function _columnNameToIndex(sColumnName) {
+        return _toTrimmedString(sColumnName).toUpperCase().split("").reduce(function (iTotal, sChar) {
+            return (iTotal * 26) + sChar.charCodeAt(0) - 64;
+        }, 0) - 1;
+    }
+
+    function _cellColumnIndex(sCellRef) {
+        var oMatch = /^([A-Z]+)/i.exec(_toTrimmedString(sCellRef));
+
+        return oMatch ? _columnNameToIndex(oMatch[1]) : -1;
+    }
+
+    function _parseXml(sXml) {
+        return new window.DOMParser().parseFromString(sXml, "application/xml");
+    }
+
+    function _serializeXml(oXml) {
+        return new window.XMLSerializer().serializeToString(oXml);
+    }
+
+    function _directChildElementsByName(oNode, sLocalName) {
+        return Array.prototype.filter.call(oNode ? oNode.childNodes : [], function (oChild) {
+            return oChild.nodeType === 1 && oChild.localName === sLocalName;
+        });
+    }
+
+    function _sharedStringsFromXml(sXml) {
+        if (!sXml) {
+            return [];
+        }
+
+        return Array.prototype.map.call(_parseXml(sXml).getElementsByTagNameNS("*", "si"), function (oSi) {
+            return Array.prototype.map.call(oSi.getElementsByTagNameNS("*", "t"), function (oText) {
+                return oText.textContent || "";
+            }).join("");
+        });
+    }
+
+    function _cellText(oCell, aSharedStrings) {
+        var sType = oCell && oCell.getAttribute("t");
+        var oValue;
+
+        if (!oCell) {
+            return "";
+        }
+
+        if (sType === "inlineStr") {
+            oValue = oCell.getElementsByTagNameNS("*", "t")[0];
+            return _toTrimmedString(oValue && oValue.textContent);
+        }
+
+        oValue = oCell.getElementsByTagNameNS("*", "v")[0];
+        if (sType === "s") {
+            return _toTrimmedString(aSharedStrings[Number(oValue && oValue.textContent)] || "");
+        }
+
+        return _toTrimmedString(oValue && oValue.textContent);
+    }
+
+    function _sheetXmlPathFromTarget(sTarget) {
+        var sCleanTarget = _toTrimmedString(sTarget).replace(/^\/+/, "");
+
+        if (!sCleanTarget) {
+            return "";
+        }
+
+        if (sCleanTarget.indexOf("xl/") === 0) {
+            return sCleanTarget;
+        }
+
+        return "xl/" + sCleanTarget;
+    }
+
+    function _worksheetPathsBySheetName(sWorkbookXml, sWorkbookRelsXml) {
+        var oWorkbook = _parseXml(sWorkbookXml);
+        var oRels = _parseXml(sWorkbookRelsXml);
+        var oTargetsById = {};
+
+        Array.prototype.forEach.call(oRels.getElementsByTagNameNS("*", "Relationship"), function (oRel) {
+            oTargetsById[oRel.getAttribute("Id")] = _sheetXmlPathFromTarget(oRel.getAttribute("Target"));
+        });
+
+        return Array.prototype.reduce.call(oWorkbook.getElementsByTagNameNS("*", "sheet"), function (oMap, oSheet) {
+            var sRelationshipId = oSheet.getAttribute("r:id") || oSheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+            var sSheetName = oSheet.getAttribute("name");
+
+            if (sSheetName && oTargetsById[sRelationshipId]) {
+                oMap[sSheetName] = oTargetsById[sRelationshipId];
+            }
+
+            return oMap;
+        }, {});
+    }
+
+    function _ensureWorksheetRow(oXml, iRowNumber) {
+        var oSheetData = oXml.getElementsByTagNameNS("*", "sheetData")[0];
+        var aRows = Array.prototype.slice.call(oXml.getElementsByTagNameNS("*", "row"));
+        var oExisting = aRows.find(function (oRow) {
+            return Number(oRow.getAttribute("r")) === iRowNumber;
+        });
+        var oNextRow;
+        var oRow;
+
+        if (oExisting) {
+            return oExisting;
+        }
+
+        oRow = oXml.createElementNS(oSheetData.namespaceURI, "row");
+        oRow.setAttribute("r", String(iRowNumber));
+        oNextRow = aRows.find(function (oCandidate) {
+            return Number(oCandidate.getAttribute("r")) > iRowNumber;
+        });
+
+        if (oNextRow) {
+            oSheetData.insertBefore(oRow, oNextRow);
+        } else {
+            oSheetData.appendChild(oRow);
+        }
+
+        return oRow;
+    }
+
+    function _worksheetMaxColumnIndex(oXml) {
+        return Array.prototype.reduce.call(oXml.getElementsByTagNameNS("*", "c"), function (iMax, oCell) {
+            return Math.max(iMax, _cellColumnIndex(oCell.getAttribute("r")));
+        }, -1);
+    }
+
+    function _worksheetMaxRowNumber(oXml) {
+        return Array.prototype.reduce.call(oXml.getElementsByTagNameNS("*", "row"), function (iMax, oRow) {
+            return Math.max(iMax, Number(oRow.getAttribute("r")) || 0);
+        }, 0);
+    }
+
+    function _rowMaxColumnIndex(oRow) {
+        return _directChildElementsByName(oRow, "c").reduce(function (iMax, oCell) {
+            return Math.max(iMax, _cellColumnIndex(oCell.getAttribute("r")));
+        }, -1);
+    }
+
+    function _lastCellStyle(oRow) {
+        var aCells = _directChildElementsByName(oRow, "c");
+        var oLastCell = aCells.reverse().find(function (oCell) {
+            return oCell.getAttribute("s");
+        });
+
+        return oLastCell ? oLastCell.getAttribute("s") : "";
+    }
+
+    function _backfillMissingRowStyles(oRow) {
+        var sLastStyle = "";
+
+        _directChildElementsByName(oRow, "c").forEach(function (oCell) {
+            var sStyle = oCell.getAttribute("s");
+
+            if (sStyle) {
+                sLastStyle = sStyle;
+            } else if (sLastStyle) {
+                oCell.setAttribute("s", sLastStyle);
+            }
+        });
+    }
+
+    function _rowCellByColumnIndex(oRow, iColumnIndex) {
+        return _directChildElementsByName(oRow, "c").find(function (oCell) {
+            return _cellColumnIndex(oCell.getAttribute("r")) === iColumnIndex;
+        });
+    }
+
+    function _insertBlankStyledCell(oXml, oRow, iColumnIndex, iRowNumber, sStyle) {
+        var sCellRef = _columnIndexToName(iColumnIndex) + iRowNumber;
+        var sStyleAttribute = sStyle ? ' s="' + _escapeXml(sStyle) + '"' : "";
+        var oCellXml = _parseXml(
+            '<c xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" r="' + sCellRef + '"' +
+            sStyleAttribute + ' />'
+        );
+        var oCell = oXml.importNode(oCellXml.documentElement, true);
+        var oNextCell = _directChildElementsByName(oRow, "c").find(function (oCandidate) {
+            return _cellColumnIndex(oCandidate.getAttribute("r")) > iColumnIndex;
+        });
+
+        if (oNextCell) {
+            oRow.insertBefore(oCell, oNextCell);
+        } else {
+            oRow.appendChild(oCell);
+        }
+    }
+
+    function _ensureStyledRowThroughColumn(oXml, oRow, iRowNumber, iMaxColumnIndex) {
+        var sLastStyle;
+        var iColumnIndex;
+        var oCell;
+        var sStyle;
+
+        if (iMaxColumnIndex < 0) {
+            return;
+        }
+
+        _backfillMissingRowStyles(oRow);
+        sLastStyle = _lastCellStyle(oRow);
+
+        if (!sLastStyle) {
+            return;
+        }
+
+        for (iColumnIndex = 0; iColumnIndex <= iMaxColumnIndex; iColumnIndex++) {
+            oCell = _rowCellByColumnIndex(oRow, iColumnIndex);
+
+            if (!oCell) {
+                _insertBlankStyledCell(oXml, oRow, iColumnIndex, iRowNumber, sLastStyle);
+                continue;
+            }
+
+            sStyle = oCell.getAttribute("s");
+            if (sStyle) {
+                sLastStyle = sStyle;
+            } else {
+                oCell.setAttribute("s", sLastStyle);
+            }
+        }
+    }
+
+    function _normalizeWorksheetHeaderBands(oXml, iMaxColumnIndex) {
+        [1, 2, 3, 4, 5, 6, 7].forEach(function (iRowNumber) {
+            _ensureStyledRowThroughColumn(oXml, _ensureWorksheetRow(oXml, iRowNumber), iRowNumber, iMaxColumnIndex);
+        });
+    }
+
+    function _normalizeWorksheetFillRows(oXml, iMaxColumnIndex) {
+        var iMaxRowNumber = _worksheetMaxRowNumber(oXml);
+        var iRowNumber;
+        var oRow;
+
+        for (iRowNumber = 8; iRowNumber <= iMaxRowNumber; iRowNumber++) {
+            oRow = Array.prototype.find.call(oXml.getElementsByTagNameNS("*", "row"), function (oCandidate) {
+                return Number(oCandidate.getAttribute("r")) === iRowNumber;
+            });
+
+            if (oRow) {
+                _ensureStyledRowThroughColumn(oXml, oRow, iRowNumber, iMaxColumnIndex);
+            }
+        }
+    }
+
+    function _normalizeWorksheetTemplateStyles(oXml, iMaxColumnIndex) {
+        _normalizeWorksheetHeaderBands(oXml, iMaxColumnIndex);
+        _normalizeWorksheetFillRows(oXml, iMaxColumnIndex);
+    }
+
+    function _customFieldLabel(oField) {
+        var sLabel = oField.label || oField.odataName;
+
+        return sLabel;
+    }
+
+    function _customFieldTypeSummary(oField) {
+        var sType = oField.valueType || "STRING";
+        var aParts = [sType.charAt(0) + sType.slice(1).toLowerCase()];
+
+        if (oField.maxLength) {
+            aParts.push("max " + oField.maxLength);
+        }
+
+        if (oField.edmType) {
+            aParts.push(oField.edmType);
+        }
+
+        return aParts.join("  ");
+    }
+
+    function _customFieldInputHint(oField) {
+        var sType = oField.valueType || "STRING";
+        var aParts;
+
+        if (sType === "DATE") {
+            aParts = ["Date  (YYYY-MM-DD)"];
+        } else if (sType === "BOOLEAN") {
+            aParts = ["true  or  false"];
+        } else if (sType === "NUMBER") {
+            aParts = ["Number"];
+        } else {
+            aParts = [oField.maxLength ? "Text  (max " + oField.maxLength + " characters)" : "Text"];
+        }
+
+        return aParts.join("  -  ");
+    }
+
+    function _customFieldColumnWidth(oField) {
+        var iLongestText = [
+            oField.odataName,
+            _customFieldLabel(oField),
+            _customFieldTypeSummary(oField),
+            _customFieldInputHint(oField)
+        ].reduce(function (iLongest, sText) {
+            return Math.max(iLongest, _toTrimmedString(sText).length);
+        }, 0);
+
+        return Math.min(CUSTOM_FIELD_MAX_COLUMN_WIDTH, Math.max(CUSTOM_FIELD_MIN_COLUMN_WIDTH, Math.ceil(iLongestText * 0.9)));
+    }
+
+    function _labelRowStyle(oRow, aSharedStrings, bNullable) {
+        var aCells = _directChildElementsByName(oRow, "c");
+        var oPreferred = aCells.find(function (oCell) {
+            var sText = _cellText(oCell, aSharedStrings);
+
+            return !bNullable && oCell.getAttribute("s") && sText.indexOf("*") === 0;
+        });
+
+        return oPreferred ? oPreferred.getAttribute("s") : _lastCellStyle(oRow);
+    }
+
+    function _appendInlineStringCell(oXml, oRow, iColumnIndex, iRowNumber, sValue, sStyle) {
+        var sCellRef = _columnIndexToName(iColumnIndex) + iRowNumber;
+        var sStyleAttribute = sStyle ? ' s="' + _escapeXml(sStyle) + '"' : "";
+        var oCellXml = _parseXml(
+            '<c xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" r="' + sCellRef + '"' +
+            sStyleAttribute + ' t="inlineStr"><is><t>' + _escapeXml(sValue) + '</t></is></c>'
+        );
+        var oCell = oXml.importNode(oCellXml.documentElement, true);
+
+        oRow.appendChild(oCell);
+    }
+
+    function _ensureWorksheetColsNode(oXml) {
+        var oWorksheet = oXml.documentElement;
+        var oCols = oXml.getElementsByTagNameNS("*", "cols")[0];
+        var oSheetData;
+        var oSheetFormatPr;
+
+        if (oCols) {
+            return oCols;
+        }
+
+        oCols = oXml.createElementNS(oWorksheet.namespaceURI, "cols");
+        oSheetData = oXml.getElementsByTagNameNS("*", "sheetData")[0];
+        oSheetFormatPr = oXml.getElementsByTagNameNS("*", "sheetFormatPr")[0];
+
+        if (oSheetData) {
+            oWorksheet.insertBefore(oCols, oSheetData);
+        } else if (oSheetFormatPr && oSheetFormatPr.nextSibling) {
+            oWorksheet.insertBefore(oCols, oSheetFormatPr.nextSibling);
+        } else {
+            oWorksheet.appendChild(oCols);
+        }
+
+        return oCols;
+    }
+
+    function _setWorksheetColumnWidth(oXml, iColumnIndex, fWidth) {
+        var iColumnNumber = iColumnIndex + 1;
+        var oCols = _ensureWorksheetColsNode(oXml);
+        var aColumns = _directChildElementsByName(oCols, "col");
+        var oExisting = aColumns.find(function (oColumn) {
+            var iMin = Number(oColumn.getAttribute("min")) || 0;
+            var iMax = Number(oColumn.getAttribute("max")) || iMin;
+
+            return iMin <= iColumnNumber && iColumnNumber <= iMax;
+        });
+        var oNextColumn;
+
+        if (!oExisting) {
+            oExisting = oXml.createElementNS(oCols.namespaceURI, "col");
+            oExisting.setAttribute("min", String(iColumnNumber));
+            oExisting.setAttribute("max", String(iColumnNumber));
+            oNextColumn = aColumns.find(function (oColumn) {
+                return Number(oColumn.getAttribute("min")) > iColumnNumber;
+            });
+
+            if (oNextColumn) {
+                oCols.insertBefore(oExisting, oNextColumn);
+            } else {
+                oCols.appendChild(oExisting);
+            }
+        }
+
+        oExisting.setAttribute("width", String(fWidth));
+        oExisting.setAttribute("customWidth", "1");
+    }
+
+    function _updateWorksheetDimension(oXml, iMaxColumnIndex) {
+        var oDimension = oXml.getElementsByTagNameNS("*", "dimension")[0];
+        var sRef;
+        var aParts;
+        var sStart;
+        var sEnd;
+        var oEndMatch;
+
+        if (!oDimension || iMaxColumnIndex < 0) {
+            return;
+        }
+
+        sRef = oDimension.getAttribute("ref") || "A1";
+        aParts = sRef.split(":");
+        sStart = aParts[0] || "A1";
+        sEnd = aParts[1] || sStart;
+        oEndMatch = /^([A-Z]+)(\d+)$/i.exec(sEnd);
+
+        if (oEndMatch) {
+            sEnd = _columnIndexToName(Math.max(_columnNameToIndex(oEndMatch[1]), iMaxColumnIndex)) + oEndMatch[2];
+            oDimension.setAttribute("ref", sStart + ":" + sEnd);
+        }
+    }
+
+    function _appendCustomFieldColumnsToWorksheetXml(sSheetXml, aFields, aSharedStrings) {
+        var oXml = _parseXml(sSheetXml);
+        var iOriginalMaxColumn = _worksheetMaxColumnIndex(oXml);
+        var oApiHeaderRow = _ensureWorksheetRow(oXml, 4);
+        var oLabelHeaderRow = _ensureWorksheetRow(oXml, 5);
+        var oTypeRow = _ensureWorksheetRow(oXml, 6);
+        var oHintRow = _ensureWorksheetRow(oXml, 7);
+        var oExistingHeaders = {};
+        var iNextColumn = Math.max(
+            _worksheetMaxColumnIndex(oXml),
+            _rowMaxColumnIndex(oApiHeaderRow),
+            _rowMaxColumnIndex(oLabelHeaderRow),
+            _rowMaxColumnIndex(oTypeRow),
+            _rowMaxColumnIndex(oHintRow)
+        ) + 1;
+        var sApiHeaderStyle;
+        var sTypeStyle;
+        var sHintStyle;
+        var iAdded = 0;
+
+        _normalizeWorksheetTemplateStyles(oXml, iOriginalMaxColumn);
+        sApiHeaderStyle = _lastCellStyle(oApiHeaderRow);
+        sTypeStyle = _lastCellStyle(oTypeRow);
+        sHintStyle = _lastCellStyle(oHintRow);
+
+        _directChildElementsByName(oApiHeaderRow, "c").forEach(function (oCell) {
+            var sText = _cellText(oCell, aSharedStrings);
+
+            if (sText) {
+                oExistingHeaders[sText] = true;
+            }
+        });
+
+        (aFields || []).forEach(function (oField) {
+            if (!oField.odataName || oExistingHeaders[oField.odataName]) {
+                return;
+            }
+
+            _appendInlineStringCell(oXml, oApiHeaderRow, iNextColumn, 4, oField.odataName, sApiHeaderStyle);
+            _appendInlineStringCell(oXml, oLabelHeaderRow, iNextColumn, 5, _customFieldLabel(oField), _labelRowStyle(oLabelHeaderRow, aSharedStrings, oField.nullable));
+            _appendInlineStringCell(oXml, oTypeRow, iNextColumn, 6, _customFieldTypeSummary(oField), sTypeStyle);
+            _appendInlineStringCell(oXml, oHintRow, iNextColumn, 7, _customFieldInputHint(oField), sHintStyle);
+            _setWorksheetColumnWidth(oXml, iNextColumn, _customFieldColumnWidth(oField));
+            oExistingHeaders[oField.odataName] = true;
+            iNextColumn++;
+            iAdded++;
+        });
+
+        _normalizeWorksheetTemplateStyles(oXml, iNextColumn - 1);
+        _updateWorksheetDimension(oXml, iNextColumn - 1);
+
+        return {
+            xml: _serializeXml(oXml),
+            added: iAdded
+        };
+    }
+
+    function _findWorkbookSheetName(oWorkbook, sTemplateSheet) {
+        var sRequested = _toTrimmedString(sTemplateSheet);
+        var sResolved = SHEET_NAME_BY_TEMPLATE_NAME[sRequested] || sRequested;
+
+        if (oWorkbook.Sheets[sResolved]) {
+            return sResolved;
+        }
+
+        return oWorkbook.SheetNames.find(function (sName) {
+            return sName === sRequested || sName.replace(/^\d+\s*-\s*/, "") === sRequested;
+        }) || "";
+    }
+
+    function _sheetCellStyleBefore(XLSX, oSheet, iRow, iColumn) {
+        var iCurrentColumn;
+        var oCell;
+
+        for (iCurrentColumn = iColumn - 1; iCurrentColumn >= 0; iCurrentColumn--) {
+            oCell = oSheet[XLSX.utils.encode_cell({
+                r: iRow,
+                c: iCurrentColumn
+            })];
+
+            if (oCell && oCell.s) {
+                return oCell.s;
+            }
+        }
+
+        return null;
+    }
+
+    function _backfillMissingSheetRowStyles(XLSX, oSheet, iRow, iLastColumn) {
+        var iCurrentColumn;
+        var vLastStyle = null;
+        var oCell;
+
+        for (iCurrentColumn = 0; iCurrentColumn <= iLastColumn; iCurrentColumn++) {
+            oCell = oSheet[XLSX.utils.encode_cell({
+                r: iRow,
+                c: iCurrentColumn
+            })];
+
+            if (!oCell) {
+                continue;
+            }
+
+            if (oCell.s) {
+                vLastStyle = oCell.s;
+            } else if (vLastStyle) {
+                oCell.s = vLastStyle;
+            }
+        }
+    }
+
+    function _ensureStyledSheetRowThroughColumn(XLSX, oSheet, iRow, iLastColumn) {
+        var iCurrentColumn;
+        var vLastStyle = _sheetCellStyleBefore(XLSX, oSheet, iRow, iLastColumn + 1);
+        var sAddress;
+        var oCell;
+
+        if (!vLastStyle) {
+            return;
+        }
+
+        for (iCurrentColumn = 0; iCurrentColumn <= iLastColumn; iCurrentColumn++) {
+            sAddress = XLSX.utils.encode_cell({
+                r: iRow,
+                c: iCurrentColumn
+            });
+            oCell = oSheet[sAddress];
+
+            if (!oCell) {
+                oSheet[sAddress] = {
+                    t: "z",
+                    s: vLastStyle
+                };
+                continue;
+            }
+
+            if (oCell.s) {
+                vLastStyle = oCell.s;
+            } else {
+                oCell.s = vLastStyle;
+            }
+        }
+    }
+
+    function _normalizeSheetHeaderBands(XLSX, oSheet, iLastColumn) {
+        [0, 1, 2, 3, 4, 5, 6].forEach(function (iRow) {
+            _backfillMissingSheetRowStyles(XLSX, oSheet, iRow, iLastColumn);
+            _ensureStyledSheetRowThroughColumn(XLSX, oSheet, iRow, iLastColumn);
+        });
+    }
+
+    function _normalizeSheetFillRows(XLSX, oSheet, iLastColumn, iLastRow) {
+        var iRow;
+
+        for (iRow = 7; iRow <= iLastRow; iRow++) {
+            _backfillMissingSheetRowStyles(XLSX, oSheet, iRow, iLastColumn);
+            _ensureStyledSheetRowThroughColumn(XLSX, oSheet, iRow, iLastColumn);
+        }
+    }
+
+    function _normalizeSheetTemplateStyles(XLSX, oSheet, oRange) {
+        _normalizeSheetHeaderBands(XLSX, oSheet, oRange.e.c);
+        _normalizeSheetFillRows(XLSX, oSheet, oRange.e.c, oRange.e.r);
+    }
+
+    function _setSheetColumnWidth(oSheet, iColumnIndex, fWidth) {
+        if (!oSheet["!cols"]) {
+            oSheet["!cols"] = [];
+        }
+
+        oSheet["!cols"][iColumnIndex] = Object.assign({}, oSheet["!cols"][iColumnIndex] || {}, {
+            wch: fWidth
+        });
+    }
+
+    function _appendCustomFieldColumnsToSheet(XLSX, oSheet, aFields) {
+        var oRange;
+        var iHeaderRow = 3;
+        var iLabelRow = 4;
+        var iTypeRow = 5;
+        var iHintRow = 6;
+        var iNextColumn;
+        var oExistingHeaders = Object.create(null);
+
+        if (!oSheet || !oSheet["!ref"]) {
+            return 0;
+        }
+
+        oRange = XLSX.utils.decode_range(oSheet["!ref"]);
+        _normalizeSheetTemplateStyles(XLSX, oSheet, oRange);
+
+        for (iNextColumn = oRange.s.c; iNextColumn <= oRange.e.c; iNextColumn++) {
+            var oHeaderCell = oSheet[XLSX.utils.encode_cell({
+                r: iHeaderRow,
+                c: iNextColumn
+            })];
+            var sHeader = _toTrimmedString(oHeaderCell && (oHeaderCell.w !== undefined ? oHeaderCell.w : oHeaderCell.v));
+
+            if (sHeader) {
+                oExistingHeaders[sHeader] = true;
+            }
+        }
+
+        iNextColumn = oRange.e.c + 1;
+
+        var iAddedColumns = (aFields || []).reduce(function (iAdded, oField) {
+            var sHeaderAddress;
+            var sLabelAddress;
+            var sTypeAddress;
+            var sHintAddress;
+            var vPreviousHeaderStyle;
+            var vPreviousLabelStyle;
+            var vPreviousTypeStyle;
+            var vPreviousHintStyle;
+            var aCommentParts;
+
+            if (!oField.odataName || oExistingHeaders[oField.odataName]) {
+                return iAdded;
+            }
+
+            sHeaderAddress = XLSX.utils.encode_cell({
+                r: iHeaderRow,
+                c: iNextColumn
+            });
+            sLabelAddress = XLSX.utils.encode_cell({
+                r: iLabelRow,
+                c: iNextColumn
+            });
+            sTypeAddress = XLSX.utils.encode_cell({
+                r: iTypeRow,
+                c: iNextColumn
+            });
+            sHintAddress = XLSX.utils.encode_cell({
+                r: iHintRow,
+                c: iNextColumn
+            });
+            vPreviousHeaderStyle = _sheetCellStyleBefore(XLSX, oSheet, iHeaderRow, iNextColumn);
+            vPreviousLabelStyle = _sheetCellStyleBefore(XLSX, oSheet, iLabelRow, iNextColumn);
+            vPreviousTypeStyle = _sheetCellStyleBefore(XLSX, oSheet, iTypeRow, iNextColumn);
+            vPreviousHintStyle = _sheetCellStyleBefore(XLSX, oSheet, iHintRow, iNextColumn);
+            aCommentParts = [
+                oField.label || oField.odataName,
+                "Type: " + (oField.valueType || "STRING"),
+                oField.maxLength ? "Max length: " + oField.maxLength : ""
+            ].filter(Boolean);
+
+            oSheet[sHeaderAddress] = {
+                t: "s",
+                v: oField.odataName,
+                c: [{
+                    a: "SAP",
+                    t: aCommentParts.join("\n")
+                }]
+            };
+            if (vPreviousHeaderStyle) {
+                oSheet[sHeaderAddress].s = vPreviousHeaderStyle;
+            }
+            oSheet[sLabelAddress] = {
+                t: "s",
+                v: _customFieldLabel(oField)
+            };
+            if (vPreviousLabelStyle) {
+                oSheet[sLabelAddress].s = vPreviousLabelStyle;
+            }
+            oSheet[sTypeAddress] = {
+                t: "s",
+                v: _customFieldTypeSummary(oField)
+            };
+            if (vPreviousTypeStyle) {
+                oSheet[sTypeAddress].s = vPreviousTypeStyle;
+            }
+            oSheet[sHintAddress] = {
+                t: "s",
+                v: _customFieldInputHint(oField)
+            };
+            if (vPreviousHintStyle) {
+                oSheet[sHintAddress].s = vPreviousHintStyle;
+            }
+            _setSheetColumnWidth(oSheet, iNextColumn, _customFieldColumnWidth(oField));
+            oExistingHeaders[oField.odataName] = true;
+            oRange.e.c = Math.max(oRange.e.c, iNextColumn);
+            iNextColumn++;
+            return iAdded + 1;
+        }, 0);
+
+        _normalizeSheetTemplateStyles(XLSX, oSheet, oRange);
+        oSheet["!ref"] = XLSX.utils.encode_range(oRange);
+        return iAddedColumns;
+    }
+
+    function _appendCustomFieldsToTemplateWorkbook(XLSX, oWorkbook, aAvailableCustomFields) {
+        var oFieldsBySheet = (aAvailableCustomFields || []).reduce(function (oMap, oField) {
+            var sWorkbookSheetName = _findWorkbookSheetName(oWorkbook, oField.templateSheet);
+
+            if (!sWorkbookSheetName) {
+                return oMap;
+            }
+
+            if (!oMap[sWorkbookSheetName]) {
+                oMap[sWorkbookSheetName] = [];
+            }
+            oMap[sWorkbookSheetName].push(oField);
+            return oMap;
+        }, {});
+
+        return oWorkbook.SheetNames.reduce(function (iTotal, sSheetName) {
+            var oSheet = oWorkbook.Sheets[sSheetName];
+            var iAdded = _appendCustomFieldColumnsToSheet(XLSX, oSheet, oFieldsBySheet[sSheetName] || []);
+
+            return iTotal + iAdded;
+        }, 0);
+    }
+
+    function _appendCustomFieldsToTemplateZip(JSZip, oBuffer, aAvailableCustomFields) {
+        return JSZip.loadAsync(oBuffer).then(function (oZip) {
+            return Promise.all([
+                oZip.file("xl/workbook.xml").async("string"),
+                oZip.file("xl/_rels/workbook.xml.rels").async("string"),
+                oZip.file("xl/sharedStrings.xml") ? oZip.file("xl/sharedStrings.xml").async("string") : Promise.resolve("")
+            ]).then(function (aXmlParts) {
+                var oSheetPathsByName = _worksheetPathsBySheetName(aXmlParts[0], aXmlParts[1]);
+                var aSharedStrings = _sharedStringsFromXml(aXmlParts[2]);
+                var oFieldsByPath = (aAvailableCustomFields || []).reduce(function (oMap, oField) {
+                    var sWorkbookSheetName = Object.keys(oSheetPathsByName).find(function (sSheetName) {
+                        return sSheetName === oField.templateSheet ||
+                            sSheetName.replace(/^\d+\s*-\s*/, "") === oField.templateSheet;
+                    });
+                    var sPath = sWorkbookSheetName && oSheetPathsByName[sWorkbookSheetName];
+
+                    if (!sPath) {
+                        return oMap;
+                    }
+
+                    if (!oMap[sPath]) {
+                        oMap[sPath] = [];
+                    }
+                    oMap[sPath].push(oField);
+                    return oMap;
+                }, {});
+                var aWorksheetPaths = Object.keys(oSheetPathsByName).reduce(function (aPaths, sSheetName) {
+                    var sPath = oSheetPathsByName[sSheetName];
+
+                    if (sPath && aPaths.indexOf(sPath) === -1) {
+                        aPaths.push(sPath);
+                    }
+
+                    return aPaths;
+                }, []);
+
+                return Promise.all(aWorksheetPaths.map(function (sPath) {
+                    return oZip.file(sPath).async("string").then(function (sSheetXml) {
+                        var oResult = _appendCustomFieldColumnsToWorksheetXml(sSheetXml, oFieldsByPath[sPath] || [], aSharedStrings);
+
+                        oZip.file(sPath, oResult.xml);
+                        return oResult.added;
+                    });
+                })).then(function (aAddedCounts) {
+                    var iAddedCustomFields = aAddedCounts.reduce(function (iTotal, iCount) {
+                        return iTotal + iCount;
+                    }, 0);
+
+                    return oZip.generateAsync({
+                        type: "blob",
+                        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    }).then(function (oBlob) {
+                        return {
+                            blob: oBlob,
+                            customFieldCount: iAddedCustomFields
+                        };
+                    });
+                });
+            });
+        });
+    }
+
+    function _downloadStaticTemplateLink(sUrl) {
+        var oLink = document.createElement("a");
+
+        oLink.href = sUrl;
+        oLink.download = TEMPLATE_FILENAME;
+        oLink.target = "_blank";
+        oLink.style.display = "none";
+        document.body.appendChild(oLink);
+        oLink.click();
+        setTimeout(function () {
+            document.body.removeChild(oLink);
+        }, 100);
+    }
+
     function downloadTemplate() {
         var sUrl = window.location.origin + "/" + TEMPLATE_PATH;
+        var aAvailableCustomFields = [];
+        var sWarning = "";
 
-        return fetch(sUrl, {
-            method: "GET",
-            credentials: "same-origin"
-        }).then(function (oResponse) {
-            if (!oResponse.ok) {
-                throw new Error("HTTP " + oResponse.status);
-            }
-            return oResponse.blob();
-        }).then(function (oBlob) {
-            var sBlobUrl = window.URL.createObjectURL(oBlob);
-            var oLink = document.createElement("a");
-            oLink.href = sBlobUrl;
-            oLink.download = TEMPLATE_FILENAME;
-            oLink.style.display = "none";
-            document.body.appendChild(oLink);
-            oLink.click();
-            setTimeout(function () {
-                document.body.removeChild(oLink);
-                window.URL.revokeObjectURL(sBlobUrl);
-            }, 100);
-        }).catch(function () {
-            var oLink = document.createElement("a");
-            oLink.href = sUrl;
-            oLink.download = TEMPLATE_FILENAME;
-            oLink.target = "_blank";
-            oLink.style.display = "none";
-            document.body.appendChild(oLink);
-            oLink.click();
-            setTimeout(function () {
-                document.body.removeChild(oLink);
-            }, 100);
-        });
+        return fetchAvailableCustomFields()
+            .then(function (aFields) {
+                aAvailableCustomFields = aFields;
+            })
+            .catch(function () {
+                sWarning = "Could not load SAP custom fields. Standard template/upload is still available.";
+                aAvailableCustomFields = [];
+            })
+            .then(function () {
+                return Promise.all([
+                    _loadJsZipLibrary(),
+                    fetch(sUrl, {
+                        method: "GET",
+                        credentials: "same-origin"
+                    })
+                ]);
+            })
+            .then(function (aResults) {
+                var JSZip = aResults[0];
+                var oResponse = aResults[1];
+
+                if (!oResponse.ok) {
+                    throw new Error("HTTP " + oResponse.status);
+                }
+
+                return oResponse.blob().then(function (oBlob) {
+                    return _arrayBufferFromBlob(oBlob).then(function (oBuffer) {
+                        return _appendCustomFieldsToTemplateZip(JSZip, oBuffer, aAvailableCustomFields).then(function (oResult) {
+                            _downloadBlob(oResult.blob, TEMPLATE_FILENAME);
+
+                            return {
+                                customFieldCount: oResult.customFieldCount,
+                                availableCustomFieldCount: aAvailableCustomFields.length,
+                                warning: sWarning
+                            };
+                        });
+                    });
+                });
+            })
+            .catch(function (oError) {
+                _downloadStaticTemplateLink(sUrl);
+                return {
+                    customFieldCount: 0,
+                    availableCustomFieldCount: 0,
+                    warning: sWarning || "Could not add SAP custom field columns. Standard template downloaded."
+                };
+            });
     }
 
     function readLocalBulkEditHistory() {
@@ -1961,7 +3190,7 @@ sap.ui.define([
     }
 
     function fetchHistory() {
-        return performJsonRequest(buildServiceUrl("history"), {
+        return performJsonRequest(buildServiceUrl(), {
             method: "GET"
         }).then(function (oRequestResult) {
             var oData = oRequestResult.data || {};

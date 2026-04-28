@@ -4,8 +4,8 @@ SAP UI5 application for uploading, reviewing, and maintaining purchase orders. T
 
 ## Runtime Services
 
-- The upload flow calls the ABAP HTTP endpoint used in `webapp/util/UploadService.js`: `/sap/bc/http/sap/ZHTTPS_PO_UPLOAD`.
-- Upload requests pass `sap-client=100`, an `action` query parameter, and the selected filename in the `X-Filename` request header.
+- The upload flow calls the ABAP HTTP service `zhttps_po_upload` through the same-origin `/sap/bc/http/sap/zhttps_po_upload?sap-client=100` proxy route. The proxy targets `https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap.eu10.hana.ondemand.com` to avoid browser CORS failures.
+- Upload requests pass `sap-client=100` in the service URL and the selected filename in the `X-Filename` request header.
 - Purchase order list, detail, value help, and bulk edit saves use the OData main service configured in `webapp/manifest.json`.
 - `webapp/Component.js` creates the shared named models `upload`, `history`, and `ui` so upload progress, history results, and shell UI state are not recreated between route changes.
 

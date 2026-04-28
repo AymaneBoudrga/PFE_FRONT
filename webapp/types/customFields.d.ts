@@ -1,19 +1,24 @@
+export type CustomFieldEntity = "HEADER" | "ITEM";
+
+export type CustomFieldValueType = "STRING" | "NUMBER" | "BOOLEAN" | "DATE";
+
 export type AvailableCustomField = {
-    entity: "HEADER" | "ITEM";
+    entity: CustomFieldEntity;
     odataName: string;
     label: string;
     edmType?: string;
-    valueType: "STRING" | "NUMBER" | "BOOLEAN" | "DATE";
+    valueType: CustomFieldValueType;
+    templateSheet: string;
     nullable?: boolean;
     maxLength?: string;
 };
 
 export type SelectedCustomField = {
-    entity: "HEADER" | "ITEM";
+    entity: CustomFieldEntity;
     id: string;
     purchaseOrder: string;
     purchaseOrderItem: string;
     odataName: string;
     value: string;
-    valueType: "STRING" | "NUMBER" | "BOOLEAN" | "DATE";
+    valueType: CustomFieldValueType;
 };

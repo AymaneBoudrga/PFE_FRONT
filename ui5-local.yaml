@@ -29,5 +29,9 @@ server:
       configuration:
         ignoreCertErrors: false
         backend:
+          - path: /sap/bc/http
+            url: https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap.eu10.hana.ondemand.com
+            username: 'AYMANE7'
+            password: 'ARRA\<{b2YmB>=tHbQsH}5cwi2)$QwC+6BCdwUum'
           - path: /sap
             url: https://my405095-api.s4hana.cloud.sap

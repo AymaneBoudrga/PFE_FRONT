@@ -73,14 +73,16 @@ sap.ui.define([
                 odataName: "",
                 label: "",
                 edmType: "",
-                valueType: "",
-                nullable: false,
+                valueType: "STRING",
+                nullable: true,
                 maxLength: "",
                 fieldOptions: this._fieldOptionsForEntity("HEADER"),
                 itemOptions: [],
                 value: "",
                 valueInputType: "Text",
-                valuePlaceholder: "Enter value"
+                valuePlaceholder: "Enter value",
+                valueState: "None",
+                valueStateText: ""
             };
         },
 
@@ -104,6 +106,7 @@ sap.ui.define([
                     label: oField.label || oField.odataName,
                     edmType: oField.edmType || "",
                     valueType: sValueType,
+                    templateSheet: oField.templateSheet || "",
                     nullable: !!oField.nullable,
                     maxLength: oField.maxLength || "",
                     text: (oField.label || oField.odataName) + " (" + oField.odataName + ")"
@@ -210,6 +213,63 @@ sap.ui.define([
             return (this._model().getProperty("/availableCustomFields") || []).find(function (oField) {
                 return oField.entity === oFieldRow.entity && oField.odataName === oFieldRow.odataName;
             }) || null;
+        },
+
+        _targetKeyForCustomField: function (oField) {
+            if (oField.purchaseOrder) {
+                return "UPDATE::" + oField.purchaseOrder;
+            }
+
+            if (oField.id) {
+                return "CREATE::" + oField.id;
+            }
+
+            return "";
+        },
+
+        _decorateCustomFieldRows: function (aFields) {
+            return (Array.isArray(aFields) ? aFields : []).map(function (oField, iIndex) {
+                var sTargetKey = this._targetKeyForCustomField(oField);
+                var oTarget = this._getTargetOption(sTargetKey);
+                var aFieldOptions = this._fieldOptionsForEntity(oField.entity || "HEADER");
+                var oMetadata = aFieldOptions.find(function (oOption) {
+                    return oOption.odataName === oField.odataName;
+                }) || {};
+
+                return Object.assign({
+                    rowId: "custom-" + iIndex + "-" + Date.now(),
+                    entity: "HEADER",
+                    selectedTargetKey: sTargetKey,
+                    targetKey: sTargetKey,
+                    id: "",
+                    purchaseOrder: "",
+                    purchaseOrderItem: "",
+                    odataName: "",
+                    label: "",
+                    edmType: "",
+                    valueType: "STRING",
+                    nullable: true,
+                    maxLength: "",
+                    value: "",
+                    valueInputType: "Text",
+                    valuePlaceholder: "Enter value",
+                    valueState: "None",
+                    valueStateText: "",
+                    targetLabel: ""
+                }, oField, {
+                    selectedTargetKey: sTargetKey,
+                    targetKey: sTargetKey,
+                    targetLabel: oField.purchaseOrder ? "UPDATE - PO " + oField.purchaseOrder : (oField.id ? "CREATE - ID " + oField.id : ""),
+                    label: oMetadata.label || oField.label || oField.odataName,
+                    edmType: oMetadata.edmType || oField.edmType || "",
+                    nullable: oMetadata.nullable !== undefined ? !!oMetadata.nullable : !!oField.nullable,
+                    maxLength: oMetadata.maxLength || oField.maxLength || "",
+                    fieldOptions: aFieldOptions,
+                    itemOptions: this._buildItemOptionsForTarget(oTarget),
+                    valueInputType: (oMetadata.valueType || oField.valueType) === "NUMBER" ? "Number" : ((oMetadata.valueType || oField.valueType) === "DATE" ? "Date" : "Text"),
+                    valuePlaceholder: oMetadata.maxLength && (oMetadata.valueType || oField.valueType) === "STRING" ? "Enter value, max " + oMetadata.maxLength + " chars" : "Enter value"
+                });
+            }.bind(this));
         },
 
         _formatFileSize: function (iSize) {
@@ -569,10 +629,18 @@ sap.ui.define([
                     that._set("/validationErrorCount", oResult.validation ? oResult.validation.errorCount : 0);
                     that._set("/validationWarningCount", oResult.validation ? oResult.validation.warningCount : 0);
                     that._set("/validationIssues", oResult.validation ? (oResult.validation.issues || []) : []);
+                    that._set("/availableCustomFields", that._normalizeAvailableCustomFields(oResult.availableCustomFields || []));
                     that._set("/customFieldTargetOptions", that._buildCustomFieldTargetOptions(oResult.payload));
-                    that._loadAvailableCustomFields();
+                    that._set("/selectedCustomFields", that._decorateCustomFieldRows(oResult.customFields || []));
+                    that._setCustomFieldCountText();
 
-                    if (oResult.validation && oResult.validation.errorCount > 0) {
+                    if (oResult.customFieldsWarning) {
+                        that._set("/customFieldsError", oResult.customFieldsWarning);
+                    }
+
+                    if (oResult.customFieldsWarning) {
+                        that._setStatus("Warning", oResult.customFieldsWarning, true);
+                    } else if (oResult.validation && oResult.validation.errorCount > 0) {
                         that._setStatus(
                             "Warning",
                             "Preview loaded with issues. Review the list below before importing. " + oResult.validation.summaryText,
@@ -814,8 +882,8 @@ sap.ui.define([
             this._set(sPath + "/odataName", "");
             this._set(sPath + "/label", "");
             this._set(sPath + "/edmType", "");
-            this._set(sPath + "/valueType", "");
-            this._set(sPath + "/nullable", false);
+            this._set(sPath + "/valueType", "STRING");
+            this._set(sPath + "/nullable", true);
             this._set(sPath + "/maxLength", "");
             this._set(sPath + "/fieldOptions", this._fieldOptionsForEntity(sEntity));
             this._set(sPath + "/itemOptions", []);
@@ -874,10 +942,47 @@ sap.ui.define([
             this._set(sPath + "/value", "");
             this._set(sPath + "/valueInputType", oOption.valueType === "NUMBER" ? "Number" : (oOption.valueType === "DATE" ? "Date" : "Text"));
             this._set(sPath + "/valuePlaceholder", oOption.maxLength && oOption.valueType === "STRING" ? "Enter value, max " + oOption.maxLength + " chars" : "Enter value");
+            this._set(sPath + "/valueState", "None");
+            this._set(sPath + "/valueStateText", "");
             this._setCustomFieldCountText();
             setTimeout(function () {
                 this._attachCustomFieldInputSync();
             }.bind(this), 0);
+        },
+
+        onCustomFieldNameChange: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+            var sPath = oContext && oContext.getPath();
+            var sValue = oEvent.getParameter("value") || "";
+
+            if (!sPath) {
+                return;
+            }
+
+            this._set(sPath + "/odataName", String(sValue).trim());
+            this._set(sPath + "/label", String(sValue).trim());
+            this._set(sPath + "/edmType", "");
+            this._set(sPath + "/nullable", true);
+            this._set(sPath + "/maxLength", "");
+            this._set(sPath + "/valueState", "None");
+            this._set(sPath + "/valueStateText", "");
+            this._setCustomFieldCountText();
+        },
+
+        onCustomFieldValueTypeChange: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+            var sPath = oContext && oContext.getPath();
+            var sValueType = oEvent.getSource().getSelectedKey() || "STRING";
+
+            if (!sPath) {
+                return;
+            }
+
+            this._set(sPath + "/valueType", sValueType);
+            this._set(sPath + "/valueInputType", sValueType === "NUMBER" ? "Number" : (sValueType === "DATE" ? "Date" : "Text"));
+            this._set(sPath + "/valuePlaceholder", "Enter value");
+            this._set(sPath + "/valueState", "None");
+            this._set(sPath + "/valueStateText", "");
         },
 
         onCustomFieldValueChange: function (oEvent) {
@@ -897,6 +1002,8 @@ sap.ui.define([
             }
 
             this._set(sPath + "/value", sValue === undefined ? "" : sValue);
+            this._set(sPath + "/valueState", "None");
+            this._set(sPath + "/valueStateText", "");
         },
 
         _syncCustomFieldInputValues: function () {
@@ -951,42 +1058,82 @@ sap.ui.define([
 
             if (oContext) {
                 this._set(oContext.getPath() + "/value", oEvent.getSource().getSelectedKey());
+                this._set(oContext.getPath() + "/valueState", "None");
+                this._set(oContext.getPath() + "/valueStateText", "");
             }
         },
 
+        _normalizeCustomFieldValue: function (vValue, sValueType) {
+            var sValue = String(vValue === undefined || vValue === null ? "" : vValue).trim();
+            var sLower;
+
+            if (sValueType === "NUMBER") {
+                if (sValue.indexOf(",") > -1 && sValue.indexOf(".") > -1) {
+                    return sValue.replace(/,/g, "").replace(/\s/g, "");
+                }
+                return sValue.replace(",", ".").replace(/\s/g, "");
+            }
+
+            if (sValueType === "BOOLEAN") {
+                sLower = sValue.toLowerCase();
+                if (["true", "x", "yes", "y", "1"].indexOf(sLower) > -1) {
+                    return "true";
+                }
+                if (["false", "no", "n", "0"].indexOf(sLower) > -1) {
+                    return "false";
+                }
+                return sValue;
+            }
+
+            if (sValueType === "DATE" && sValue) {
+                var oDate = new Date(sValue);
+                if (!isNaN(oDate.getTime())) {
+                    return oDate.getFullYear() + "-" +
+                        String(oDate.getMonth() + 1).padStart(2, "0") + "-" +
+                        String(oDate.getDate()).padStart(2, "0");
+                }
+            }
+
+            return sValue;
+        },
+
         _validateCustomFields: function () {
-            var aFields = this._model().getProperty("/selectedCustomFields") || [];
+            var aFields = (this._model().getProperty("/selectedCustomFields") || []).slice();
             var oSeen = Object.create(null);
             var aErrors = [];
 
-            aFields.forEach(function (oField) {
-                var sValue = String(oField.value || "").trim();
+            aFields.forEach(function (oField, iIndex) {
+                var sValue = this._normalizeCustomFieldValue(oField.value, oField.valueType);
                 var oMetadata = this._getSelectedFieldMetadata(oField);
                 var sDuplicateKey;
+                var aFieldErrors = [];
 
                 if (!oField.entity) {
-                    aErrors.push("Entity is required for every custom field.");
+                    aFieldErrors.push("Entity is required for every custom field.");
                 }
                 if (!oField.id && !oField.purchaseOrder) {
-                    aErrors.push("Target is required for every custom field.");
+                    aFieldErrors.push("Target is required for every custom field.");
                 }
                 if (!oField.odataName) {
-                    aErrors.push("Custom field is required for every custom field row.");
+                    aFieldErrors.push("Custom field is required for every custom field row.");
                 }
                 if (!oField.valueType) {
-                    aErrors.push("Value type is required for every custom field.");
+                    aFieldErrors.push("Value type is required for every custom field.");
                 }
                 if (oField.entity === "ITEM" && !oField.purchaseOrderItem) {
-                    aErrors.push("Item is required for item custom fields.");
+                    aFieldErrors.push("Item is required for item custom fields.");
                 }
                 if (!sValue && !(oMetadata && oMetadata.nullable)) {
-                    aErrors.push("Value is required for non-nullable custom fields.");
+                    aFieldErrors.push("Value is required for non-nullable custom fields.");
                 }
                 if (oField.valueType === "NUMBER" && sValue && isNaN(Number(sValue))) {
-                    aErrors.push("Number custom fields must use a numeric value.");
+                    aFieldErrors.push("Number custom fields must use a numeric value.");
+                }
+                if (oField.valueType === "BOOLEAN" && sValue && ["true", "false"].indexOf(sValue) === -1) {
+                    aFieldErrors.push("Boolean custom fields must use true or false.");
                 }
                 if (oField.valueType === "STRING" && oMetadata && oMetadata.maxLength && sValue.length > Number(oMetadata.maxLength)) {
-                    aErrors.push("Value for " + oField.odataName + " must be " + oMetadata.maxLength + " characters or fewer.");
+                    aFieldErrors.push("Value for " + oField.odataName + " must be " + oMetadata.maxLength + " characters or fewer.");
                 }
 
                 sDuplicateKey = [
@@ -998,10 +1145,19 @@ sap.ui.define([
                 ].join("::");
 
                 if (oField.odataName && oSeen[sDuplicateKey]) {
-                    aErrors.push("Duplicate custom field selected for the same target: " + oField.odataName + ".");
+                    aFieldErrors.push("Duplicate custom field selected for the same target: " + oField.odataName + ".");
                 }
                 oSeen[sDuplicateKey] = true;
+
+                aErrors = aErrors.concat(aFieldErrors);
+                aFields[iIndex] = Object.assign({}, oField, {
+                    value: sValue,
+                    valueState: aFieldErrors.length ? "Error" : "None",
+                    valueStateText: aFieldErrors.join(" ")
+                });
             }.bind(this));
+
+            this._set("/selectedCustomFields", aFields);
 
             if (aErrors.length) {
                 this._setStatus("Warning", aErrors[0], true);
@@ -1019,10 +1175,10 @@ sap.ui.define([
                     purchaseOrder: oField.purchaseOrder || "",
                     purchaseOrderItem: oField.entity === "ITEM" ? (oField.purchaseOrderItem || "") : "",
                     odataName: oField.odataName || "",
-                    value: String(oField.value || "").trim(),
+                    value: this._normalizeCustomFieldValue(oField.value, oField.valueType),
                     valueType: oField.valueType || ""
                 };
-            });
+            }.bind(this));
         },
 
         onImportFile: function () {
@@ -1073,13 +1229,24 @@ sap.ui.define([
         },
 
         onDownloadTemplate: function () {
+            this._setStatus("Information", "Loading SAP custom fields...", true);
             UploadService.downloadTemplate()
-                .then(function () {
+                .then(function (oResult) {
+                    var iCount = oResult && (oResult.availableCustomFieldCount || oResult.customFieldCount || 0);
+
+                    if (oResult && oResult.warning) {
+                        this._setStatus("Warning", oResult.warning, true);
+                    } else if (iCount > 0) {
+                        this._setStatus("Success", "Template includes " + iCount + " SAP custom field" + (iCount === 1 ? "" : "s") + ".", true);
+                    } else {
+                        this._setStatus("Information", "No SAP custom fields available. Standard template downloaded.", true);
+                    }
                     MessageToast.show("Template download started.");
-                })
+                }.bind(this))
                 .catch(function () {
+                    this._setStatus("Warning", "Could not load SAP custom fields. Standard template/upload is still available.", true);
                     MessageToast.show("Template download started.");
-                });
+                }.bind(this));
         },
 
         onShowHistory: function () {
