@@ -32,6 +32,7 @@ sap.ui.define([
         customFieldsError: "",
         selectedCustomFields: [],
         customFieldTargetOptions: [],
+        customFieldPanelVisible: true,
         customFieldCountText: "No custom fields added.",
         totalProcessed: 0,
         totalSuccess: 0,

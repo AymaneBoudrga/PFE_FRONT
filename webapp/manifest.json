@@ -3,7 +3,11 @@
   "sap.app": {
     "id": "com.universap.po.purchaseorderpfe",
     "type": "application",
-    "i18n": "i18n/i18n.properties",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "supportedLocales": [""],
+      "fallbackLocale": ""
+    },
     "applicationVersion": {
       "version": "0.0.1"
     },
@@ -69,7 +73,9 @@
       "i18n": {
         "type": "sap.ui.model.resource.ResourceModel",
         "settings": {
-          "bundleName": "com.universap.po.purchaseorderpfe.i18n.i18n"
+          "bundleName": "com.universap.po.purchaseorderpfe.i18n.i18n",
+          "supportedLocales": [""],
+          "fallbackLocale": ""
         }
       },
       "": {

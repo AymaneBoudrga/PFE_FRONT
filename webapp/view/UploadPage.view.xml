@@ -29,7 +29,7 @@
             <VBox class="sapUiResponsiveContentPadding uploadPageContent">
                 <VBox class="uploadHeroSection sapUiMediumMarginBottom">
                     <Title text="Upload purchase orders" level="H2" class="uploadMainTitle" />
-                    <Text text="Choose a file, review the preview, and import directly from one place." class="uploadPageSub sapUiTinyMarginTop" />
+                    <Text text="Validate the workbook, review the rows, then import." class="uploadPageSub sapUiTinyMarginTop" />
                 </VBox>
 
                 <!-- File selection card. The controller attaches native drag/drop listeners to dropZone after rendering. -->
@@ -40,7 +40,7 @@
                         alignItems="Center"
                         class="uploadControlRow sapUiMediumMarginBottom">
                         <Text
-                            text="Use the latest template for the smoothest import. CREATE rows use ID. UPDATE rows use Purchase Order and ignore any leftover ID."
+                            text="Use the current template. CREATE rows need ID; UPDATE rows need Purchase Order."
                             class="uploadHelperText" />
                         <HBox wrap="Wrap" class="uploadActionRow">
                             <Button
@@ -90,11 +90,11 @@
                                 size="3rem"
                                 class="sapUiSmallMarginBottom uploadDropIcon" />
                             <Title
-                                text="{= ${upload>/isParsing} ? 'Preparing preview...' : 'Drop an XLSX, XLS, or CSV file here' }"
+                                text="{= ${upload>/isParsing} ? 'Preparing preview...' : 'Drop XLSX, XLS, or CSV here' }"
                                 level="H4"
                                 textAlign="Center" />
                             <Text
-                                text="{= ${upload>/isParsing} ? 'Reading your file and checking ID-based grouping rules.' : 'You can also click Browse to choose a file from your device.' }"
+                                text="{= ${upload>/isParsing} ? 'Reading workbook rows and validation rules.' : 'Or use Browse to select a file.' }"
                                 class="sapUiTinyMarginTop" />
                         </VBox>
 
@@ -161,11 +161,13 @@
                                 </List>
                             </VBox>
 
-                            <VBox class="uploadCustomFieldPanel sapUiSmallMarginBottom">
+                            <VBox
+                                visible="{upload>/customFieldPanelVisible}"
+                                class="uploadCustomFieldPanel sapUiSmallMarginBottom">
                                 <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="sapUiTinyMarginBottom">
                                     <VBox>
-                                        <Title text="Custom Fields Preview" level="H5" />
-                                        <Text text="Extracted SAP custom fields from the workbook. You can adjust or remove them before import." class="uploadFileMeta" />
+                                        <Title text="Custom fields" level="H5" />
+                                        <Text text="Add custom field values when the workbook does not contain them." class="uploadFileMeta" />
                                         <Text text="{upload>/customFieldCountText}" class="uploadFileMeta" />
                                     </VBox>
                                     <Button
@@ -184,11 +186,11 @@
                                     class="sapUiTinyMarginBottom" />
                                 <Text
                                     visible="{= !${upload>/customFieldsLoading} &amp;&amp; !${upload>/customFieldsError} &amp;&amp; ${upload>/availableCustomFields}.length === 0 }"
-                                    text="No custom fields available."
+                                    text="No custom fields."
                                     class="uploadFileMeta sapUiTinyMarginBottom" />
                                 <Table
                                     items="{upload>/selectedCustomFields}"
-                                    noDataText="Add optional fields to apply during this import."
+                                    noDataText="No fields added."
                                     class="uploadCustomFieldList"
                                     width="100%">
                                     <columns>
@@ -216,7 +218,6 @@
                                                     selectionChange=".onCustomFieldTargetChange"
                                                     placeholder="Select target"
                                                     showSecondaryValues="true"
-                                                    filterSecondaryValues="true"
                                                     items="{upload>/customFieldTargetOptions}">
                                                     <core:ListItem
                                                         key="{upload>key}"
@@ -238,7 +239,6 @@
                                                     selectionChange=".onCustomFieldSelectionChange"
                                                     placeholder="Search and select a custom field"
                                                     showSecondaryValues="true"
-                                                    filterSecondaryValues="true"
                                                     items="{upload>fieldOptions}">
                                                     <core:ListItem
                                                         key="{upload>odataName}"
@@ -335,7 +335,7 @@
                             class="uploadPreviewPanel">
                             <core:Icon src="sap-icon://alert" size="2.5rem" class="sapUiSmallMarginBottom uploadDropIcon" />
                             <Title text="Preview could not be generated" level="H4" textAlign="Center" />
-                            <Text text="Choose another file or download the updated template to prepare a supported layout." class="sapUiTinyMarginTop" textAlign="Center" />
+                            <Text text="Use a supported template or try another file." class="sapUiTinyMarginTop" textAlign="Center" />
                         </VBox>
 
                         <!-- Results state: row-level backend responses are split into success and failed tabs. -->

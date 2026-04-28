@@ -91,7 +91,7 @@ sap.ui.define([
                 return oField && oField.odataName;
             }).length;
 
-            this._set("/customFieldCountText", iCount ? iCount + " custom field" + (iCount === 1 ? "" : "s") + " ready for import." : "No custom fields added.");
+            this._set("/customFieldCountText", iCount ? iCount + " custom field" + (iCount === 1 ? "" : "s") + " included." : "No custom fields.");
         },
 
         _normalizeAvailableCustomFields: function (aFields) {
@@ -128,8 +128,8 @@ sap.ui.define([
                     that._set("/availableCustomFields", that._normalizeAvailableCustomFields(aFields));
                 })
                 .catch(function () {
-                    that._set("/customFieldsError", "Could not load custom fields. You can still import without custom fields.");
-                    that._setStatus("Warning", "Could not load custom fields. You can still import without custom fields.", true);
+                    that._set("/customFieldsError", "Custom fields could not be loaded.");
+                    that._setStatus("Warning", "Custom fields could not be loaded.", true);
                 })
                 .finally(function () {
                     that._set("/customFieldsLoading", false);
@@ -267,7 +267,8 @@ sap.ui.define([
                     fieldOptions: aFieldOptions,
                     itemOptions: this._buildItemOptionsForTarget(oTarget),
                     valueInputType: (oMetadata.valueType || oField.valueType) === "NUMBER" ? "Number" : ((oMetadata.valueType || oField.valueType) === "DATE" ? "Date" : "Text"),
-                    valuePlaceholder: oMetadata.maxLength && (oMetadata.valueType || oField.valueType) === "STRING" ? "Enter value, max " + oMetadata.maxLength + " chars" : "Enter value"
+                    valuePlaceholder: oMetadata.maxLength && (oMetadata.valueType || oField.valueType) === "STRING" ? "Enter value, max " + oMetadata.maxLength + " chars" : "Enter value",
+                    value: oField.value === undefined || oField.value === null ? "" : String(oField.value)
                 });
             }.bind(this));
         },
@@ -610,13 +611,16 @@ sap.ui.define([
             this._set("/customFieldsError", "");
             this._set("/selectedCustomFields", []);
             this._set("/customFieldTargetOptions", []);
+            this._set("/customFieldPanelVisible", true);
             this._setCustomFieldCountText();
             this._set("/selectedFileName", oFile.name);
-            this._set("/fileMetaText", this._formatFileSize(oFile.size) + " · parsing preview");
-            this._setStatus("Information", "Preparing an inline preview for " + oFile.name + ".", true);
+            this._set("/fileMetaText", this._formatFileSize(oFile.size) + " · parsing");
+            this._setStatus("Information", "Reading " + oFile.name + ".", true);
 
             UploadService.parseFile(oFile)
                 .then(function (oResult) {
+                    var aExtractedCustomFields = oResult.customFields || [];
+
                     that._parsedPayload = oResult.payload;
                     that._parsedValidation = oResult.validation || null;
 
@@ -631,7 +635,8 @@ sap.ui.define([
                     that._set("/validationIssues", oResult.validation ? (oResult.validation.issues || []) : []);
                     that._set("/availableCustomFields", that._normalizeAvailableCustomFields(oResult.availableCustomFields || []));
                     that._set("/customFieldTargetOptions", that._buildCustomFieldTargetOptions(oResult.payload));
-                    that._set("/selectedCustomFields", that._decorateCustomFieldRows(oResult.customFields || []));
+                    that._set("/selectedCustomFields", that._decorateCustomFieldRows(aExtractedCustomFields));
+                    that._set("/customFieldPanelVisible", aExtractedCustomFields.length === 0);
                     that._setCustomFieldCountText();
 
                     if (oResult.customFieldsWarning) {
@@ -643,19 +648,19 @@ sap.ui.define([
                     } else if (oResult.validation && oResult.validation.errorCount > 0) {
                         that._setStatus(
                             "Warning",
-                            "Preview loaded with issues. Review the list below before importing. " + oResult.validation.summaryText,
+                            "Preview has issues. " + oResult.validation.summaryText,
                             true
                         );
                     } else if (oResult.validation && oResult.validation.warningCount > 0) {
                         that._setStatus(
                             "Warning",
-                            "Preview loaded with warnings. Please review the grouped rows before importing. " + oResult.validation.summaryText,
+                            "Preview has warnings. " + oResult.validation.summaryText,
                             true
                         );
                     } else {
                         that._setStatus(
                             "Success",
-                            "Preview is ready. Review it, then click Import when you are ready.",
+                            "Preview ready.",
                             true
                         );
                     }
@@ -676,6 +681,7 @@ sap.ui.define([
                     that._set("/customFieldsError", "");
                     that._set("/selectedCustomFields", []);
                     that._set("/customFieldTargetOptions", []);
+                    that._set("/customFieldPanelVisible", true);
                     that._set("/fileMetaText", that._formatFileSize(oFile.size) + " · preview not available");
                     that._setStatus("Error", that._friendlyUploadMessage(oError.message, "We could not read this file. Please check the file and try again."), true);
                 })
@@ -1191,7 +1197,7 @@ sap.ui.define([
             var oPayload;
 
             if (!this._selectedFile || !this._parsedPayload) {
-                this._setStatus("Warning", "Select a valid file first so the app can build a preview before import.", true);
+                this._setStatus("Warning", "Select a valid file before importing.", true);
                 return;
             }
 

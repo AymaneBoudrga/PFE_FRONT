@@ -650,9 +650,12 @@ sap.ui.define([
 
         return aRaw.slice(7).reduce(function (aRows, aLine, iIndex) {
             var oRow = {};
+            var oCustomFieldValues = Object.create(null);
             var bEmpty = true;
 
             aHeaders.forEach(function (sHeader, iColumn) {
+                var sApiHeader = _toTrimmedString(aApiHeaders[iColumn]);
+                var sLabelHeader = _toTrimmedString(aLabelHeaders[iColumn]);
                 var sValue;
 
                 if (!sHeader) {
@@ -662,12 +665,20 @@ sap.ui.define([
                 sValue = _toTrimmedString(aLine[iColumn]);
                 oRow[sHeader] = sValue;
 
+                if (sApiHeader) {
+                    oCustomFieldValues[sApiHeader] = sValue;
+                }
+                if (sLabelHeader) {
+                    oCustomFieldValues[sLabelHeader] = sValue;
+                }
+
                 if (sValue) {
                     bEmpty = false;
                 }
             });
 
             if (!bEmpty) {
+                oRow.__customFieldValues = oCustomFieldValues;
                 oRow.__source = {
                     sourceSheet: sSheetName,
                     sourceLine: iIndex + 8,
@@ -1098,6 +1109,10 @@ sap.ui.define([
             if (sKey === "__source") {
                 return oNormalized;
             }
+            if (sKey === "__customFieldValues") {
+                oNormalized.__customFieldValues = oRow.__customFieldValues || Object.create(null);
+                return oNormalized;
+            }
 
             oNormalized[sKey] = sKey.indexOf("Date") > -1 ? _formatDate(oRow[sKey]) : _toTrimmedString(oRow[sKey]);
             return oNormalized;
@@ -1110,7 +1125,8 @@ sap.ui.define([
                 sourceSheet: oRow.__source.sourceSheet,
                 sourceLine: oRow.__source.sourceLine,
                 sourceItem: oRow.__source.sourceItem
-            }
+            },
+            __customFieldValues: oRow.__customFieldValues || Object.create(null)
         });
     }
 
@@ -1229,6 +1245,29 @@ sap.ui.define([
         ].join("::");
     }
 
+    function _customFieldValueFromRow(oRow, oMetadata) {
+        var oCustomValues = oRow.__customFieldValues || {};
+        var aKeys = [
+            oMetadata.odataName,
+            oMetadata.label
+        ].filter(Boolean);
+        var iIndex;
+        var sKey;
+
+        for (iIndex = 0; iIndex < aKeys.length; iIndex++) {
+            sKey = aKeys[iIndex];
+
+            if (Object.prototype.hasOwnProperty.call(oCustomValues, sKey)) {
+                return oCustomValues[sKey];
+            }
+            if (Object.prototype.hasOwnProperty.call(oRow, sKey)) {
+                return oRow[sKey];
+            }
+        }
+
+        return undefined;
+    }
+
     function _validationIssue(sSeverity, oField, sMessage) {
         return {
             severity: sSeverity,
@@ -1306,11 +1345,12 @@ sap.ui.define([
                 var sValue;
                 var oField;
 
-                if (!Object.prototype.hasOwnProperty.call(oRow, oMetadata.odataName)) {
+                sRawValue = _customFieldValueFromRow(oRow, oMetadata);
+
+                if (sRawValue === undefined) {
                     return;
                 }
 
-                sRawValue = oRow[oMetadata.odataName];
                 sValue = _normalizeCustomFieldValue(sRawValue, oMetadata.valueType);
 
                 if (!sValue) {

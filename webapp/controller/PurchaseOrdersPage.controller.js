@@ -40,6 +40,7 @@ sap.ui.define([
             this.getOwnerComponent().getRouter().getRoute("purchaseOrders").attachPatternMatched(this._onRouteMatched, this);
             this.getView().setModel(new JSONModel({
                 filters: {
+                    searchQuery: "",
                     availableFields: this._purchaseOrderFilterFields(),
                     selectedFieldKeys: [],
                     activeFilters: []
@@ -734,7 +735,7 @@ sap.ui.define([
             var vValue;
 
             if (!oSelectedField || !oSelectedField.property) {
-                this._setBulkEditMessage("Warning", "Choose a field before adding it to the change list.", true);
+                this._setBulkEditMessage("Warning", "Select a field first.", true);
                 return;
             }
 
@@ -744,7 +745,7 @@ sap.ui.define([
             );
 
             this._upsertDraftedChange(oSelectedField, vValue);
-            this._setBulkEditMessage("Information", oSelectedField.label + " added to the change list.", true);
+            this._setBulkEditMessage("Information", oSelectedField.label + " queued.", true);
             this._setBulkEditFieldSelection("");
         },
 
@@ -777,13 +778,13 @@ sap.ui.define([
             });
 
             if (!bFieldExists) {
-                this._setBulkEditMessage("Warning", "Choose the matching section before editing this queued field.", true);
+                this._setBulkEditMessage("Warning", "Switch to the matching section first.", true);
                 return;
             }
 
             this._setBulkEditFieldSelection(oDraft.property);
             this._uiModel().setProperty("/bulkEdit/activeValue", oDraft.value);
-            this._setBulkEditMessage("Information", oDraft.label + " is ready to edit. Change the value, then press + to update the queue.", true);
+            this._setBulkEditMessage("Information", oDraft.label + " loaded for editing.", true);
         },
 
         _setBulkEditFieldSelection: function (sFieldKey) {
@@ -1032,6 +1033,21 @@ sap.ui.define([
             // String text fields use Contains; dates, booleans, numeric fields,
             // and select-like fields use exact matching.
             var aFilters = [];
+            var sSearchQuery = String(this._uiModel().getProperty("/filters/searchQuery") || "").trim();
+
+            if (sSearchQuery) {
+                aFilters.push(new Filter({
+                    filters: [
+                        new Filter("PurchaseOrder", FilterOperator.Contains, sSearchQuery),
+                        new Filter("Supplier", FilterOperator.Contains, sSearchQuery),
+                        new Filter("CompanyCode", FilterOperator.Contains, sSearchQuery),
+                        new Filter("PurchasingOrganization", FilterOperator.Contains, sSearchQuery),
+                        new Filter("PurchasingGroup", FilterOperator.Contains, sSearchQuery),
+                        new Filter("CreatedByUser", FilterOperator.Contains, sSearchQuery)
+                    ],
+                    and: false
+                }));
+            }
 
             (this._uiModel().getProperty("/filters/activeFilters") || []).forEach(function (oActiveFilter) {
                 var sValue = String(oActiveFilter.value || "").trim();
@@ -1174,12 +1190,19 @@ sap.ui.define([
             this._refreshBulkEditRecordOptions();
         },
 
+        onPurchaseOrderSearch: function (oEvent) {
+            this._uiModel().setProperty("/filters/searchQuery", oEvent.getParameter("newValue") || oEvent.getParameter("query") || "");
+            this._applyListState();
+            this._refreshBulkEditRecordOptions();
+        },
+
         onSortChange: function () {
             this._applyListState();
         },
 
         onClearFilters: function () {
             this._uiModel().setProperty("/filters", {
+                searchQuery: "",
                 availableFields: this._purchaseOrderFilterFields(),
                 selectedFieldKeys: [],
                 activeFilters: []
@@ -1252,7 +1275,7 @@ sap.ui.define([
             this._updateVisibleCount();
             this._activateBulkEditInline()
                 .finally(function () {
-                    MessageToast.show("Bulk edit is ready on the page. Choose the section, field, and value, then select the purchase orders to update.");
+                    MessageToast.show("Bulk edit active.");
                     that._updateVisibleCount();
                 });
         },
@@ -1263,7 +1286,7 @@ sap.ui.define([
             this._setBulkEditMessage(
                 "Information",
                 this._uiModel().getProperty("/bulkEdit/selectedCount") > 0 ?
-                    "The selected purchase orders are ready. Finish the section, field, and value, then save the change." :
+                    "Purchase orders selected." :
                     "",
                 this._uiModel().getProperty("/bulkEdit/selectedCount") > 0
             );
@@ -1459,14 +1482,14 @@ sap.ui.define([
             }
 
             if (!aDraftGroups.length) {
-                this._setBulkEditMessage("Warning", "Choose a valid section and add at least one field before saving.", true);
+                this._setBulkEditMessage("Warning", "Select a section and queue a field.", true);
                 return;
             }
 
             if (aDraftGroups.some(function (oGroup) {
                 return this._sectionNeedsRecordSelection(oGroup.sectionKey);
             }.bind(this)) && !aSelectedRecordIds.length) {
-                this._setBulkEditMessage("Warning", "Choose at least one target record before saving.", true);
+                this._setBulkEditMessage("Warning", "Select at least one target record.", true);
                 return;
             }
 
