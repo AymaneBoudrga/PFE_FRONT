@@ -24,6 +24,7 @@ sap.ui.define([
 
         onAfterRendering: function () {
             this._attachDropZoneEvents();
+            this._attachCustomFieldInputSync();
         },
 
         onExit: function () {
@@ -53,10 +54,162 @@ sap.ui.define([
             this._parsedPayload = null;
             this._parsedValidation = null;
             this._model().setData(oInitialState);
+            this._setCustomFieldCountText();
 
             setTimeout(function () {
                 that._attachDropZoneEvents();
             }, 0);
+        },
+
+        _createCustomFieldRow: function () {
+            return {
+                rowId: String(Date.now()) + "-" + Math.random().toString(36).slice(2),
+                entity: "HEADER",
+                selectedTargetKey: "",
+                targetKey: "",
+                id: "",
+                purchaseOrder: "",
+                purchaseOrderItem: "",
+                odataName: "",
+                label: "",
+                edmType: "",
+                valueType: "",
+                nullable: false,
+                maxLength: "",
+                fieldOptions: this._fieldOptionsForEntity("HEADER"),
+                itemOptions: [],
+                value: "",
+                valueInputType: "Text",
+                valuePlaceholder: "Enter value"
+            };
+        },
+
+        _setCustomFieldCountText: function () {
+            var iCount = (this._model().getProperty("/selectedCustomFields") || []).filter(function (oField) {
+                return oField && oField.odataName;
+            }).length;
+
+            this._set("/customFieldCountText", iCount ? iCount + " custom field" + (iCount === 1 ? "" : "s") + " ready for import." : "No custom fields added.");
+        },
+
+        _normalizeAvailableCustomFields: function (aFields) {
+            return (Array.isArray(aFields) ? aFields : []).filter(function (oField) {
+                return oField && (oField.entity === "HEADER" || oField.entity === "ITEM") && oField.odataName;
+            }).map(function (oField) {
+                var sValueType = ["STRING", "NUMBER", "BOOLEAN", "DATE"].indexOf(oField.valueType) > -1 ? oField.valueType : "STRING";
+
+                return {
+                    entity: oField.entity,
+                    odataName: oField.odataName,
+                    label: oField.label || oField.odataName,
+                    edmType: oField.edmType || "",
+                    valueType: sValueType,
+                    nullable: !!oField.nullable,
+                    maxLength: oField.maxLength || "",
+                    text: (oField.label || oField.odataName) + " (" + oField.odataName + ")"
+                };
+            }).sort(function (oLeft, oRight) {
+                return oLeft.text.localeCompare(oRight.text);
+            });
+        },
+
+        _loadAvailableCustomFields: function () {
+            var that = this;
+
+            this._set("/availableCustomFields", []);
+            this._set("/customFieldsError", "");
+            this._set("/customFieldsLoading", true);
+
+            UploadService.fetchAvailableCustomFields()
+                .then(function (aFields) {
+                    that._set("/availableCustomFields", that._normalizeAvailableCustomFields(aFields));
+                })
+                .catch(function () {
+                    that._set("/customFieldsError", "Could not load custom fields. You can still import without custom fields.");
+                    that._setStatus("Warning", "Could not load custom fields. You can still import without custom fields.", true);
+                })
+                .finally(function () {
+                    that._set("/customFieldsLoading", false);
+                });
+        },
+
+        _fieldOptionsForEntity: function (sEntity) {
+            return (this._model().getProperty("/availableCustomFields") || []).filter(function (oField) {
+                return oField.entity === sEntity;
+            });
+        },
+
+        _buildCustomFieldTargetOptions: function (oPayload) {
+            var oSeen = Object.create(null);
+
+            return ((oPayload && oPayload.headers) || []).reduce(function (aOptions, oHeader) {
+                var sId = String(oHeader.id || "").trim();
+                var sPurchaseOrder = String(oHeader.purchase_order || "").trim();
+                var sKey;
+
+                if (sPurchaseOrder) {
+                    sKey = "UPDATE::" + sPurchaseOrder;
+                    if (!oSeen[sKey]) {
+                        oSeen[sKey] = true;
+                        aOptions.push({
+                            key: sKey,
+                            flow: "UPDATE",
+                            id: "",
+                            purchaseOrder: sPurchaseOrder,
+                            text: "UPDATE - PO " + sPurchaseOrder
+                        });
+                    }
+                } else if (sId) {
+                    sKey = "CREATE::" + sId;
+                    if (!oSeen[sKey]) {
+                        oSeen[sKey] = true;
+                        aOptions.push({
+                            key: sKey,
+                            flow: "CREATE",
+                            id: sId,
+                            purchaseOrder: "",
+                            text: "CREATE - ID " + sId
+                        });
+                    }
+                }
+
+                return aOptions;
+            }, []);
+        },
+
+        _getTargetOption: function (sKey) {
+            return (this._model().getProperty("/customFieldTargetOptions") || []).find(function (oOption) {
+                return oOption.key === sKey;
+            }) || null;
+        },
+
+        _buildItemOptionsForTarget: function (oTarget) {
+            if (!oTarget) {
+                return [];
+            }
+
+            return ((this._parsedPayload && this._parsedPayload.items) || []).filter(function (oItem) {
+                if (oTarget.purchaseOrder) {
+                    return String(oItem.purchase_order || "").trim() === oTarget.purchaseOrder;
+                }
+
+                return String(oItem.id || "").trim() === oTarget.id;
+            }).map(function (oItem) {
+                var sItem = String(oItem.purchase_order_item || "").trim();
+                var sMaterial = String(oItem.material || "").trim();
+
+                return {
+                    key: sItem,
+                    purchaseOrderItem: sItem,
+                    text: "Item " + sItem + (sMaterial ? " - " + sMaterial : "")
+                };
+            });
+        },
+
+        _getSelectedFieldMetadata: function (oFieldRow) {
+            return (this._model().getProperty("/availableCustomFields") || []).find(function (oField) {
+                return oField.entity === oFieldRow.entity && oField.odataName === oFieldRow.odataName;
+            }) || null;
         },
 
         _formatFileSize: function (iSize) {
@@ -392,6 +545,12 @@ sap.ui.define([
             this._set("/validationErrorCount", 0);
             this._set("/validationWarningCount", 0);
             this._set("/validationIssues", []);
+            this._set("/availableCustomFields", []);
+            this._set("/customFieldsLoading", false);
+            this._set("/customFieldsError", "");
+            this._set("/selectedCustomFields", []);
+            this._set("/customFieldTargetOptions", []);
+            this._setCustomFieldCountText();
             this._set("/selectedFileName", oFile.name);
             this._set("/fileMetaText", this._formatFileSize(oFile.size) + " · parsing preview");
             this._setStatus("Information", "Preparing an inline preview for " + oFile.name + ".", true);
@@ -410,6 +569,8 @@ sap.ui.define([
                     that._set("/validationErrorCount", oResult.validation ? oResult.validation.errorCount : 0);
                     that._set("/validationWarningCount", oResult.validation ? oResult.validation.warningCount : 0);
                     that._set("/validationIssues", oResult.validation ? (oResult.validation.issues || []) : []);
+                    that._set("/customFieldTargetOptions", that._buildCustomFieldTargetOptions(oResult.payload));
+                    that._loadAvailableCustomFields();
 
                     if (oResult.validation && oResult.validation.errorCount > 0) {
                         that._setStatus(
@@ -442,6 +603,11 @@ sap.ui.define([
                     that._set("/validationErrorCount", 0);
                     that._set("/validationWarningCount", 0);
                     that._set("/validationIssues", []);
+                    that._set("/availableCustomFields", []);
+                    that._set("/customFieldsLoading", false);
+                    that._set("/customFieldsError", "");
+                    that._set("/selectedCustomFields", []);
+                    that._set("/customFieldTargetOptions", []);
                     that._set("/fileMetaText", that._formatFileSize(oFile.size) + " · preview not available");
                     that._setStatus("Error", that._friendlyUploadMessage(oError.message, "We could not read this file. Please check the file and try again."), true);
                 })
@@ -602,20 +768,288 @@ sap.ui.define([
             this._refreshPreviewTabAtPath(sTabPath);
         },
 
+        onAddCustomField: function () {
+            var aFields = (this._model().getProperty("/selectedCustomFields") || []).slice();
+
+            aFields.push(this._createCustomFieldRow());
+            this._set("/selectedCustomFields", aFields);
+            this._setCustomFieldCountText();
+            setTimeout(function () {
+                this._attachCustomFieldInputSync();
+            }.bind(this), 0);
+        },
+
+        onRemoveCustomField: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+            var aFields = (this._model().getProperty("/selectedCustomFields") || []).slice();
+            var iIndex;
+
+            if (!oContext) {
+                return;
+            }
+
+            iIndex = Number(oContext.getPath().split("/").pop());
+            if (!isNaN(iIndex)) {
+                aFields.splice(iIndex, 1);
+                this._set("/selectedCustomFields", aFields);
+                this._setCustomFieldCountText();
+            }
+        },
+
+        onCustomFieldEntityChange: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+            var sPath = oContext && oContext.getPath();
+            var sEntity = oEvent.getSource().getSelectedKey();
+
+            if (!sPath) {
+                return;
+            }
+
+            this._set(sPath + "/entity", sEntity);
+            this._set(sPath + "/selectedTargetKey", "");
+            this._set(sPath + "/targetKey", "");
+            this._set(sPath + "/id", "");
+            this._set(sPath + "/purchaseOrder", "");
+            this._set(sPath + "/purchaseOrderItem", "");
+            this._set(sPath + "/odataName", "");
+            this._set(sPath + "/label", "");
+            this._set(sPath + "/edmType", "");
+            this._set(sPath + "/valueType", "");
+            this._set(sPath + "/nullable", false);
+            this._set(sPath + "/maxLength", "");
+            this._set(sPath + "/fieldOptions", this._fieldOptionsForEntity(sEntity));
+            this._set(sPath + "/itemOptions", []);
+            this._set(sPath + "/value", "");
+            this._set(sPath + "/valueInputType", "Text");
+            this._set(sPath + "/valuePlaceholder", "Enter value");
+            this._setCustomFieldCountText();
+        },
+
+        onCustomFieldTargetChange: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+            var sPath = oContext && oContext.getPath();
+            var sTargetKey = oEvent.getSource().getSelectedKey();
+            var oTarget = this._getTargetOption(sTargetKey);
+
+            if (!sPath || !oTarget) {
+                return;
+            }
+
+            this._set(sPath + "/selectedTargetKey", sTargetKey);
+            this._set(sPath + "/targetKey", sTargetKey);
+            this._set(sPath + "/id", oTarget.id);
+            this._set(sPath + "/purchaseOrder", oTarget.purchaseOrder);
+            this._set(sPath + "/purchaseOrderItem", "");
+            this._set(sPath + "/itemOptions", this._buildItemOptionsForTarget(oTarget));
+        },
+
+        onCustomFieldItemChange: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+            var sPath = oContext && oContext.getPath();
+
+            if (sPath) {
+                this._set(sPath + "/purchaseOrderItem", oEvent.getSource().getSelectedKey());
+            }
+        },
+
+        onCustomFieldSelectionChange: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+            var sPath = oContext && oContext.getPath();
+            var oRow = oContext && oContext.getObject();
+            var sODataName = oEvent.getSource().getSelectedKey();
+            var oOption = (oRow && oRow.fieldOptions || []).find(function (oField) {
+                return oField.odataName === sODataName;
+            });
+
+            if (!sPath || !oOption) {
+                return;
+            }
+
+            this._set(sPath + "/odataName", oOption.odataName);
+            this._set(sPath + "/label", oOption.label);
+            this._set(sPath + "/edmType", oOption.edmType);
+            this._set(sPath + "/valueType", oOption.valueType);
+            this._set(sPath + "/nullable", !!oOption.nullable);
+            this._set(sPath + "/maxLength", oOption.maxLength);
+            this._set(sPath + "/value", "");
+            this._set(sPath + "/valueInputType", oOption.valueType === "NUMBER" ? "Number" : (oOption.valueType === "DATE" ? "Date" : "Text"));
+            this._set(sPath + "/valuePlaceholder", oOption.maxLength && oOption.valueType === "STRING" ? "Enter value, max " + oOption.maxLength + " chars" : "Enter value");
+            this._setCustomFieldCountText();
+            setTimeout(function () {
+                this._attachCustomFieldInputSync();
+            }.bind(this), 0);
+        },
+
+        onCustomFieldValueChange: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+            var sPath = oContext && oContext.getPath();
+            var sValue = oEvent.getParameter("value");
+
+            if (!sPath) {
+                return;
+            }
+
+            if (sValue === undefined) {
+                sValue = oEvent.getParameter("newValue");
+            }
+            if (sValue === undefined && oEvent.getSource().getValue) {
+                sValue = oEvent.getSource().getValue();
+            }
+
+            this._set(sPath + "/value", sValue === undefined ? "" : sValue);
+        },
+
+        _syncCustomFieldInputValues: function () {
+            var aInputs = this.getView().findAggregatedObjects(true, function (oControl) {
+                return (
+                    oControl.isA &&
+                    oControl.isA("sap.m.Input") &&
+                    oControl.hasStyleClass &&
+                    oControl.hasStyleClass("uploadCustomFieldValueInput")
+                );
+            });
+
+            aInputs.forEach(function (oInput) {
+                var oContext = oInput.getBindingContext("upload");
+                var sPath = oContext && oContext.getPath();
+
+                if (sPath) {
+                    this._set(sPath + "/value", oInput.getValue());
+                }
+            }.bind(this));
+        },
+
+        _attachCustomFieldInputSync: function () {
+            var aInputs = this.getView().findAggregatedObjects(true, function (oControl) {
+                return (
+                    oControl.isA &&
+                    oControl.isA("sap.m.Input") &&
+                    oControl.hasStyleClass &&
+                    oControl.hasStyleClass("uploadCustomFieldValueInput")
+                );
+            });
+
+            aInputs.forEach(function (oInput) {
+                if (oInput._uploadCustomFieldInputSyncAttached) {
+                    return;
+                }
+
+                oInput._uploadCustomFieldInputSyncAttached = true;
+                oInput.attachBrowserEvent("input", function () {
+                    var oContext = oInput.getBindingContext("upload");
+                    var sPath = oContext && oContext.getPath();
+
+                    if (sPath) {
+                        this._set(sPath + "/value", oInput.getDOMValue ? oInput.getDOMValue() : oInput.getValue());
+                    }
+                }.bind(this));
+            }.bind(this));
+        },
+
+        onCustomFieldBooleanChange: function (oEvent) {
+            var oContext = oEvent.getSource().getBindingContext("upload");
+
+            if (oContext) {
+                this._set(oContext.getPath() + "/value", oEvent.getSource().getSelectedKey());
+            }
+        },
+
+        _validateCustomFields: function () {
+            var aFields = this._model().getProperty("/selectedCustomFields") || [];
+            var oSeen = Object.create(null);
+            var aErrors = [];
+
+            aFields.forEach(function (oField) {
+                var sValue = String(oField.value || "").trim();
+                var oMetadata = this._getSelectedFieldMetadata(oField);
+                var sDuplicateKey;
+
+                if (!oField.entity) {
+                    aErrors.push("Entity is required for every custom field.");
+                }
+                if (!oField.id && !oField.purchaseOrder) {
+                    aErrors.push("Target is required for every custom field.");
+                }
+                if (!oField.odataName) {
+                    aErrors.push("Custom field is required for every custom field row.");
+                }
+                if (!oField.valueType) {
+                    aErrors.push("Value type is required for every custom field.");
+                }
+                if (oField.entity === "ITEM" && !oField.purchaseOrderItem) {
+                    aErrors.push("Item is required for item custom fields.");
+                }
+                if (!sValue && !(oMetadata && oMetadata.nullable)) {
+                    aErrors.push("Value is required for non-nullable custom fields.");
+                }
+                if (oField.valueType === "NUMBER" && sValue && isNaN(Number(sValue))) {
+                    aErrors.push("Number custom fields must use a numeric value.");
+                }
+                if (oField.valueType === "STRING" && oMetadata && oMetadata.maxLength && sValue.length > Number(oMetadata.maxLength)) {
+                    aErrors.push("Value for " + oField.odataName + " must be " + oMetadata.maxLength + " characters or fewer.");
+                }
+
+                sDuplicateKey = [
+                    oField.entity,
+                    oField.id || "",
+                    oField.purchaseOrder || "",
+                    oField.purchaseOrderItem || "",
+                    oField.odataName || ""
+                ].join("::");
+
+                if (oField.odataName && oSeen[sDuplicateKey]) {
+                    aErrors.push("Duplicate custom field selected for the same target: " + oField.odataName + ".");
+                }
+                oSeen[sDuplicateKey] = true;
+            }.bind(this));
+
+            if (aErrors.length) {
+                this._setStatus("Warning", aErrors[0], true);
+                return false;
+            }
+
+            return true;
+        },
+
+        _selectedCustomFieldsForPayload: function () {
+            return (this._model().getProperty("/selectedCustomFields") || []).map(function (oField) {
+                return {
+                    entity: oField.entity,
+                    id: oField.id || "",
+                    purchaseOrder: oField.purchaseOrder || "",
+                    purchaseOrderItem: oField.entity === "ITEM" ? (oField.purchaseOrderItem || "") : "",
+                    odataName: oField.odataName || "",
+                    value: String(oField.value || "").trim(),
+                    valueType: oField.valueType || ""
+                };
+            });
+        },
+
         onImportFile: function () {
             // Import is intentionally blocked until parseFile has produced a
             // preview payload; this prevents uploading a file the user has not
             // reviewed in the app.
             var that = this;
             var fnRunUpload;
+            var aCustomFields;
+            var oPayload;
 
             if (!this._selectedFile || !this._parsedPayload) {
                 this._setStatus("Warning", "Select a valid file first so the app can build a preview before import.", true);
                 return;
             }
 
+            this._syncCustomFieldInputValues();
+
+            if (!this._validateCustomFields()) {
+                return;
+            }
+
+            aCustomFields = this._selectedCustomFieldsForPayload();
+            oPayload = UploadService.buildPayloadWithCustomFields(this._parsedPayload, aCustomFields);
+
             fnRunUpload = function () {
-                UploadService.uploadPurchaseOrders(that._parsedPayload, that._selectedFile.name)
+                UploadService.uploadPurchaseOrders(oPayload, that._selectedFile.name)
                     .then(function (oResult) {
                         that._showResults(oResult);
                         UploadService.appendUploadHistory(oResult, that._selectedFile.name);

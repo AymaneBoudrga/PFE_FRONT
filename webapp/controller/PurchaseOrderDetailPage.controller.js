@@ -1,9 +1,48 @@
 sap.ui.define([
     "sap/ui/core/mvc/Controller",
     "sap/ui/core/routing/History",
-    "sap/ui/model/json/JSONModel"
-], function (Controller, History, JSONModel) {
+    "sap/ui/model/json/JSONModel",
+    "com/universap/po/purchaseorderpfe/util/UploadService"
+], function (Controller, History, JSONModel, UploadService) {
     "use strict";
+
+    var HEADER_DISPLAYED_FIELDS = {
+        PurchaseOrder: true,
+        PurchaseOrderType: true,
+        PurchaseOrderDate: true,
+        CreationDate: true,
+        LastChangeDateTime: true,
+        CreatedByUser: true,
+        CompanyCode: true,
+        PurchasingOrganization: true,
+        PurchasingGroup: true,
+        PaymentTerms: true,
+        DocumentCurrency: true,
+        Supplier: true,
+        SupplierPhoneNumber: true,
+        SupplierRespSalesPersonName: true,
+        IncotermsClassification: true,
+        IncotermsLocation1: true,
+        IncotermsLocation2: true
+    };
+
+    var ITEM_DISPLAYED_FIELDS = {
+        PurchaseOrder: true,
+        PurchaseOrderItem: true,
+        PurchaseOrderItemText: true,
+        Material: true,
+        OrderQuantity: true,
+        NetPriceAmount: true,
+        Plant: true,
+        MaterialGroup: true,
+        OrderPriceUnit: true
+    };
+
+    var TECHNICAL_OR_NAV_FIELDS = {
+        "@odata.context": true,
+        "@odata.etag": true,
+        "@odata.metadataEtag": true
+    };
 
     // Detail controller for a single purchase order. It loads one PO by route
     // parameter, derives display metrics, and keeps a filtered/sorted item list
@@ -25,6 +64,8 @@ sap.ui.define([
                 totalOrderQuantity: "0",
                 itemSearch: "",
                 items: [],
+                headerAdditionalFields: [],
+                itemAdditionalFields: [],
                 purchaseOrder: {}
             }), "purchaseOrderDetail");
         },
@@ -74,6 +115,112 @@ sap.ui.define([
             });
         },
 
+        _isFilledAdditionalValue: function (sKey, vValue) {
+            var sValue;
+
+            if (!sKey || sKey.charAt(0) === "_" || sKey.indexOf("@odata.") === 0 || TECHNICAL_OR_NAV_FIELDS[sKey]) {
+                return false;
+            }
+
+            if (vValue === undefined || vValue === null || vValue === "") {
+                return false;
+            }
+
+            if (typeof vValue === "boolean") {
+                return vValue;
+            }
+
+            if (typeof vValue === "number") {
+                return vValue !== 0;
+            }
+
+            if (typeof vValue !== "string") {
+                return false;
+            }
+
+            sValue = vValue.trim();
+
+            if (!sValue || sValue.toLowerCase() === "false") {
+                return false;
+            }
+
+            if (/^[+-]?\d+(?:\.\d+)?$/.test(sValue) && Number(sValue) === 0) {
+                return false;
+            }
+
+            return true;
+        },
+
+        _customFieldLabelsByEntity: function (aCustomFields) {
+            return (aCustomFields || []).reduce(function (oMap, oField) {
+                if (oField && oField.entity && oField.odataName) {
+                    oMap[oField.entity + "::" + oField.odataName] = oField.label || oField.odataName;
+                }
+                return oMap;
+            }, Object.create(null));
+        },
+
+        _labelForAdditionalField: function (sEntity, sProperty, oCustomLabels) {
+            var sCustomLabel = oCustomLabels[sEntity + "::" + sProperty];
+
+            if (sCustomLabel) {
+                return sCustomLabel;
+            }
+
+            return String(sProperty || "")
+                .replace(/_/g, " ")
+                .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+                .replace(/\s+/g, " ")
+                .trim() || sProperty;
+        },
+
+        _formatAdditionalValue: function (vValue) {
+            if (typeof vValue === "boolean") {
+                return vValue ? "true" : "false";
+            }
+
+            return String(vValue);
+        },
+
+        _buildHeaderAdditionalFields: function (oPurchaseOrder, oCustomLabels) {
+            return Object.keys(oPurchaseOrder || {}).filter(function (sKey) {
+                return !HEADER_DISPLAYED_FIELDS[sKey] && this._isFilledAdditionalValue(sKey, oPurchaseOrder[sKey]);
+            }.bind(this)).sort(function (sLeft, sRight) {
+                return this._labelForAdditionalField("HEADER", sLeft, oCustomLabels).localeCompare(
+                    this._labelForAdditionalField("HEADER", sRight, oCustomLabels)
+                );
+            }.bind(this)).map(function (sKey) {
+                return {
+                    property: sKey,
+                    label: this._labelForAdditionalField("HEADER", sKey, oCustomLabels),
+                    value: this._formatAdditionalValue(oPurchaseOrder[sKey])
+                };
+            }.bind(this));
+        },
+
+        _buildItemAdditionalFields: function (aItems, oCustomLabels) {
+            var aRows = [];
+
+            (aItems || []).forEach(function (oItem) {
+                Object.keys(oItem || {}).filter(function (sKey) {
+                    return !ITEM_DISPLAYED_FIELDS[sKey] && this._isFilledAdditionalValue(sKey, oItem[sKey]);
+                }.bind(this)).sort(function (sLeft, sRight) {
+                    return this._labelForAdditionalField("ITEM", sLeft, oCustomLabels).localeCompare(
+                        this._labelForAdditionalField("ITEM", sRight, oCustomLabels)
+                    );
+                }.bind(this)).forEach(function (sKey) {
+                    aRows.push({
+                        item: oItem.PurchaseOrderItem || "",
+                        property: sKey,
+                        label: this._labelForAdditionalField("ITEM", sKey, oCustomLabels),
+                        value: this._formatAdditionalValue(oItem[sKey])
+                    });
+                }.bind(this));
+            }.bind(this));
+
+            return aRows;
+        },
+
         _itemMatchesSearch: function (oItem, sQuery) {
             var sNeedle = String(sQuery || "").trim().toLowerCase();
 
@@ -105,6 +252,14 @@ sap.ui.define([
 
             this._uiModel().setProperty("/items", aFilteredItems);
             this._uiModel().setProperty("/filteredItemCount", aFilteredItems.length);
+        },
+
+        _applyAdditionalFields: function (oPurchaseOrder, aCustomFields) {
+            var aItems = this._normalizePurchaseOrderItems(oPurchaseOrder && oPurchaseOrder._PurchaseOrderItem);
+            var oCustomLabels = this._customFieldLabelsByEntity(aCustomFields);
+
+            this._uiModel().setProperty("/headerAdditionalFields", this._buildHeaderAdditionalFields(oPurchaseOrder || {}, oCustomLabels));
+            this._uiModel().setProperty("/itemAdditionalFields", this._buildItemAdditionalFields(aItems, oCustomLabels));
         },
 
         _sumOrderQuantity: function (aItems) {
@@ -151,20 +306,29 @@ sap.ui.define([
             this._uiModel().setProperty("/supplierAddressDisplay", "");
             this._uiModel().setProperty("/itemSearch", "");
             this._uiModel().setProperty("/items", []);
+            this._uiModel().setProperty("/headerAdditionalFields", []);
+            this._uiModel().setProperty("/itemAdditionalFields", []);
             this._applySummaryMetrics(null);
             this._setMessage("Information", "", false);
 
-            oModel.bindContext(sPath, null, {
-                "$expand": "_PurchaseOrderItem,_PurchaseOrderNote,_PurchaseOrderPartner,_SupplierAddress"
-            }).requestObject()
-                .then(function (oPurchaseOrder) {
-                    var oResolvedPurchaseOrder = oPurchaseOrder || {};
+            Promise.all([
+                oModel.bindContext(sPath, null, {
+                    "$expand": "_PurchaseOrderItem,_PurchaseOrderNote,_PurchaseOrderPartner,_SupplierAddress"
+                }).requestObject(),
+                UploadService.fetchAvailableCustomFields().catch(function () {
+                    return [];
+                })
+            ])
+                .then(function (aResults) {
+                    var oResolvedPurchaseOrder = aResults[0] || {};
+                    var aCustomFields = aResults[1] || [];
 
                     oResolvedPurchaseOrder._PurchaseOrderItem = that._normalizePurchaseOrderItems(oResolvedPurchaseOrder._PurchaseOrderItem);
 
                     that._uiModel().setProperty("/purchaseOrder", oResolvedPurchaseOrder);
                     that._uiModel().setProperty("/supplierAddressDisplay", that._buildSupplierAddressText(oResolvedPurchaseOrder._SupplierAddress));
                     that._applySummaryMetrics(oResolvedPurchaseOrder);
+                    that._applyAdditionalFields(oResolvedPurchaseOrder, aCustomFields);
                     that._applyItemFilter();
 
                     if (!oResolvedPurchaseOrder.PurchaseOrder) {

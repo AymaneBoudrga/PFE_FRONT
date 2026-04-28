@@ -249,6 +249,75 @@ sap.ui.define([
             return PurchaseOrderBulkEditHelper.loadFieldCatalogFromLocalMetadataFile();
         },
 
+        _customFieldEdmType: function (sValueType, sFallbackEdmType) {
+            if (sValueType === "NUMBER") {
+                return "Edm.Decimal";
+            }
+
+            if (sValueType === "BOOLEAN") {
+                return "Edm.Boolean";
+            }
+
+            if (sValueType === "DATE") {
+                return "Edm.Date";
+            }
+
+            return sFallbackEdmType || "Edm.String";
+        },
+
+        _customFieldEditorType: function (sValueType) {
+            if (sValueType === "BOOLEAN") {
+                return "boolean";
+            }
+
+            if (sValueType === "DATE") {
+                return "date";
+            }
+
+            return "text";
+        },
+
+        _mergeCustomFieldsIntoCatalog: function (oCatalogByType, aCustomFields) {
+            var oNextCatalog = JSON.parse(JSON.stringify(oCatalogByType || {}));
+            var oTargetTypeByEntity = {
+                HEADER: "PurchaseOrder_Type",
+                ITEM: "PurchaseOrderItem_Type"
+            };
+
+            (aCustomFields || []).forEach(function (oField) {
+                var sEntityType = oTargetTypeByEntity[oField && oField.entity];
+                var aFields;
+                var bExists;
+
+                if (!sEntityType || !oField.odataName) {
+                    return;
+                }
+
+                aFields = oNextCatalog[sEntityType] || [];
+                bExists = aFields.some(function (oCatalogField) {
+                    return oCatalogField.property === oField.odataName;
+                });
+
+                if (!bExists) {
+                    aFields.push({
+                        property: oField.odataName,
+                        label: oField.label || oField.odataName,
+                        type: this._customFieldEditorType(oField.valueType),
+                        edmType: this._customFieldEdmType(oField.valueType, oField.edmType),
+                        maxLength: oField.maxLength || "",
+                        nullable: oField.nullable !== false,
+                        customField: true
+                    });
+                }
+
+                oNextCatalog[sEntityType] = aFields.sort(function (oLeft, oRight) {
+                    return String(oLeft.label || oLeft.property).localeCompare(String(oRight.label || oRight.property));
+                });
+            }.bind(this));
+
+            return oNextCatalog;
+        },
+
         _ensureBulkEditMetadata: function () {
             // The generated local field catalog is the source for editable
             // sections and fields. It prevents repeated runtime metadata parsing
@@ -257,8 +326,14 @@ sap.ui.define([
                 return Promise.resolve(this._uiModel().getProperty("/bulkEdit/fieldCatalogByType") || {});
             }
 
-            return this._loadFieldCatalogFromLocalMetadataFile()
-                .then(function (oCatalogByType) {
+            return Promise.all([
+                this._loadFieldCatalogFromLocalMetadataFile(),
+                UploadService.fetchAvailableCustomFields().catch(function () {
+                    return [];
+                })
+            ])
+                .then(function (aResults) {
+                    var oCatalogByType = this._mergeCustomFieldsIntoCatalog(aResults[0], aResults[1]);
                     var bHasFields = Object.keys(oCatalogByType).some(function (sType) {
                         return (oCatalogByType[sType] || []).length > 0;
                     });
@@ -1298,7 +1373,7 @@ sap.ui.define([
         onBulkEditSelectChange: function (oEvent) {
             var sValue = oEvent.getParameter("selectedItem") ?
                 oEvent.getParameter("selectedItem").getKey() :
-                oEvent.getSource().getSelectedKey();
+                oEvent.getSource().getSelectedKey() || oEvent.getSource().getValue();
 
             this._uiModel().setProperty("/bulkEdit/activeValue", sValue);
         },

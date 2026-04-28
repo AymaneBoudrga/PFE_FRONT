@@ -103,6 +103,73 @@
                         </VBox>
                     </HBox>
 
+                    <HBox wrap="Wrap" class="purchaseOrderDetailGrid">
+                        <VBox class="uploadShellCard purchaseOrderDetailCard">
+                            <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+                                <Title text="Filled Header Fields" level="H5" />
+                                <ObjectStatus
+                                    text="{= ${purchaseOrderDetail>/headerAdditionalFields}.length + ' filled' }"
+                                    state="Information"
+                                    icon="sap-icon://complete" />
+                            </HBox>
+                            <List
+                                items="{purchaseOrderDetail>/headerAdditionalFields}"
+                                growing="true"
+                                growingThreshold="12"
+                                noDataText="No additional header fields returned."
+                                class="historyTable purchaseOrderFilledFieldList">
+                                <items>
+                                    <CustomListItem>
+                                        <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" width="100%" class="purchaseOrderFilledFieldRow">
+                                            <VBox class="sapUiTinyMarginEnd">
+                                                <Text text="{purchaseOrderDetail>label}" class="purchaseOrderFilledFieldLabel" />
+                                                <Text text="{purchaseOrderDetail>property}" class="uploadFileMeta" />
+                                            </VBox>
+                                            <ObjectStatus
+                                                text="{purchaseOrderDetail>value}"
+                                                state="Information"
+                                                class="purchaseOrderFilledFieldValue" />
+                                        </HBox>
+                                    </CustomListItem>
+                                </items>
+                            </List>
+                        </VBox>
+
+                        <VBox class="uploadShellCard purchaseOrderDetailCard">
+                            <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+                                <Title text="Filled Item Fields" level="H5" />
+                                <ObjectStatus
+                                    text="{= ${purchaseOrderDetail>/itemAdditionalFields}.length + ' filled' }"
+                                    state="Information"
+                                    icon="sap-icon://complete" />
+                            </HBox>
+                            <List
+                                items="{purchaseOrderDetail>/itemAdditionalFields}"
+                                growing="true"
+                                growingThreshold="12"
+                                noDataText="No additional item fields returned."
+                                class="historyTable purchaseOrderFilledFieldList">
+                                <items>
+                                    <CustomListItem>
+                                        <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" width="100%" class="purchaseOrderFilledFieldRow">
+                                            <VBox class="sapUiTinyMarginEnd">
+                                                <HBox wrap="Wrap" alignItems="Center" class="sapUiTinyMarginBottom">
+                                                    <ObjectStatus text="{= 'Item ' + ${purchaseOrderDetail>item} }" state="Information" class="sapUiTinyMarginEnd" />
+                                                    <Text text="{purchaseOrderDetail>label}" class="purchaseOrderFilledFieldLabel" />
+                                                </HBox>
+                                                <Text text="{purchaseOrderDetail>property}" class="uploadFileMeta" />
+                                            </VBox>
+                                            <ObjectStatus
+                                                text="{purchaseOrderDetail>value}"
+                                                state="Information"
+                                                class="purchaseOrderFilledFieldValue" />
+                                        </HBox>
+                                    </CustomListItem>
+                                </items>
+                            </List>
+                        </VBox>
+                    </HBox>
+
                     <!-- Item table binds to /items so controller search can filter without mutating the loaded PO object. -->
                     <VBox class="uploadShellCard sapUiMediumMarginBottom">
                         <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">

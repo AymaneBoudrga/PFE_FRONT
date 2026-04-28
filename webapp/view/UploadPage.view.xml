@@ -161,6 +161,107 @@
                                 </List>
                             </VBox>
 
+                            <VBox class="uploadCustomFieldPanel sapUiSmallMarginBottom">
+                                <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="sapUiTinyMarginBottom">
+                                    <VBox>
+                                        <Title text="Custom Fields" level="H5" />
+                                        <Text text="Select published S/4 custom fields and enter values to include them in the PO upload." class="uploadFileMeta" />
+                                        <Text text="{upload>/customFieldCountText}" class="uploadFileMeta" />
+                                    </VBox>
+                                    <Button
+                                        text="+ Add Custom Field"
+                                        icon="sap-icon://add"
+                                        type="Transparent"
+                                        press=".onAddCustomField"
+                                        enabled="{= !${upload>/isParsing} &amp;&amp; !${upload>/isUploading} &amp;&amp; !${upload>/customFieldsLoading} &amp;&amp; ${upload>/availableCustomFields}.length > 0 }" />
+                                </HBox>
+                                <BusyIndicator visible="{upload>/customFieldsLoading}" class="sapUiTinyMarginBottom" />
+                                <MessageStrip
+                                    visible="{= !!${upload>/customFieldsError} }"
+                                    text="{upload>/customFieldsError}"
+                                    type="Warning"
+                                    showIcon="true"
+                                    class="sapUiTinyMarginBottom" />
+                                <Text
+                                    visible="{= !${upload>/customFieldsLoading} &amp;&amp; !${upload>/customFieldsError} &amp;&amp; ${upload>/availableCustomFields}.length === 0 }"
+                                    text="No custom fields available."
+                                    class="uploadFileMeta sapUiTinyMarginBottom" />
+                                <List
+                                    items="{upload>/selectedCustomFields}"
+                                    noDataText="Add optional fields to apply during this import."
+                                    class="uploadCustomFieldList">
+                                    <items>
+                                        <CustomListItem>
+                                            <HBox wrap="Wrap" alignItems="Center" class="uploadCustomFieldRow">
+                                                <Select
+                                                    width="8rem"
+                                                    selectedKey="{upload>entity}"
+                                                    change=".onCustomFieldEntityChange">
+                                                    <core:Item key="HEADER" text="HEADER" />
+                                                    <core:Item key="ITEM" text="ITEM" />
+                                                </Select>
+                                                <ComboBox
+                                                    width="14rem"
+                                                    selectedKey="{upload>selectedTargetKey}"
+                                                    selectionChange=".onCustomFieldTargetChange"
+                                                    placeholder="Select target"
+                                                    showSecondaryValues="true"
+                                                    filterSecondaryValues="true"
+                                                    items="{upload>/customFieldTargetOptions}">
+                                                    <core:ListItem
+                                                        key="{upload>key}"
+                                                        text="{upload>text}" />
+                                                </ComboBox>
+                                                <ComboBox
+                                                    width="13rem"
+                                                    visible="{= ${upload>entity} === 'ITEM' }"
+                                                    selectedKey="{upload>purchaseOrderItem}"
+                                                    selectionChange=".onCustomFieldItemChange"
+                                                    placeholder="Select item"
+                                                    items="{upload>itemOptions}">
+                                                    <core:Item key="{upload>key}" text="{upload>text}" />
+                                                </ComboBox>
+                                                <ComboBox
+                                                    width="22rem"
+                                                    selectedKey="{upload>odataName}"
+                                                    selectionChange=".onCustomFieldSelectionChange"
+                                                    placeholder="Search and select a custom field"
+                                                    showSecondaryValues="true"
+                                                    filterSecondaryValues="true"
+                                                    items="{upload>fieldOptions}">
+                                                    <core:ListItem
+                                                        key="{upload>odataName}"
+                                                        text="{upload>text}"
+                                                        additionalText="{upload>edmType}" />
+                                                </ComboBox>
+                                                <Input
+                                                    width="16rem"
+                                                    visible="{= ${upload>valueType} !== 'BOOLEAN' }"
+                                                    type="{upload>valueInputType}"
+                                                    value="{path: 'upload>value', mode: 'OneTime'}"
+                                                    change=".onCustomFieldValueChange"
+                                                    class="uploadCustomFieldValueInput"
+                                                    placeholder="{upload>valuePlaceholder}" />
+                                                <Select
+                                                    width="8rem"
+                                                    visible="{= ${upload>valueType} === 'BOOLEAN' }"
+                                                    selectedKey="{upload>value}"
+                                                    change=".onCustomFieldBooleanChange">
+                                                    <core:Item key="" text="" />
+                                                    <core:Item key="true" text="true" />
+                                                    <core:Item key="false" text="false" />
+                                                </Select>
+                                                <Button
+                                                    icon="sap-icon://decline"
+                                                    type="Transparent"
+                                                    tooltip="Remove field"
+                                                    press=".onRemoveCustomField" />
+                                            </HBox>
+                                        </CustomListItem>
+                                    </items>
+                                </List>
+                            </VBox>
+
                             <IconTabBar
                                 expandable="false"
                                 class="uploadPreviewTabs"

@@ -42,6 +42,29 @@ sap.ui.define([
         "item note": "F02"
     };
 
+    /**
+     * @typedef {"HEADER" | "ITEM"} CustomFieldEntity
+     * @typedef {"STRING" | "NUMBER" | "BOOLEAN" | "DATE"} CustomFieldValueType
+     * @typedef {{
+     *   entity: CustomFieldEntity,
+     *   odataName: string,
+     *   label: string,
+     *   edmType?: string,
+     *   valueType: CustomFieldValueType,
+     *   nullable?: boolean,
+     *   maxLength?: string
+     * }} AvailableCustomField
+     * @typedef {{
+     *   entity: CustomFieldEntity,
+     *   id: string,
+     *   purchaseOrder: string,
+     *   purchaseOrderItem: string,
+     *   odataName: string,
+     *   value: string,
+     *   valueType: CustomFieldValueType
+     * }} SelectedCustomField
+     */
+
     // The official workbook template uses these exact sheet names. Each entry
     // maps a sheet to the payload array expected by the backend.
     var SHEET_CONFIG = {
@@ -688,6 +711,20 @@ sap.ui.define([
         return sUrl + (sUrl.indexOf("?") === -1 ? "?" : "&") + aParams.join("&");
     }
 
+    function buildResourceUrl(sResource) {
+        var sUrl = _getConfiguredServiceBaseUrl();
+        var aParams = [];
+        var sSapClient = _toTrimmedString(SERVICE_CONFIG.sapClient);
+
+        if (sSapClient) {
+            aParams.push("sap-client=" + encodeURIComponent(sSapClient));
+        }
+
+        aParams.push("resource=" + encodeURIComponent(sResource));
+
+        return sUrl + (sUrl.indexOf("?") === -1 ? "?" : "&") + aParams.join("&");
+    }
+
     function buildRequestHeaders(oOptions) {
         // X-Filename lets backend logs and history rows refer back to the file
         // displayed in UploadPage.
@@ -769,6 +806,52 @@ sap.ui.define([
                     response: oResponse,
                     data: oParsedBody,
                     rawText: sRawText
+                };
+            });
+        });
+    }
+
+    function _firstDefined() {
+        var iIndex;
+
+        for (iIndex = 0; iIndex < arguments.length; iIndex++) {
+            if (arguments[iIndex] !== undefined && arguments[iIndex] !== null) {
+                return arguments[iIndex];
+            }
+        }
+
+        return undefined;
+    }
+
+    /**
+     * @returns {Promise<AvailableCustomField[]>}
+     */
+    function fetchAvailableCustomFields() {
+        return fetch(buildResourceUrl("custom-fields"), {
+            method: "GET",
+            headers: Object.assign(buildRequestHeaders(), {
+                Accept: "application/json",
+                "X-PO-Action": "custom-fields"
+            }),
+            credentials: "include"
+        }).then(function (oResponse) {
+            if (!oResponse.ok) {
+                throw new Error("Could not load custom fields");
+            }
+
+            return oResponse.json();
+        }).then(function (aFields) {
+            return (Array.isArray(aFields) ? aFields : []).map(function (oField) {
+                var sODataName = _firstDefined(oField.odataName, oField.odata_name);
+
+                return {
+                    entity: oField.entity,
+                    odataName: sODataName,
+                    label: _firstDefined(oField.label, sODataName),
+                    edmType: _firstDefined(oField.edmType, oField.edm_type),
+                    valueType: _firstDefined(oField.valueType, oField.value_type, "STRING"),
+                    nullable: oField.nullable === true || oField.nullable === "X",
+                    maxLength: _firstDefined(oField.maxLength, oField.max_length, "")
                 };
             });
         });
@@ -1376,6 +1459,32 @@ sap.ui.define([
         };
     }
 
+    function _clonePayload(oPayload) {
+        return JSON.parse(JSON.stringify(oPayload || {}));
+    }
+
+    /**
+     * @param {object} oPayload
+     * @param {SelectedCustomField[]} aCustomFields
+     * @returns {object}
+     */
+    function buildPayloadWithCustomFields(oPayload, aCustomFields) {
+        var oNextPayload = _clonePayload(oPayload);
+
+        oNextPayload.customFields = (aCustomFields || []).map(function (oField) {
+            return {
+                entity: oField.entity,
+                id: _toTrimmedString(oField.id),
+                purchaseOrder: _toTrimmedString(oField.purchaseOrder),
+                purchaseOrderItem: _toTrimmedString(oField.purchaseOrderItem),
+                odataName: _toTrimmedString(oField.odataName),
+                value: _toTrimmedString(oField.value),
+                valueType: oField.valueType
+            };
+        });
+        return oNextPayload;
+    }
+
     function _parseTemplatePayload(oTemplateRowsByKey) {
         // Convert parsed workbook sheets into normalized rows, validation
         // details, and the flat backend payload arrays.
@@ -1492,6 +1601,10 @@ sap.ui.define([
             po_notes: oPayload.po_notes || [],
             item_notes: oPayload.item_notes || []
         });
+
+        if ((oPayload.customFields || []).length) {
+            oRequestBody.customFields = oPayload.customFields;
+        }
 
         window.__lastUploadRequestBody = oRequestBody;
         console.log("UPLOAD REQUEST BODY", JSON.stringify(oRequestBody, null, 2));
@@ -1895,6 +2008,8 @@ sap.ui.define([
     return {
         downloadTemplate: downloadTemplate,
         parseFile: parseFile,
+        fetchAvailableCustomFields: fetchAvailableCustomFields,
+        buildPayloadWithCustomFields: buildPayloadWithCustomFields,
         uploadPurchaseOrders: uploadPurchaseOrders,
         fetchHistory: fetchHistory,
         appendBulkEditHistory: appendBulkEditHistory,

@@ -231,18 +231,21 @@
 
                                     <VBox width="22rem">
                                         <Label text="New Value" labelFor="bulkEditValueInput" />
-                                        <Select
+                                        <ComboBox
                                             width="100%"
                                             selectedKey="{purchaseOrders>/bulkEdit/activeValue}"
+                                            value="{purchaseOrders>/bulkEdit/activeValue}"
+                                            selectionChange=".onBulkEditSelectChange"
                                             change=".onBulkEditSelectChange"
                                             forceSelection="false"
                                             enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/activeFieldOptionsBusy} }"
                                             visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'select' }"
+                                            placeholder="Choose or enter a new value"
                                             items="{purchaseOrders>/bulkEdit/activeFieldOptions}">
                                             <items>
                                                 <core:Item key="{purchaseOrders>key}" text="{purchaseOrders>text}" />
                                             </items>
-                                        </Select>
+                                        </ComboBox>
                                         <Input
                                             id="bulkEditValueInput"
                                             width="100%"
