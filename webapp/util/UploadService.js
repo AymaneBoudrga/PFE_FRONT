@@ -2041,46 +2041,554 @@ sap.ui.define([
             });
     }
 
-    function exportFailedRowsAsTemplate(oFile, oPayload, aFailedRows, sOriginalFileName) {
-        // Rebuild a workbook containing only failed source rows, grouped back
-        // into the original template sheet structure.
-        var oFailureLookup = (aFailedRows || []).reduce(function (oLookup, oRow) {
-            if (oRow.sourceSheet && oRow.sourceLine) {
-                oLookup[oRow.sourceSheet + "::" + oRow.sourceLine] = true;
-            }
+    function _templateExportFileName(sOriginalFileName) {
+        return (sOriginalFileName || "PO_Upload")
+            .replace(/\.(xlsx|xls|csv)$/i, "")
+            .replace(/[\\/:*?"<>|]+/g, "_") + "_Failed_Rows.xlsx";
+    }
+
+    function _templateAssetUrl() {
+        if (window.sap && sap.ui && sap.ui.require && sap.ui.require.toUrl) {
+            return sap.ui.require.toUrl("com/universap/po/purchaseorderpfe/" + TEMPLATE_PATH);
+        }
+
+        return window.location.origin + "/" + TEMPLATE_PATH;
+    }
+
+    function _templateSheetAliases(sSheetName) {
+        var sTrimmed = _toTrimmedString(sSheetName);
+        var sResolved = SHEET_NAME_BY_TEMPLATE_NAME[sTrimmed] || sTrimmed;
+        var sUnnumbered = sResolved.replace(/^\d+\s*-\s*/, "");
+        var aAliases = [sTrimmed, sResolved, sUnnumbered];
+
+        return aAliases.filter(function (sAlias, iIndex) {
+            return sAlias && aAliases.indexOf(sAlias) === iIndex;
+        });
+    }
+
+    function _failureLookupKey(sSheetName, vLine) {
+        return _toTrimmedString(sSheetName) + "::" + _toTrimmedString(vLine);
+    }
+
+    function _buildFailureLookup(aFailedRows) {
+        return (aFailedRows || []).reduce(function (oLookup, oRow) {
+            _templateSheetAliases(oRow.sourceSheet || oRow.source_sheet).forEach(function (sSheetName) {
+                var sLine = oRow.sourceLine || oRow.source_line;
+
+                if (sLine) {
+                    oLookup[_failureLookupKey(sSheetName, sLine)] = true;
+                }
+            });
             return oLookup;
-        }, {});
+        }, Object.create(null));
+    }
 
-        return _loadXlsxLibrary().then(function (XLSX) {
-            var oWorkbook = XLSX.utils.book_new();
+    function _sheetKeyMatchesFailedEntity(sSheetKey, oFailedRow) {
+        var sEntity = _toTrimmedString(oFailedRow.sourceEntity || oFailedRow.source_entity).toLowerCase();
 
-            Object.keys(SHEET_CONFIG).forEach(function (sSheetName) {
-                var sKey = SHEET_CONFIG[sSheetName].key;
-                var aRows = (oPayload[sKey] || []).filter(function (oRow) {
-                    return !!oFailureLookup[oRow.source_sheet + "::" + oRow.source_line];
+        if (!sEntity) {
+            return true;
+        }
+
+        if (sEntity.indexOf("schedule") > -1) {
+            return sSheetKey === "schedule_lines";
+        }
+        if (sEntity.indexOf("account") > -1) {
+            return sSheetKey === "account_assign";
+        }
+        if (sEntity.indexOf("itemnote") > -1 || sEntity.indexOf("item note") > -1) {
+            return sSheetKey === "item_notes";
+        }
+        if (sEntity.indexOf("ponote") > -1 || sEntity.indexOf("po note") > -1) {
+            return sSheetKey === "po_notes";
+        }
+        if (sEntity.indexOf("item") > -1) {
+            return sSheetKey === "items";
+        }
+        if (sEntity.indexOf("header") > -1 || sEntity.indexOf("purchaseorder") > -1) {
+            return sSheetKey === "headers";
+        }
+
+        return true;
+    }
+
+    function _failedRowMatchesPayloadRow(oFailedRow, oPayloadRow) {
+        var sFailedId = _toTrimmedString(oFailedRow.id);
+        var sPayloadId = _toTrimmedString(oPayloadRow.id);
+        var sFailedPo = _toTrimmedString(oFailedRow.poInput || oFailedRow.purchaseOrderInput || oFailedRow.purchase_order);
+        var sPayloadPo = _toTrimmedString(oPayloadRow.purchase_order);
+        var sFailedItem = _toTrimmedString(oFailedRow.sourceItem || oFailedRow.source_item);
+        var sPayloadItem = _toTrimmedString(oPayloadRow.source_item || oPayloadRow.purchase_order_item);
+
+        if (sFailedItem && sPayloadItem && sFailedItem !== sPayloadItem) {
+            return false;
+        }
+
+        if (sFailedPo) {
+            return sPayloadPo === sFailedPo;
+        }
+
+        if (sFailedId) {
+            return sPayloadId === sFailedId;
+        }
+
+        return false;
+    }
+
+    function _payloadRowGroupKeys(oPayloadRow) {
+        var aKeys = [];
+        var sId = _toTrimmedString(oPayloadRow && oPayloadRow.id);
+        var sPurchaseOrder = _toTrimmedString(oPayloadRow && oPayloadRow.purchase_order);
+
+        if (sId) {
+            aKeys.push("ID::" + sId);
+        }
+        if (sPurchaseOrder) {
+            aKeys.push("PO::" + sPurchaseOrder);
+        }
+
+        return aKeys;
+    }
+
+    function _failedRowGroupKeys(oFailedRow) {
+        var aKeys = [];
+        var sId = _toTrimmedString(oFailedRow && oFailedRow.id);
+        var sPurchaseOrder = _toTrimmedString(
+            oFailedRow && (
+                oFailedRow.poInput ||
+                oFailedRow.purchaseOrderInput ||
+                oFailedRow.purchase_order ||
+                oFailedRow.poNumber ||
+                oFailedRow.poCreated ||
+                oFailedRow.purchaseOrderCreated
+            )
+        );
+
+        if (sId) {
+            aKeys.push("ID::" + sId);
+        }
+        if (sPurchaseOrder) {
+            aKeys.push("PO::" + sPurchaseOrder);
+        }
+
+        return aKeys;
+    }
+
+    function _payloadRowHasFailureSource(oFailureLookup, oPayloadRow) {
+        var sSourceSheet = oPayloadRow && oPayloadRow.source_sheet;
+        var sSourceLine = oPayloadRow && oPayloadRow.source_line;
+
+        if (!sSourceSheet || !sSourceLine) {
+            return false;
+        }
+
+        return _templateSheetAliases(sSourceSheet).some(function (sAlias) {
+            return !!oFailureLookup[_failureLookupKey(sAlias, sSourceLine)];
+        });
+    }
+
+    function _addPayloadRowSourceToLookup(oFailureLookup, oPayloadRow) {
+        var sSourceSheet = oPayloadRow && oPayloadRow.source_sheet;
+        var sSourceLine = oPayloadRow && oPayloadRow.source_line;
+
+        if (!sSourceSheet || !sSourceLine) {
+            return;
+        }
+
+        _templateSheetAliases(sSourceSheet).forEach(function (sAlias) {
+            oFailureLookup[_failureLookupKey(sAlias, sSourceLine)] = true;
+        });
+    }
+
+    function _payloadRowsBySheet(oPayload) {
+        return ["headers", "items", "schedule_lines", "account_assign", "po_notes", "item_notes"].map(function (sSheetKey) {
+            return {
+                sheetKey: sSheetKey,
+                rows: (oPayload[sSheetKey] || [])
+            };
+        });
+    }
+
+    function _addPayloadMatchedFailuresToLookup(oFailureLookup, oPayload, aFailedRows) {
+        var oFailedGroups = Object.create(null);
+
+        (aFailedRows || []).forEach(function (oFailedRow) {
+            _failedRowGroupKeys(oFailedRow).forEach(function (sGroupKey) {
+                oFailedGroups[sGroupKey] = true;
+            });
+        });
+
+        _payloadRowsBySheet(oPayload || {}).forEach(function (oSheet) {
+            oSheet.rows.forEach(function (oPayloadRow) {
+                if (_payloadRowHasFailureSource(oFailureLookup, oPayloadRow)) {
+                    _payloadRowGroupKeys(oPayloadRow).forEach(function (sGroupKey) {
+                        oFailedGroups[sGroupKey] = true;
+                    });
+                }
+
+                (aFailedRows || []).forEach(function (oFailedRow) {
+                    if (!_sheetKeyMatchesFailedEntity(oSheet.sheetKey, oFailedRow) || !_failedRowMatchesPayloadRow(oFailedRow, oPayloadRow)) {
+                        return;
+                    }
+
+                    _payloadRowGroupKeys(oPayloadRow).forEach(function (sGroupKey) {
+                        oFailedGroups[sGroupKey] = true;
+                    });
                 });
-                var aHeaders;
-                var aMatrix;
+            });
+        });
 
-                if (!aRows.length) {
+        _payloadRowsBySheet(oPayload || {}).forEach(function (oSheet) {
+            oSheet.rows.forEach(function (oPayloadRow) {
+                var bSameFailedGroup = _payloadRowGroupKeys(oPayloadRow).some(function (sGroupKey) {
+                    return !!oFailedGroups[sGroupKey];
+                });
+
+                if (bSameFailedGroup) {
+                    _addPayloadRowSourceToLookup(oFailureLookup, oPayloadRow);
+                }
+            });
+        });
+
+        return oFailureLookup;
+    }
+
+    function _payloadValueForTemplateHeader(oRow, sApiHeader, sLabelHeader) {
+        var aKeys = [
+            sApiHeader,
+            sLabelHeader,
+            _toSnakeCaseKey(sApiHeader),
+            _toSnakeCaseKey(sLabelHeader)
+        ];
+        var i;
+        var sKey;
+
+        for (i = 0; i < aKeys.length; i++) {
+            sKey = aKeys[i];
+            if (sKey && Object.prototype.hasOwnProperty.call(oRow, sKey)) {
+                return oRow[sKey];
+            }
+        }
+
+        return "";
+    }
+
+    function _sheetCellDisplayValue(XLSX, oSheet, iRow, iColumn) {
+        var oCell = oSheet[XLSX.utils.encode_cell({
+            r: iRow,
+            c: iColumn
+        })];
+
+        if (!oCell) {
+            return "";
+        }
+
+        return _toTrimmedString(oCell.w !== undefined ? oCell.w :
+            (XLSX.utils.format_cell ? XLSX.utils.format_cell(oCell) : oCell.v));
+    }
+
+    function _clearTemplateDataRows(XLSX, oSheet, oRange) {
+        var iRow;
+        var iColumn;
+
+        for (iRow = 7; iRow <= oRange.e.r; iRow++) {
+            for (iColumn = oRange.s.c; iColumn <= oRange.e.c; iColumn++) {
+                delete oSheet[XLSX.utils.encode_cell({
+                    r: iRow,
+                    c: iColumn
+                })];
+            }
+        }
+    }
+
+    function _styleForTemplateDataCell(XLSX, oSheet, iColumn) {
+        var sAddress = XLSX.utils.encode_cell({
+            r: 7,
+            c: iColumn
+        });
+
+        return oSheet[sAddress] && oSheet[sAddress].s ? oSheet[sAddress].s : null;
+    }
+
+    function _writeFailedRowsToTemplateSheet(XLSX, oSheet, aRows) {
+        var oRange;
+        var aColumns;
+        var iLastColumn;
+        var iColumn;
+
+        if (!oSheet || !oSheet["!ref"]) {
+            return;
+        }
+
+        oRange = XLSX.utils.decode_range(oSheet["!ref"]);
+        iLastColumn = oRange.e.c;
+        aColumns = [];
+
+        for (iColumn = oRange.s.c; iColumn <= iLastColumn; iColumn++) {
+            aColumns.push({
+                column: iColumn,
+                apiHeader: _sheetCellDisplayValue(XLSX, oSheet, 3, iColumn),
+                labelHeader: _sheetCellDisplayValue(XLSX, oSheet, 4, iColumn),
+                style: _styleForTemplateDataCell(XLSX, oSheet, iColumn)
+            });
+        }
+
+        _clearTemplateDataRows(XLSX, oSheet, oRange);
+
+        (aRows || []).forEach(function (oRow, iIndex) {
+            var iRow = 7 + iIndex;
+
+            aColumns.forEach(function (oColumn) {
+                var vValue = _payloadValueForTemplateHeader(oRow, oColumn.apiHeader, oColumn.labelHeader);
+                var sAddress;
+
+                if (vValue === undefined || vValue === null || vValue === "") {
                     return;
                 }
 
-                aHeaders = Object.keys(aRows[0]).filter(function (sHeader) {
-                    return sHeader.indexOf("source_") !== 0;
+                sAddress = XLSX.utils.encode_cell({
+                    r: iRow,
+                    c: oColumn.column
                 });
-                aMatrix = [[], [], [], aHeaders, [], [], []];
+                oSheet[sAddress] = {
+                    t: "s",
+                    v: _toTrimmedString(vValue)
+                };
+                if (oColumn.style) {
+                    oSheet[sAddress].s = oColumn.style;
+                }
+            });
+        });
 
-                aRows.forEach(function (oRow) {
-                    aMatrix.push(aHeaders.map(function (sHeader) {
-                        return _toTrimmedString(oRow[sHeader]);
-                    }));
-                });
+        oRange.e.r = Math.max(6, 6 + (aRows || []).length);
+        oSheet["!ref"] = XLSX.utils.encode_range(oRange);
+    }
 
-                XLSX.utils.book_append_sheet(oWorkbook, XLSX.utils.aoa_to_sheet(aMatrix), sSheetName);
+    function _templateExportRowEntity(sSheetKey) {
+        return sSheetKey === "headers" ? "HEADER" :
+            (sSheetKey === "items" ? "ITEM" : "");
+    }
+
+    function _customFieldMatchesPayloadRow(oField, oRow, sSheetKey) {
+        var sEntity = _templateExportRowEntity(sSheetKey);
+        var sFieldId;
+        var sRowId;
+        var sFieldPo;
+        var sRowPo;
+
+        if (!sEntity || oField.entity !== sEntity) {
+            return false;
+        }
+
+        sFieldId = _toTrimmedString(oField.id);
+        sRowId = _toTrimmedString(oRow.id);
+        sFieldPo = _toTrimmedString(oField.purchaseOrder);
+        sRowPo = _toTrimmedString(oRow.purchase_order);
+
+        if (sEntity === "ITEM" && _toTrimmedString(oField.purchaseOrderItem) !== _toTrimmedString(oRow.purchase_order_item)) {
+            return false;
+        }
+
+        return (!!sFieldId && sFieldId === sRowId) || (!!sFieldPo && sFieldPo === sRowPo);
+    }
+
+    function _withCustomFieldValuesForTemplateExport(oRow, sSheetKey, aCustomFields) {
+        return (aCustomFields || []).reduce(function (oNextRow, oField) {
+            if (_customFieldMatchesPayloadRow(oField, oRow, sSheetKey) && oField.odataName) {
+                oNextRow[oField.odataName] = oField.value;
+            }
+            return oNextRow;
+        }, Object.assign({}, oRow));
+    }
+
+    function _isTemplateSheetName(sSheetName) {
+        return _templateSheetAliases(sSheetName).some(function (sAlias) {
+            return !!SHEET_CONFIG[SHEET_NAME_BY_TEMPLATE_NAME[sAlias] || sAlias];
+        });
+    }
+
+    function _setWorksheetDimensionBounds(oXml, iMaxColumnIndex, iMaxRowNumber) {
+        var oDimension = oXml.getElementsByTagNameNS("*", "dimension")[0];
+        var sStart;
+
+        if (!oDimension || iMaxColumnIndex < 0) {
+            return;
+        }
+
+        sStart = ((oDimension.getAttribute("ref") || "A1").split(":")[0] || "A1");
+        oDimension.setAttribute("ref", sStart + ":" + _columnIndexToName(iMaxColumnIndex) + Math.max(1, iMaxRowNumber));
+    }
+
+    function _renumberWorksheetRow(oRow, iRowNumber) {
+        oRow.setAttribute("r", String(iRowNumber));
+
+        _directChildElementsByName(oRow, "c").forEach(function (oCell) {
+            var sRef = oCell.getAttribute("r") || "";
+            var oMatch = /^([A-Z]+)\d+$/i.exec(sRef);
+
+            if (oMatch) {
+                oCell.setAttribute("r", oMatch[1].toUpperCase() + iRowNumber);
+            }
+        });
+    }
+
+    function _filterWorksheetXmlToFailedRows(sSheetXml, sSheetName, oFailureLookup) {
+        var oXml = _parseXml(sSheetXml);
+        var oSheetData = oXml.getElementsByTagNameNS("*", "sheetData")[0];
+        var aRows = Array.prototype.slice.call(oSheetData ? oSheetData.getElementsByTagNameNS("*", "row") : []);
+        var aFailedRows = [];
+        var iMaxColumnIndex = _worksheetMaxColumnIndex(oXml);
+
+        if (!oSheetData) {
+            return {
+                xml: sSheetXml,
+                copied: 0
+            };
+        }
+
+        aRows.forEach(function (oRow) {
+            var iOriginalRowNumber = Number(oRow.getAttribute("r")) || 0;
+            var bFailed;
+
+            if (iOriginalRowNumber < 8) {
+                return;
+            }
+
+            bFailed = _templateSheetAliases(sSheetName).some(function (sAlias) {
+                return !!oFailureLookup[_failureLookupKey(sAlias, iOriginalRowNumber)];
             });
 
-            XLSX.writeFile(oWorkbook, (sOriginalFileName || "PO_Upload").replace(/\.(xlsx|xls|csv)$/i, "") + "_Failed_Rows.xlsx");
+            if (bFailed) {
+                aFailedRows.push(oRow.cloneNode(true));
+            }
+
+            oSheetData.removeChild(oRow);
+        });
+
+        aFailedRows.forEach(function (oRow, iIndex) {
+            _renumberWorksheetRow(oRow, 8 + iIndex);
+            oSheetData.appendChild(oRow);
+        });
+
+        _setWorksheetDimensionBounds(oXml, iMaxColumnIndex, 7 + aFailedRows.length);
+
+        return {
+            xml: _serializeXml(oXml),
+            copied: aFailedRows.length
+        };
+    }
+
+    function _downloadFailedRowsFromWorkbookZip(JSZip, oBuffer, oFailureLookup, sFileName) {
+        return JSZip.loadAsync(oBuffer).then(function (oZip) {
+            return Promise.all([
+                oZip.file("xl/workbook.xml").async("string"),
+                oZip.file("xl/_rels/workbook.xml.rels").async("string")
+            ]).then(function (aXmlParts) {
+                var oSheetPathsByName = _worksheetPathsBySheetName(aXmlParts[0], aXmlParts[1]);
+                var iCopiedRows = 0;
+                var aWork = Object.keys(oSheetPathsByName).map(function (sSheetName) {
+                    var sPath = oSheetPathsByName[sSheetName];
+
+                    if (!_isTemplateSheetName(sSheetName) || !sPath || !oZip.file(sPath)) {
+                        return Promise.resolve();
+                    }
+
+                    return oZip.file(sPath).async("string").then(function (sSheetXml) {
+                        var oResult = _filterWorksheetXmlToFailedRows(sSheetXml, sSheetName, oFailureLookup);
+
+                        iCopiedRows += oResult.copied;
+                        oZip.file(sPath, oResult.xml);
+                    });
+                });
+
+                return Promise.all(aWork).then(function () {
+                    if (!iCopiedRows) {
+                        throw new Error("No failed source rows were found in the workbook.");
+                    }
+
+                    return oZip.generateAsync({
+                        type: "blob",
+                        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    }).then(function (oBlob) {
+                        _downloadBlob(oBlob, sFileName);
+                    });
+                });
+            });
+        });
+    }
+
+    function _exportPayloadFailedRowsFromTemplateAsset(XLSX, oPayload, oFailureLookup, sFileName) {
+        var sUrl = _templateAssetUrl();
+
+        return Promise.all([
+            fetchAvailableCustomFields().catch(function () {
+                return [];
+            }),
+            fetch(sUrl, {
+                method: "GET",
+                credentials: "same-origin"
+            })
+        ]).then(function (aResults) {
+            var aAvailableCustomFields = aResults[0];
+            var oResponse = aResults[1];
+
+            if (!oResponse.ok) {
+                throw new Error("HTTP " + oResponse.status);
+            }
+
+            return oResponse.blob().then(function (oBlob) {
+                return _arrayBufferFromBlob(oBlob).then(function (oBuffer) {
+                    var oWorkbook = XLSX.read(new Uint8Array(oBuffer), {
+                        type: "array",
+                        cellDates: true,
+                        cellStyles: true
+                    });
+
+                    _appendCustomFieldsToTemplateWorkbook(XLSX, oWorkbook, aAvailableCustomFields);
+
+                    Object.keys(SHEET_CONFIG).forEach(function (sSheetName) {
+                        var sKey = SHEET_CONFIG[sSheetName].key;
+                        var sWorkbookSheetName = _findWorkbookSheetName(oWorkbook, sSheetName);
+                        var aRows = (oPayload[sKey] || []).filter(function (oRow) {
+                            return _templateSheetAliases(oRow.source_sheet).some(function (sAlias) {
+                                return !!oFailureLookup[_failureLookupKey(sAlias, oRow.source_line)];
+                            });
+                        }).map(function (oRow) {
+                            return _withCustomFieldValuesForTemplateExport(oRow, sKey, oPayload.customFields || []);
+                        });
+
+                        if (sWorkbookSheetName) {
+                            _writeFailedRowsToTemplateSheet(XLSX, oWorkbook.Sheets[sWorkbookSheetName], aRows);
+                        }
+                    });
+
+                    XLSX.writeFile(oWorkbook, sFileName);
+                });
+            });
+        });
+    }
+
+    function exportFailedRowsAsTemplate(oFile, oPayload, aFailedRows, sOriginalFileName) {
+        // Prefer the uploaded workbook so user-entered values and custom columns
+        // remain exactly as imported; fall back to the static template if needed.
+        var oFailureLookup = _addPayloadMatchedFailuresToLookup(_buildFailureLookup(aFailedRows), oPayload || {}, aFailedRows);
+        var sFileName = _templateExportFileName(sOriginalFileName || (oFile && oFile.name));
+
+        if (oFile) {
+            return Promise.all([
+                _loadJsZipLibrary(),
+                _readFileAsArrayBuffer(oFile)
+            ]).then(function (aResults) {
+                return _downloadFailedRowsFromWorkbookZip(aResults[0], aResults[1], oFailureLookup, sFileName);
+            }).catch(function () {
+                return _loadXlsxLibrary().then(function (XLSX) {
+                    return _exportPayloadFailedRowsFromTemplateAsset(XLSX, oPayload || {}, oFailureLookup, sFileName);
+                });
+            });
+        }
+
+        return _loadXlsxLibrary().then(function (XLSX) {
+            return _exportPayloadFailedRowsFromTemplateAsset(XLSX, oPayload || {}, oFailureLookup, sFileName);
         });
     }
 
@@ -2931,7 +3439,7 @@ sap.ui.define([
     }
 
     function downloadTemplate() {
-        var sUrl = window.location.origin + "/" + TEMPLATE_PATH;
+        var sUrl = _templateAssetUrl();
         var aAvailableCustomFields = [];
         var sWarning = "";
 

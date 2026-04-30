@@ -1278,18 +1278,43 @@ sap.ui.define([
         },
 
         onExportFailedRows: function () {
-            // Export the failed result diagnostics exactly as shown in the UI.
             var aFailed = this._model().getProperty("/failedRows") || [];
+            var sPreviewMode = this._model().getProperty("/previewMode");
+            var oPayload;
+
+            if (!aFailed.length) {
+                return;
+            }
+
+            if (sPreviewMode === "template" && this._parsedPayload && this._selectedFile) {
+                oPayload = UploadService.buildPayloadWithCustomFields(
+                    this._parsedPayload,
+                    this._selectedCustomFieldsForPayload()
+                );
+
+                UploadService.exportFailedRowsAsTemplate(this._selectedFile, oPayload, aFailed, this._selectedFile.name)
+                    .then(function () {
+                        MessageToast.show("Failed rows template download started.");
+                    })
+                    .catch(function () {
+                        this._setStatus("Warning", "Could not create the failed rows template. Downloading failed row details instead.", true);
+                        this._downloadFailedRowsCsv(aFailed);
+                    }.bind(this));
+                return;
+            }
+
+            this._downloadFailedRowsCsv(aFailed);
+        },
+
+        _downloadFailedRowsCsv: function (aFailed) {
+            // Generic uploads do not have the workbook template shape, so keep a
+            // diagnostics CSV for those files and as a fallback.
             var aColumns = ["id", "action", "poInput", "sourceEntity", "sourceField", "userMessage", "fixHint", "sourceSheet", "sourceLine", "sourceItem", "technicalMessage"];
             var aHeaders = ["ID", "Action", "Input PO", "Area", "Field", "Message", "Fix Hint", "Sheet", "Line", "Item", "Technical Message"];
             var sCsv;
             var oBlob;
             var sUrl;
             var oLink;
-
-            if (!aFailed.length) {
-                return;
-            }
 
             sCsv = aHeaders.join(",") + "\n" + aFailed.map(function (oRow) {
                 return aColumns.map(function (sColumn) {
