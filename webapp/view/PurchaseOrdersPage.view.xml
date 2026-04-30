@@ -71,11 +71,6 @@
                                     type="Transparent"
                                     press=".onSelectVisiblePurchaseOrders"
                                     enabled="{= ${purchaseOrders>/bulkEdit/visibleCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
-                                <Button
-                                    text="Clear Selection"
-                                    type="Transparent"
-                                    press=".onClearBulkSelection"
-                                    enabled="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
                             </HBox>
                         </HBox>
 
@@ -106,11 +101,6 @@
                                         type="Transparent"
                                         press=".onOpenBulkEditDialog"
                                         enabled="{= !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }" />
-                                    <Button
-                                        text="Cancel Draft"
-                                        type="Transparent"
-                                        press=".onCloseBulkEditDialog"
-                                        enabled="{= !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; (${purchaseOrders>/bulkEdit/activeFieldKey} !== '' || ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0) }" />
                                     <Button
                                         text="Save Changes"
                                         type="Emphasized"
@@ -454,6 +444,22 @@
                         items="{ path: '/PurchaseOrder' }"
                         noDataText="No purchase orders found."
                         class="historyTable">
+                        <headerToolbar>
+                            <OverflowToolbar visible="{purchaseOrders>/bulkEdit/enabled}">
+                                <Title text="Purchase order selection" level="H3" />
+                                <ToolbarSpacer />
+                                <ObjectStatus
+                                    text="{= ${purchaseOrders>/bulkEdit/selectedCount} + ' selected' }"
+                                    state="Information"
+                                    icon="sap-icon://multi-select" />
+                                <Button
+                                    text="Clear Selection"
+                                    icon="sap-icon://decline"
+                                    type="Transparent"
+                                    press=".onClearBulkSelection"
+                                    enabled="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
+                            </OverflowToolbar>
+                        </headerToolbar>
                         <columns>
                             <Column width="9rem">
                                 <Text text="PO Number" />
