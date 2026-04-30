@@ -144,7 +144,11 @@
 
                             <VBox visible="{= ${upload>/validationIssues}.length > 0 }" class="sapUiSmallMarginBottom">
                                 <Title text="Validation Details" level="H5" class="sapUiTinyMarginBottom" />
-                                <List items="{upload>/validationIssues}" growing="true" growingThreshold="8" noDataText="No validation details.">
+                                <List
+                                    items="{ path: 'upload>/validationIssues', templateShareable: false }"
+                                    growing="true"
+                                    growingThreshold="8"
+                                    noDataText="No validation details.">
                                     <items>
                                         <CustomListItem>
                                             <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Start" width="100%">
@@ -189,7 +193,7 @@
                                     text="No custom fields."
                                     class="uploadFileMeta sapUiTinyMarginBottom" />
                                 <Table
-                                    items="{upload>/selectedCustomFields}"
+                                    items="{ path: 'upload>/selectedCustomFields', templateShareable: false }"
                                     noDataText="No fields added."
                                     class="uploadCustomFieldList"
                                     width="100%">
@@ -218,7 +222,7 @@
                                                     selectionChange=".onCustomFieldTargetChange"
                                                     placeholder="Select target"
                                                     showSecondaryValues="true"
-                                                    items="{upload>/customFieldTargetOptions}">
+                                                    items="{ path: 'upload>/customFieldTargetOptions', templateShareable: false }">
                                                     <core:ListItem
                                                         key="{upload>key}"
                                                         text="{upload>text}" />
@@ -229,7 +233,7 @@
                                                     selectedKey="{upload>purchaseOrderItem}"
                                                     selectionChange=".onCustomFieldItemChange"
                                                     placeholder="Select item"
-                                                    items="{upload>itemOptions}">
+                                                    items="{ path: 'upload>itemOptions', templateShareable: false }">
                                                     <core:Item key="{upload>key}" text="{upload>text}" />
                                                 </ComboBox>
                                                 <ComboBox
@@ -239,7 +243,7 @@
                                                     selectionChange=".onCustomFieldSelectionChange"
                                                     placeholder="Search and select a custom field"
                                                     showSecondaryValues="true"
-                                                    items="{upload>fieldOptions}">
+                                                    items="{ path: 'upload>fieldOptions', templateShareable: false }">
                                                     <core:ListItem
                                                         key="{upload>odataName}"
                                                         text="{upload>text}"
@@ -296,7 +300,7 @@
                             <IconTabBar
                                 expandable="false"
                                 class="uploadPreviewTabs"
-                                items="{upload>/previewTabs}">
+                                items="{ path: 'upload>/previewTabs', templateShareable: false }">
                                 <items>
                                     <IconTabFilter
                                         text="{upload>title}"
@@ -317,7 +321,7 @@
                                                         width="14rem"
                                                         selectedKey="{upload>filterKey}"
                                                         change=".onPreviewFilterColumn"
-                                                        items="{upload>filterOptions}">
+                                                        items="{ path: 'upload>filterOptions', templateShareable: false }">
                                                         <core:Item key="{upload>key}" text="{upload>text}" />
                                                     </Select>
                                                 </HBox>
@@ -360,7 +364,7 @@
                                 <items>
                                     <IconTabFilter text="Successful Results" count="{upload>/totalSuccess}" icon="sap-icon://accept">
                                         <Table
-                                            items="{upload>/successRows}"
+                                            items="{ path: 'upload>/successRows', templateShareable: false }"
                                             width="100%"
                                             growing="true"
                                             growingScrollToLoad="true"
@@ -403,7 +407,7 @@
                                                 visible="{= ${upload>/totalErrors} > 0 }"
                                                 class="sapUiTinyMarginBottom" />
                                             <Table
-                                                items="{upload>/failedRows}"
+                                                items="{ path: 'upload>/failedRows', templateShareable: false }"
                                                 width="100%"
                                                 growing="true"
                                                 growingScrollToLoad="true"

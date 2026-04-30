@@ -83,6 +83,7 @@
         "preload": false,
         "settings": {
           "operationMode": "Server",
+          "groupId": "$direct",
           "autoExpandSelect": true,
           "earlyRequests": false
         }

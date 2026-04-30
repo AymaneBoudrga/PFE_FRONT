@@ -216,7 +216,6 @@
                                             value="{purchaseOrders>/bulkEdit/activeValue}"
                                             selectionChange=".onBulkEditSelectChange"
                                             change=".onBulkEditSelectChange"
-                                            forceSelection="false"
                                             enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/activeFieldOptionsBusy} }"
                                             visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'select' }"
                                             placeholder="Enter or select value"

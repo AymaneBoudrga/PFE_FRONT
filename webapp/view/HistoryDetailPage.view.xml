@@ -103,7 +103,7 @@
                             </HBox>
 
                             <List
-                                items="{history>/selectedSession/changeEntries}"
+                                items="{ path: 'history>/selectedSession/changeEntries', templateShareable: false }"
                                 growing="true"
                                 growingThreshold="8"
                                 noDataText="No field changes were captured.">

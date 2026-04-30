@@ -18,6 +18,15 @@ sap.ui.define([
             return this.getOwnerComponent().getModel("history");
         },
 
+        _releaseFocusBeforeNavigation: function () {
+            var oActiveElement = document.activeElement;
+            var oViewDomRef = this.getView() && this.getView().getDomRef();
+
+            if (oActiveElement && oViewDomRef && oViewDomRef.contains(oActiveElement) && oActiveElement.blur) {
+                oActiveElement.blur();
+            }
+        },
+
         _onRouteMatched: function (oEvent) {
             // rawSessions is preferred because the list can be searched/filtered
             // while detail still needs the complete set of backend rows.
@@ -53,6 +62,7 @@ sap.ui.define([
         },
 
         onShowPurchaseOrders: function () {
+            this._releaseFocusBeforeNavigation();
             this.getOwnerComponent().getRouter().navTo("purchaseOrders");
         },
 
@@ -66,6 +76,7 @@ sap.ui.define([
                 return;
             }
 
+            this._releaseFocusBeforeNavigation();
             this.getOwnerComponent().getRouter().navTo("purchaseOrderDetail", {
                 purchaseOrderId: sPurchaseOrderId
             });
@@ -74,6 +85,8 @@ sap.ui.define([
         onNavBack: function () {
             var oHistory = History.getInstance();
             var sPreviousHash = oHistory.getPreviousHash();
+
+            this._releaseFocusBeforeNavigation();
 
             if (sPreviousHash !== undefined) {
                 window.history.back();
