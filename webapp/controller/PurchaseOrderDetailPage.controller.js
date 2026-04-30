@@ -37,6 +37,14 @@ sap.ui.define([
         MaterialGroup: true,
         OrderPriceUnit: true
     };
+    var DETAIL_SECTIONS = [
+        { key: "header", text: "Header" },
+        { key: "items", text: "Items" },
+        { key: "scheduleLines", text: "Schedule Lines" },
+        { key: "accountAssignments", text: "Account Assignments" },
+        { key: "poNotes", text: "Header Texts" },
+        { key: "itemNotes", text: "Item Texts" }
+    ];
 
     var TECHNICAL_OR_NAV_FIELDS = {
         "@odata.context": true,
@@ -63,7 +71,12 @@ sap.ui.define([
                 noteCount: 0,
                 totalOrderQuantity: "0",
                 itemSearch: "",
+                activeSectionKey: "header",
+                sections: DETAIL_SECTIONS,
                 items: [],
+                scheduleLines: [],
+                accountAssignments: [],
+                itemNotes: [],
                 headerAdditionalFields: [],
                 itemAdditionalFields: [],
                 purchaseOrder: {}
@@ -113,6 +126,45 @@ sap.ui.define([
                     { numeric: true }
                 );
             });
+        },
+
+        _flattenItemChildCollection: function (aItems, sNavigationName, aSortFields) {
+            var aRows = [];
+
+            (aItems || []).forEach(function (oItem) {
+                (oItem[sNavigationName] || []).forEach(function (oRecord) {
+                    aRows.push(Object.assign({
+                        PurchaseOrder: oRecord.PurchaseOrder || oItem.PurchaseOrder,
+                        PurchaseOrderItem: oRecord.PurchaseOrderItem || oItem.PurchaseOrderItem
+                    }, oRecord));
+                });
+            });
+
+            return aRows.sort(function (oLeft, oRight) {
+                return (aSortFields || []).reduce(function (iResult, sField) {
+                    if (iResult !== 0) {
+                        return iResult;
+                    }
+
+                    return String(oLeft && oLeft[sField] || "").localeCompare(
+                        String(oRight && oRight[sField] || ""),
+                        undefined,
+                        { numeric: true }
+                    );
+                }, 0);
+            });
+        },
+
+        _flattenScheduleLines: function (aItems) {
+            return this._flattenItemChildCollection(aItems, "_PurchaseOrderScheduleLineTP", ["PurchaseOrderItem", "ScheduleLine"]);
+        },
+
+        _flattenAccountAssignments: function (aItems) {
+            return this._flattenItemChildCollection(aItems, "_PurOrdAccountAssignment", ["PurchaseOrderItem", "AccountAssignmentNumber"]);
+        },
+
+        _flattenItemNotes: function (aItems) {
+            return this._flattenItemChildCollection(aItems, "_PurchaseOrderItemNote", ["PurchaseOrderItem", "TextObjectType", "Language"]);
         },
 
         _isFilledAdditionalValue: function (sKey, vValue) {
@@ -284,11 +336,17 @@ sap.ui.define([
             var aItems = this._normalizePurchaseOrderItems(oPurchaseOrder && oPurchaseOrder._PurchaseOrderItem);
             var aPartners = oPurchaseOrder && oPurchaseOrder._PurchaseOrderPartner;
             var aNotes = oPurchaseOrder && oPurchaseOrder._PurchaseOrderNote;
+            var aScheduleLines = this._flattenScheduleLines(aItems);
+            var aAccountAssignments = this._flattenAccountAssignments(aItems);
+            var aItemNotes = this._flattenItemNotes(aItems);
 
             this._uiModel().setProperty("/itemCount", this._countCollection(aItems));
             this._uiModel().setProperty("/filteredItemCount", this._countCollection(aItems));
             this._uiModel().setProperty("/partnerCount", this._countCollection(aPartners));
             this._uiModel().setProperty("/noteCount", this._countCollection(aNotes));
+            this._uiModel().setProperty("/scheduleLines", aScheduleLines);
+            this._uiModel().setProperty("/accountAssignments", aAccountAssignments);
+            this._uiModel().setProperty("/itemNotes", aItemNotes);
             this._uiModel().setProperty("/totalOrderQuantity", this._sumOrderQuantity(aItems));
         },
 
@@ -305,7 +363,11 @@ sap.ui.define([
             this._uiModel().setProperty("/purchaseOrder", {});
             this._uiModel().setProperty("/supplierAddressDisplay", "");
             this._uiModel().setProperty("/itemSearch", "");
+            this._uiModel().setProperty("/activeSectionKey", "header");
             this._uiModel().setProperty("/items", []);
+            this._uiModel().setProperty("/scheduleLines", []);
+            this._uiModel().setProperty("/accountAssignments", []);
+            this._uiModel().setProperty("/itemNotes", []);
             this._uiModel().setProperty("/headerAdditionalFields", []);
             this._uiModel().setProperty("/itemAdditionalFields", []);
             this._applySummaryMetrics(null);
@@ -313,7 +375,7 @@ sap.ui.define([
 
             Promise.all([
                 oModel.bindContext(sPath, null, {
-                    "$expand": "_PurchaseOrderItem,_PurchaseOrderNote,_PurchaseOrderPartner,_SupplierAddress"
+                    "$expand": "_PurchaseOrderItem($expand=_PurchaseOrderScheduleLineTP,_PurOrdAccountAssignment,_PurchaseOrderItemNote),_PurchaseOrderNote,_PurchaseOrderPartner,_SupplierAddress"
                 }).requestObject(),
                 UploadService.fetchAvailableCustomFields().catch(function () {
                     return [];
@@ -346,6 +408,10 @@ sap.ui.define([
         onItemSearch: function (oEvent) {
             this._uiModel().setProperty("/itemSearch", oEvent.getParameter("newValue") || "");
             this._applyItemFilter();
+        },
+
+        onDetailSectionChange: function (oEvent) {
+            this._uiModel().setProperty("/activeSectionKey", oEvent.getSource().getSelectedKey() || "header");
         },
 
         onToggleTheme: function () {

@@ -2,6 +2,7 @@
     controllerName="com.universap.po.purchaseorderpfe.controller.PurchaseOrderDetailPage"
     xmlns:mvc="sap.ui.core.mvc"
     xmlns="sap.m"
+    xmlns:core="sap.ui.core"
     xmlns:f="sap.ui.layout.form"
     displayBlock="true">
 
@@ -46,10 +47,23 @@
                             <ObjectStatus text="{purchaseOrderDetail>/purchaseOrder/DocumentCurrency}" state="Information" icon="sap-icon://money-bills" class="sapUiTinyMarginEnd" />
                             <ObjectStatus text="{purchaseOrderDetail>/purchaseOrder/PurchasingOrganization}" state="Information" icon="sap-icon://building" />
                         </HBox>
+                        <HBox wrap="Wrap" alignItems="Center" class="sapUiSmallMarginTop">
+                            <Label text="Section" labelFor="detailSectionSelect" class="sapUiTinyMarginEnd" />
+                            <Select
+                                id="detailSectionSelect"
+                                selectedKey="{purchaseOrderDetail>/activeSectionKey}"
+                                change=".onDetailSectionChange"
+                                width="18rem"
+                                items="{purchaseOrderDetail>/sections}">
+                                <items>
+                                    <core:Item key="{purchaseOrderDetail>key}" text="{purchaseOrderDetail>text}" />
+                                </items>
+                            </Select>
+                        </HBox>
                     </VBox>
 
                     <!-- Header cards show raw header/commercial fields plus controller-derived counts and totals. -->
-                    <HBox wrap="Wrap" class="purchaseOrderDetailGrid">
+                    <HBox wrap="Wrap" class="purchaseOrderDetailGrid" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'header' }">
                         <VBox class="uploadShellCard purchaseOrderDetailCard">
                             <Title text="Header Overview" level="H5" class="sapUiSmallMarginBottom" />
                             <f:SimpleForm editable="false" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" adjustLabelSpan="false" emptySpanXL="0" emptySpanL="0" emptySpanM="0" emptySpanS="0" columnsXL="1" columnsL="1" columnsM="1">
@@ -103,8 +117,8 @@
                         </VBox>
                     </HBox>
 
-                    <HBox wrap="Wrap" class="purchaseOrderDetailGrid">
-                        <VBox class="uploadShellCard purchaseOrderDetailCard">
+                    <HBox wrap="Wrap" class="purchaseOrderDetailGrid" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'header' || ${purchaseOrderDetail>/activeSectionKey} === 'items' }">
+                        <VBox class="uploadShellCard purchaseOrderDetailCard" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'header' }">
                             <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
                                 <Title text="Filled Header Fields" level="H5" />
                                 <ObjectStatus
@@ -135,7 +149,7 @@
                             </List>
                         </VBox>
 
-                        <VBox class="uploadShellCard purchaseOrderDetailCard">
+                        <VBox class="uploadShellCard purchaseOrderDetailCard" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'items' }">
                             <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
                                 <Title text="Filled Item Fields" level="H5" />
                                 <ObjectStatus
@@ -171,7 +185,7 @@
                     </HBox>
 
                     <!-- Item table binds to /items so controller search can filter without mutating the loaded PO object. -->
-                    <VBox class="uploadShellCard sapUiMediumMarginBottom">
+                    <VBox class="uploadShellCard sapUiMediumMarginBottom" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'items' }">
                         <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
                             <VBox>
                                 <Title text="Items" level="H5" />
@@ -235,9 +249,148 @@
                         </Table>
                     </VBox>
 
+                    <VBox class="uploadShellCard sapUiMediumMarginBottom" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'scheduleLines' }">
+                        <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+                            <Title text="Schedule Lines" level="H5" />
+                            <ObjectStatus
+                                text="{= ${purchaseOrderDetail>/scheduleLines}.length + ' schedule lines' }"
+                                state="Information"
+                                icon="sap-icon://calendar" />
+                        </HBox>
+                        <Table
+                            items="{purchaseOrderDetail>/scheduleLines}"
+                            growing="true"
+                            growingThreshold="20"
+                            noDataText="No schedule lines found for this purchase order."
+                            class="historyTable">
+                            <columns>
+                                <Column width="6rem">
+                                    <Text text="Item" />
+                                </Column>
+                                <Column width="7rem">
+                                    <Text text="Line" />
+                                </Column>
+                                <Column minScreenWidth="Tablet" demandPopin="true">
+                                    <Text text="Delivery Date" />
+                                </Column>
+                                <Column minScreenWidth="Tablet" demandPopin="true">
+                                    <Text text="Quantity" />
+                                </Column>
+                                <Column minScreenWidth="Desktop" demandPopin="true">
+                                    <Text text="Unit" />
+                                </Column>
+                                <Column minScreenWidth="Desktop" demandPopin="true">
+                                    <Text text="Batch" />
+                                </Column>
+                            </columns>
+                            <items>
+                                <ColumnListItem vAlign="Top">
+                                    <cells>
+                                        <Text text="{purchaseOrderDetail>PurchaseOrderItem}" />
+                                        <Text text="{purchaseOrderDetail>ScheduleLine}" />
+                                        <Text text="{purchaseOrderDetail>ScheduleLineDeliveryDate}" />
+                                        <Text text="{purchaseOrderDetail>ScheduleLineOrderQuantity}" />
+                                        <Text text="{purchaseOrderDetail>PurchaseOrderQuantityUnit}" />
+                                        <Text text="{purchaseOrderDetail>Batch}" />
+                                    </cells>
+                                </ColumnListItem>
+                            </items>
+                        </Table>
+                    </VBox>
+
+                    <VBox class="uploadShellCard sapUiMediumMarginBottom" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'accountAssignments' }">
+                        <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+                            <Title text="Account Assignments" level="H5" />
+                            <ObjectStatus
+                                text="{= ${purchaseOrderDetail>/accountAssignments}.length + ' assignments' }"
+                                state="Information"
+                                icon="sap-icon://account" />
+                        </HBox>
+                        <Table
+                            items="{purchaseOrderDetail>/accountAssignments}"
+                            growing="true"
+                            growingThreshold="20"
+                            noDataText="No account assignments found for this purchase order."
+                            class="historyTable">
+                            <columns>
+                                <Column width="6rem">
+                                    <Text text="Item" />
+                                </Column>
+                                <Column width="7rem">
+                                    <Text text="Assign." />
+                                </Column>
+                                <Column minScreenWidth="Tablet" demandPopin="true">
+                                    <Text text="Cost Center" />
+                                </Column>
+                                <Column minScreenWidth="Tablet" demandPopin="true">
+                                    <Text text="G/L Account" />
+                                </Column>
+                                <Column minScreenWidth="Desktop" demandPopin="true">
+                                    <Text text="Quantity" />
+                                </Column>
+                                <Column minScreenWidth="Desktop" demandPopin="true">
+                                    <Text text="Net Amount" />
+                                </Column>
+                            </columns>
+                            <items>
+                                <ColumnListItem vAlign="Top">
+                                    <cells>
+                                        <Text text="{purchaseOrderDetail>PurchaseOrderItem}" />
+                                        <Text text="{purchaseOrderDetail>AccountAssignmentNumber}" />
+                                        <Text text="{purchaseOrderDetail>CostCenter}" />
+                                        <Text text="{purchaseOrderDetail>GLAccount}" />
+                                        <Text text="{purchaseOrderDetail>Quantity}" />
+                                        <Text text="{purchaseOrderDetail>PurgDocNetAmount}" />
+                                    </cells>
+                                </ColumnListItem>
+                            </items>
+                        </Table>
+                    </VBox>
+
+                    <VBox class="uploadShellCard sapUiMediumMarginBottom" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'itemNotes' }">
+                        <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
+                            <Title text="Item Texts" level="H5" />
+                            <ObjectStatus
+                                text="{= ${purchaseOrderDetail>/itemNotes}.length + ' item texts' }"
+                                state="Information"
+                                icon="sap-icon://notes" />
+                        </HBox>
+                        <Table
+                            items="{purchaseOrderDetail>/itemNotes}"
+                            growing="true"
+                            growingThreshold="20"
+                            noDataText="No item texts found for this purchase order."
+                            class="historyTable">
+                            <columns>
+                                <Column width="6rem">
+                                    <Text text="Item" />
+                                </Column>
+                                <Column width="7rem">
+                                    <Text text="Text ID" />
+                                </Column>
+                                <Column width="7rem">
+                                    <Text text="Language" />
+                                </Column>
+                                <Column>
+                                    <Text text="Text" />
+                                </Column>
+                            </columns>
+                            <items>
+                                <ColumnListItem vAlign="Top">
+                                    <cells>
+                                        <Text text="{purchaseOrderDetail>PurchaseOrderItem}" />
+                                        <Text text="{purchaseOrderDetail>TextObjectType}" />
+                                        <Text text="{purchaseOrderDetail>Language}" />
+                                        <Text text="{purchaseOrderDetail>PlainLongText}" wrapping="true" />
+                                    </cells>
+                                </ColumnListItem>
+                            </items>
+                        </Table>
+                    </VBox>
+
                     <!-- Partner and note tables display the remaining expanded child collections. -->
-                    <HBox wrap="Wrap" class="purchaseOrderDetailGrid">
-                        <VBox class="uploadShellCard purchaseOrderDetailCard">
+                    <HBox wrap="Wrap" class="purchaseOrderDetailGrid" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'header' || ${purchaseOrderDetail>/activeSectionKey} === 'poNotes' }">
+                        <VBox class="uploadShellCard purchaseOrderDetailCard" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'header' }">
                             <Title text="Partners" level="H5" class="sapUiSmallMarginBottom" />
                             <Table
                                 items="{purchaseOrderDetail>/purchaseOrder/_PurchaseOrderPartner}"
@@ -268,8 +421,8 @@
                             </Table>
                         </VBox>
 
-                        <VBox class="uploadShellCard purchaseOrderDetailCard">
-                            <Title text="Notes" level="H5" class="sapUiSmallMarginBottom" />
+                        <VBox class="uploadShellCard purchaseOrderDetailCard" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'poNotes' }">
+                            <Title text="Header Texts" level="H5" class="sapUiSmallMarginBottom" />
                             <Table
                                 items="{purchaseOrderDetail>/purchaseOrder/_PurchaseOrderNote}"
                                 growing="true"
