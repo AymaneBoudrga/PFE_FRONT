@@ -15,9 +15,21 @@ sap.ui.define([], function () {
     function _pickColumns(aRows) {
         // Internal parser fields start with "__" and should not appear in the
         // preview table shown to business users.
-        return Object.keys(aRows[0] || {}).filter(function (sKey) {
-            return sKey !== "__source" && sKey.indexOf("__") !== 0;
+        var oSeen = {};
+        var aColumns = [];
+
+        (aRows || []).forEach(function (oRow) {
+            Object.keys(oRow || {}).forEach(function (sKey) {
+                if (sKey === "__source" || sKey.indexOf("__") === 0 || oSeen[sKey]) {
+                    return;
+                }
+
+                oSeen[sKey] = true;
+                aColumns.push(sKey);
+            });
         });
+
+        return aColumns;
     }
 
     function _buildFilterOptions(aColumns) {
@@ -109,7 +121,8 @@ sap.ui.define([], function () {
     function refreshTab(oTab) {
         var aColumns = oTab.columns || [];
         var aSourceRows = oTab.sourceRows || [];
-        var aFilteredRows = _filterRows(aSourceRows, aColumns, oTab.searchQuery, oTab.filterKey);
+        var sFilterKey = aColumns.indexOf(oTab.filterKey) > -1 || oTab.filterKey === "__all" ? oTab.filterKey : "__all";
+        var aFilteredRows = _filterRows(aSourceRows, aColumns, oTab.searchQuery, sFilterKey);
         var sHint = "Showing " + aFilteredRows.length + " of " + aSourceRows.length + " rows across " + aColumns.length + " columns.";
 
         if (oTab.summaryNote) {
@@ -118,6 +131,7 @@ sap.ui.define([], function () {
 
         return Object.assign({}, oTab, {
             filteredCount: aFilteredRows.length,
+            filterKey: sFilterKey,
             tableHint: sHint,
             html: _buildPreviewHtml(aColumns, aFilteredRows)
         });

@@ -825,7 +825,7 @@ sap.ui.define([
             }
 
             sTabPath = oContext.getPath();
-            this._set(sTabPath + "/searchQuery", oEvent.getParameter("newValue") || "");
+            this._set(sTabPath + "/searchQuery", oEvent.getParameter("newValue") || oEvent.getParameter("query") || "");
             this._refreshPreviewTabAtPath(sTabPath);
         },
 
@@ -838,7 +838,12 @@ sap.ui.define([
             }
 
             sTabPath = oContext.getPath();
-            this._set(sTabPath + "/filterKey", oEvent.getParameter("selectedItem").getKey());
+            this._set(
+                sTabPath + "/filterKey",
+                oEvent.getParameter("selectedItem") ?
+                    oEvent.getParameter("selectedItem").getKey() :
+                    oEvent.getSource().getSelectedKey()
+            );
             this._refreshPreviewTabAtPath(sTabPath);
         },
 

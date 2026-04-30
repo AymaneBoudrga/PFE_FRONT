@@ -310,6 +310,7 @@
                                                         width="18rem"
                                                         value="{upload>searchQuery}"
                                                         liveChange=".onPreviewSearch"
+                                                        search=".onPreviewSearch"
                                                         placeholder="Search preview rows"
                                                         class="sapUiTinyMarginEnd" />
                                                     <Select

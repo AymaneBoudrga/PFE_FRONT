@@ -419,7 +419,17 @@
                                     <Input
                                         width="100%"
                                         value="{purchaseOrders>value}"
-                                        liveChange=".onTableFilterValueChange" />
+                                        liveChange=".onTableFilterValueChange"
+                                        change=".onTableFilterValueChange"
+                                        visible="{= ${purchaseOrders>edmType} !== 'Edm.Date' &amp;&amp; ${purchaseOrders>edmType} !== 'Edm.DateTimeOffset' &amp;&amp; ${purchaseOrders>type} !== 'date' }" />
+                                    <DatePicker
+                                        width="100%"
+                                        value="{purchaseOrders>value}"
+                                        change=".onTableFilterValueChange"
+                                        valueFormat="yyyy-MM-dd"
+                                        displayFormat="yyyy-MM-dd"
+                                        placeholder="Select date"
+                                        visible="{= ${purchaseOrders>edmType} === 'Edm.Date' || ${purchaseOrders>edmType} === 'Edm.DateTimeOffset' || ${purchaseOrders>type} === 'date' }" />
                                 </VBox>
                             </items>
                         </HBox>
