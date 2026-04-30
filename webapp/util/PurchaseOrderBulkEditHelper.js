@@ -103,6 +103,28 @@ sap.ui.define([
             TextObjectType: true
         }
     };
+    var EDITABLE_KEY_FIELDS_BY_TYPE = {
+        PurchaseOrderNote_Type: {
+            TextObjectType: {
+                label: "Text Object Type",
+                type: "select"
+            },
+            Language: {
+                label: "Language",
+                type: "select"
+            }
+        },
+        PurchaseOrderItemNote_Type: {
+            TextObjectType: {
+                label: "Text Object Type",
+                type: "select"
+            },
+            Language: {
+                label: "Language",
+                type: "select"
+            }
+        }
+    };
 
     function fieldOptionsCacheKey(sEntitySet, sProperty) {
         return sEntitySet + "::" + sProperty;
@@ -141,7 +163,7 @@ sap.ui.define([
 
     function metadataFieldExclusions(oConfig) {
         return (oConfig.keyFields || []).concat(["SAP__Messages"]).reduce(function (oMap, sField) {
-            oMap[sField] = true;
+            oMap[sField] = !(EDITABLE_KEY_FIELDS_BY_TYPE[oConfig.entityType] || {})[sField];
             return oMap;
         }, {});
     }
@@ -197,8 +219,43 @@ sap.ui.define([
         return aFields;
     }
 
+    function ensureEditableKeyFields(oCatalogByType) {
+        var oNextCatalog = JSON.parse(JSON.stringify(oCatalogByType || {}));
+
+        Object.keys(EDITABLE_KEY_FIELDS_BY_TYPE).forEach(function (sEntityType) {
+            var aFields = oNextCatalog[sEntityType] || [];
+            var oExisting = aFields.reduce(function (oMap, oField) {
+                oMap[oField.property] = true;
+                return oMap;
+            }, {});
+
+            Object.keys(EDITABLE_KEY_FIELDS_BY_TYPE[sEntityType]).forEach(function (sProperty) {
+                var oConfig = EDITABLE_KEY_FIELDS_BY_TYPE[sEntityType][sProperty];
+
+                if (oExisting[sProperty]) {
+                    return;
+                }
+
+                aFields.push({
+                    property: sProperty,
+                    label: oConfig.label || labelForMetadataProperty(sProperty),
+                    type: oConfig.type || "text",
+                    edmType: "Edm.String",
+                    maxLength: "",
+                    nullable: false
+                });
+            });
+
+            oNextCatalog[sEntityType] = aFields.sort(function (oLeft, oRight) {
+                return String(oLeft.label || oLeft.property).localeCompare(String(oRight.label || oRight.property));
+            });
+        });
+
+        return oNextCatalog;
+    }
+
     function loadFieldCatalogFromLocalMetadataFile() {
-        return Promise.resolve(JSON.parse(JSON.stringify(PurchaseOrderBulkEditFieldCatalog)));
+        return Promise.resolve(ensureEditableKeyFields(PurchaseOrderBulkEditFieldCatalog));
     }
 
     function selectFieldRequestsFromCatalog(oCatalogByType) {

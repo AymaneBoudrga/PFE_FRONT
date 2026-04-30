@@ -53,6 +53,7 @@ sap.ui.define([
                     tableMode: "None",
                     selectedCount: 0,
                     visibleCount: 0,
+                    selectionLoading: false,
                     saving: false,
                     resultMessageVisible: false,
                     resultMessageType: "Information",
@@ -71,6 +72,8 @@ sap.ui.define([
                     availableRecords: [],
                     selectedRecordIds: [],
                     recordOptionsBusy: false,
+                    needsTargetRecords: false,
+                    targetRecordInputVisible: false,
                     activeFieldOptions: [],
                     activeFieldOptionsBusy: false,
                     activeValue: "",
@@ -165,9 +168,17 @@ sap.ui.define([
         },
 
         _updateVisibleCount: function () {
-            // The table uses growing mode; this count reflects loaded rows that
-            // currently pass the active filter bar.
-            this._uiModel().setProperty("/bulkEdit/visibleCount", this._table().getItems().length);
+            // Prefer the binding length when it is final. The table uses
+            // growing mode, so rendered items can be only the first chunk.
+            var oBinding = this._tableBinding();
+            var iRenderedCount = this._table().getItems().length;
+            var iBindingCount = oBinding && oBinding.getLength && oBinding.getLength();
+            var bBindingCountFinal = oBinding && oBinding.isLengthFinal && oBinding.isLengthFinal();
+
+            this._uiModel().setProperty(
+                "/bulkEdit/visibleCount",
+                bBindingCountFinal && typeof iBindingCount === "number" ? iBindingCount : iRenderedCount
+            );
         },
 
         // ----- Bulk-edit metadata and value-help wiring ----------------------------------
@@ -396,7 +407,15 @@ sap.ui.define([
         },
 
         _sectionNeedsRecordSelection: function (sSectionKey) {
-            return !!sSectionKey && sSectionKey !== "header";
+            return ["items", "scheduleLines", "accountAssignments", "itemNotes"].indexOf(sSectionKey) > -1;
+        },
+
+        _setBulkEditTargetRecordState: function () {
+            var sSectionKey = this._uiModel().getProperty("/bulkEdit/activeSectionKey");
+            var bNeedsRecordSelection = this._sectionNeedsRecordSelection(sSectionKey);
+
+            this._uiModel().setProperty("/bulkEdit/needsTargetRecords", bNeedsRecordSelection);
+            this._uiModel().setProperty("/bulkEdit/targetRecordInputVisible", bNeedsRecordSelection);
         },
 
         _recordOptionForEditorRecord: function (oRecord) {
@@ -404,6 +423,169 @@ sap.ui.define([
                 key: oRecord.recordId,
                 text: (oRecord.purchaseOrder ? oRecord.purchaseOrder + " · " : "") + (oRecord.subtitle || oRecord.title || oRecord.recordId),
                 additionalText: oRecord.title || ""
+            };
+        },
+
+        _itemTargetRecordId: function (oRecord) {
+            var oKeys = ((oRecord && oRecord.fields || [])[0] && (oRecord.fields || [])[0].keys) || {};
+
+            if (!oKeys.PurchaseOrder || !oKeys.PurchaseOrderItem) {
+                return oRecord && oRecord.recordId || "";
+            }
+
+            return "PurchaseOrderItem::PurchaseOrder=" + oKeys.PurchaseOrder + "|PurchaseOrderItem=" + oKeys.PurchaseOrderItem;
+        },
+
+        _targetRecordsForSection: function (oEditorRow, sSectionKey) {
+            var sTargetSectionKey = sSectionKey === "itemNotes" ? "items" : sSectionKey;
+            var oSection = (oEditorRow.sections || []).find(function (oSectionEntry) {
+                return oSectionEntry.key === sTargetSectionKey;
+            });
+
+            return oSection && oSection.records ? oSection.records : [];
+        },
+
+        _draftValueByProperty: function (aDraftedChanges) {
+            return (aDraftedChanges || []).reduce(function (oMap, oDraft) {
+                oMap[oDraft.property] = oDraft.value;
+                return oMap;
+            }, {});
+        },
+
+        _fieldValueFromRecord: function (oRecord, sProperty) {
+            var oField = (oRecord && oRecord.fields || []).find(function (oFieldEntry) {
+                return oFieldEntry.property === sProperty;
+            });
+
+            return oField ? oField.value : "";
+        },
+
+        _keysFromEditorRecord: function (oRecord) {
+            return ((oRecord && oRecord.fields || [])[0] && (oRecord.fields || [])[0].keys) || {};
+        },
+
+        _itemKeyFromKeys: function (oKeys) {
+            return (oKeys.PurchaseOrder || "") + "::" + (oKeys.PurchaseOrderItem || "");
+        },
+
+        _targetRecordsForDraftSection: function (oEditorRow, sSectionKey) {
+            var aChildRecords;
+            var oItemsWithChildren;
+
+            if (sSectionKey === "poNotes") {
+                return this._targetRecordsForSection(oEditorRow, "header");
+            }
+
+            if (sSectionKey === "itemNotes") {
+                return this._targetRecordsForSection(oEditorRow, "items");
+            }
+
+            if (sSectionKey === "scheduleLines" || sSectionKey === "accountAssignments") {
+                aChildRecords = this._targetRecordsForSection(oEditorRow, sSectionKey);
+                oItemsWithChildren = aChildRecords.reduce(function (oMap, oRecord) {
+                    oMap[this._itemKeyFromKeys(this._keysFromEditorRecord(oRecord))] = true;
+                    return oMap;
+                }.bind(this), {});
+
+                return aChildRecords.concat(this._targetRecordsForSection(oEditorRow, "items").filter(function (oItemRecord) {
+                    return !oItemsWithChildren[this._itemKeyFromKeys(this._keysFromEditorRecord(oItemRecord))];
+                }.bind(this)));
+            }
+
+            return this._targetRecordsForSection(oEditorRow, sSectionKey);
+        },
+
+        _uniqueRecordsById: function (aRecords) {
+            var oSeen = {};
+
+            return (aRecords || []).filter(function (oRecord) {
+                if (!oRecord || !oRecord.recordId || oSeen[oRecord.recordId]) {
+                    return false;
+                }
+
+                oSeen[oRecord.recordId] = true;
+                return true;
+            });
+        },
+
+        _noteRecordForTarget: function (oEditorRow, sSectionKey, oTargetKeys) {
+            var oNoteSection = (oEditorRow.sections || []).find(function (oSectionEntry) {
+                return oSectionEntry.key === sSectionKey;
+            });
+
+            return ((oNoteSection && oNoteSection.records) || []).find(function (oNoteRecord) {
+                var oNoteKeys = ((oNoteRecord.fields || [])[0] && (oNoteRecord.fields || [])[0].keys) || {};
+
+                if (sSectionKey === "poNotes") {
+                    return oNoteKeys.PurchaseOrder === oTargetKeys.PurchaseOrder;
+                }
+
+                return oNoteKeys.PurchaseOrder === oTargetKeys.PurchaseOrder &&
+                    oNoteKeys.PurchaseOrderItem === oTargetKeys.PurchaseOrderItem;
+            }) || null;
+        },
+
+        _recordUpdatesForUploadBackedSection: function (oPurchaseOrder, sSectionKey, aDraftedChanges, aSelectedRecordIds, oCatalogByType, oFieldOptionsByKey) {
+            var oEditorRow = PurchaseOrderBulkEditHelper.buildEditorRow(oPurchaseOrder, oCatalogByType, oFieldOptionsByKey);
+            var aTargetRecords = this._uniqueRecordsById(this._targetRecordsForDraftSection(oEditorRow, sSectionKey));
+            var oSelectedRecordIdMap = (aSelectedRecordIds || []).reduce(function (oMap, sRecordId) {
+                oMap[sRecordId] = true;
+                return oMap;
+            }, {});
+            var oDraftValues = this._draftValueByProperty(aDraftedChanges);
+            var aUpdates = [];
+
+            aTargetRecords.forEach(function (oTargetRecord) {
+                var oTargetKeys = this._keysFromEditorRecord(oTargetRecord);
+                var oExistingNote = this._noteRecordForTarget(oEditorRow, sSectionKey, oTargetKeys);
+                var oChanges = {};
+                var oKeys = Object.assign({}, oTargetKeys);
+                var sParentItemRecordId = sSectionKey === "itemNotes" || sSectionKey === "scheduleLines" || sSectionKey === "accountAssignments" ?
+                    this._itemTargetRecordId(oTargetRecord) :
+                    oTargetRecord.recordId;
+                var bTargetSelected = !!(oSelectedRecordIdMap[oTargetRecord.recordId] || oSelectedRecordIdMap[sParentItemRecordId]);
+
+                if (this._sectionNeedsRecordSelection(sSectionKey) && !bTargetSelected) {
+                    return;
+                }
+
+                (aDraftedChanges || []).forEach(function (oDraft) {
+                    if (sSectionKey === "poNotes" || sSectionKey === "itemNotes") {
+                        if (oDraft.property === "TextObjectType" || oDraft.property === "Language") {
+                            oKeys[oDraft.property] = oDraft.value;
+                            return;
+                        }
+                    }
+
+                    oChanges[oDraft.property] = oDraft.value;
+                });
+
+                if ((sSectionKey === "poNotes" || sSectionKey === "itemNotes") && !Object.prototype.hasOwnProperty.call(oChanges, "PlainLongText")) {
+                    oChanges.PlainLongText = this._fieldValueFromRecord(oExistingNote, "PlainLongText");
+                }
+
+                if (sSectionKey === "poNotes" || sSectionKey === "itemNotes") {
+                    oKeys.TextObjectType = oKeys.TextObjectType || this._fieldValueFromRecord(oExistingNote, "TextObjectType") || (sSectionKey === "poNotes" ? "F01" : "F02");
+                    oKeys.Language = oKeys.Language || this._fieldValueFromRecord(oExistingNote, "Language") || "EN";
+                }
+
+                if (!Object.keys(oChanges).length) {
+                    return;
+                }
+
+                aUpdates.push({
+                    purchaseOrder: oKeys.PurchaseOrder,
+                    entitySet: this._bulkEditSectionConfig(sSectionKey).entitySet,
+                    keys: oKeys,
+                    changes: oChanges,
+                    useUploadService: true
+                });
+            }.bind(this));
+
+            return {
+                updates: aUpdates,
+                editorRow: oEditorRow,
+                hasMatchingRecords: aUpdates.length > 0
             };
         },
 
@@ -419,12 +601,14 @@ sap.ui.define([
                     return oOption.key;
                 })
             );
+            this._setBulkEditTargetRecordState();
         },
 
         _resetBulkEditRecordSelection: function () {
             this._uiModel().setProperty("/bulkEdit/availableRecords", []);
             this._uiModel().setProperty("/bulkEdit/selectedRecordIds", []);
             this._uiModel().setProperty("/bulkEdit/recordOptionsBusy", false);
+            this._setBulkEditTargetRecordState();
         },
 
         _refreshBulkEditRecordOptions: function () {
@@ -448,17 +632,18 @@ sap.ui.define([
                 return PurchaseOrderUpdateService.loadPurchaseOrderForBulkEdit(that.getOwnerComponent(), oRow.PurchaseOrder)
                     .then(function (oPurchaseOrder) {
                         var oEditorRow = PurchaseOrderBulkEditHelper.buildEditorRow(oPurchaseOrder, oCatalogByType, oFieldOptionsByKey);
-                        var oSection = (oEditorRow.sections || []).find(function (oSectionEntry) {
-                            return oSectionEntry.key === sSectionKey;
-                        });
 
-                        return oSection && oSection.records ? oSection.records : [];
+                        return that._uniqueRecordsById(that._targetRecordsForDraftSection(oEditorRow, sSectionKey));
                     })
                     .catch(function () {
                         return [];
                     });
             })).then(function (aRecordGroups) {
                 var aRecords = [].concat.apply([], aRecordGroups);
+
+                if (that._uiModel().getProperty("/bulkEdit/activeSectionKey") !== sSectionKey) {
+                    return [];
+                }
 
                 that._setAvailableRecordOptions(aRecords, true);
                 return aRecords;
@@ -472,6 +657,11 @@ sap.ui.define([
             // contain multiple queued values for the same entity record.
             var oCatalogByType = this._uiModel().getProperty("/bulkEdit/fieldCatalogByType") || {};
             var oFieldOptionsByKey = this._uiModel().getProperty("/bulkEdit/fieldOptionsByKey") || {};
+            var oSectionConfig = this._bulkEditSectionConfig(sSectionKey);
+            var oCatalogFieldMap = ((oCatalogByType || {})[oSectionConfig && oSectionConfig.entityType] || []).reduce(function (oMap, oField) {
+                oMap[oField.property] = oField;
+                return oMap;
+            }, {});
             var oEditorRow = PurchaseOrderBulkEditHelper.buildEditorRow(oPurchaseOrder, oCatalogByType, oFieldOptionsByKey);
             var oSection = (oEditorRow.sections || []).find(function (oSectionEntry) {
                 return oSectionEntry.key === sSectionKey;
@@ -481,7 +671,11 @@ sap.ui.define([
                 oMap[sRecordId] = true;
                 return oMap;
             }, {});
-            var bFilterBySelectedRecordIds = this._sectionNeedsRecordSelection(sSectionKey) && Object.keys(oSelectedRecordIdMap).length > 0;
+            var bFilterBySelectedRecordIds = this._sectionNeedsRecordSelection(sSectionKey);
+
+            if (["header", "items", "scheduleLines", "accountAssignments", "poNotes", "itemNotes"].indexOf(sSectionKey) > -1) {
+                return this._recordUpdatesForUploadBackedSection(oPurchaseOrder, sSectionKey, aDraftedChanges, aSelectedRecordIds, oCatalogByType, oFieldOptionsByKey);
+            }
 
             if (!oSection) {
                 return {
@@ -493,15 +687,16 @@ sap.ui.define([
 
             (oSection.records || []).forEach(function (oRecord) {
                 var oChanges = {};
+                var sTargetRecordId = sSectionKey === "itemNotes" ? this._itemTargetRecordId(oRecord) : oRecord.recordId;
 
-                if (bFilterBySelectedRecordIds && !oSelectedRecordIdMap[oRecord.recordId]) {
+                if (bFilterBySelectedRecordIds && !oSelectedRecordIdMap[sTargetRecordId]) {
                     return;
                 }
 
                 (aDraftedChanges || []).forEach(function (oDraft) {
                     var oField = (oRecord.fields || []).find(function (oFieldEntry) {
                         return oFieldEntry.property === oDraft.property;
-                    });
+                    }) || oCatalogFieldMap[oDraft.property];
 
                     if (!oField) {
                         return;
@@ -520,7 +715,7 @@ sap.ui.define([
                     keys: ((oRecord.fields || [])[0] && (oRecord.fields || [])[0].keys) || {},
                     changes: oChanges
                 });
-            });
+            }.bind(this));
 
             return {
                 updates: aUpdates,
@@ -565,6 +760,8 @@ sap.ui.define([
 
             if (this._sectionNeedsRecordSelection(sResolvedSectionKey)) {
                 this._refreshBulkEditRecordOptions();
+            } else {
+                this._resetBulkEditRecordSelection();
             }
         },
 
@@ -698,6 +895,207 @@ sap.ui.define([
                     " in " + sSectionTitle + ": " + sFields + ".",
                 changeEntries: aChangeEntries
             };
+        },
+
+        _snakeCasePayloadKey: function (sProperty) {
+            return String(sProperty || "")
+                .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+                .replace(/[^A-Za-z0-9]+/g, "_")
+                .replace(/^_+|_+$/g, "")
+                .toLowerCase();
+        },
+
+        _applyChangesToUploadRow: function (oRow, oChanges) {
+            Object.keys(oChanges || {}).forEach(function (sProperty) {
+                oRow[this._snakeCasePayloadKey(sProperty)] = oChanges[sProperty];
+                oRow[sProperty] = oChanges[sProperty];
+            }.bind(this));
+
+            return oRow;
+        },
+
+        _ensureUploadHeaderRow: function (oPayload, oHeaderSeen, oKeys, iIndex) {
+            if (!oKeys.PurchaseOrder || oHeaderSeen[oKeys.PurchaseOrder]) {
+                return;
+            }
+
+            oHeaderSeen[oKeys.PurchaseOrder] = true;
+            oPayload.headers.push({
+                purchase_order: oKeys.PurchaseOrder,
+                source_sheet: "Bulk Edit",
+                source_line: String(iIndex + 1),
+                source_item: ""
+            });
+        },
+
+        _ensureUploadItemRow: function (oPayload, oItemSeen, oKeys, iIndex) {
+            var sItemKey = oKeys.PurchaseOrder + "::" + oKeys.PurchaseOrderItem;
+
+            if (!oKeys.PurchaseOrder || !oKeys.PurchaseOrderItem || oItemSeen[sItemKey]) {
+                return;
+            }
+
+            oItemSeen[sItemKey] = true;
+            oPayload.items.push({
+                purchase_order: oKeys.PurchaseOrder,
+                purchase_order_item: oKeys.PurchaseOrderItem,
+                source_sheet: "Bulk Edit",
+                source_line: String(iIndex + 1),
+                source_item: oKeys.PurchaseOrderItem
+            });
+        },
+
+        _uploadRowForBulkUpdate: function (oPayload, oUpdate, iIndex, oSeen) {
+            var oKeys = oUpdate.keys || {};
+            var oBase = {
+                purchase_order: oKeys.PurchaseOrder,
+                source_sheet: "Bulk Edit",
+                source_line: String(iIndex + 1),
+                source_item: oKeys.PurchaseOrderItem || ""
+            };
+
+            if (oUpdate.entitySet === "PurchaseOrder") {
+                oPayload.headers.push(this._applyChangesToUploadRow(oBase, oUpdate.changes));
+                return;
+            }
+
+            if (oUpdate.entitySet === "PurchaseOrderItem") {
+                oPayload.items.push(this._applyChangesToUploadRow(Object.assign(oBase, {
+                    purchase_order_item: oKeys.PurchaseOrderItem
+                }), oUpdate.changes));
+                return;
+            }
+
+            if (oUpdate.entitySet === "PurchaseOrderScheduleLine") {
+                this._ensureUploadItemRow(oPayload, oSeen.items, oKeys, iIndex);
+                oPayload.schedule_lines.push(this._applyChangesToUploadRow(Object.assign(oBase, {
+                    purchase_order_item: oKeys.PurchaseOrderItem,
+                    schedule_line: oKeys.ScheduleLine || "0001"
+                }), oUpdate.changes));
+                return;
+            }
+
+            if (oUpdate.entitySet === "PurchaseOrderAccountAssignment") {
+                this._ensureUploadItemRow(oPayload, oSeen.items, oKeys, iIndex);
+                oPayload.account_assign.push(this._applyChangesToUploadRow(Object.assign(oBase, {
+                    purchase_order_item: oKeys.PurchaseOrderItem,
+                    account_assignment_number: oKeys.AccountAssignmentNumber || "01"
+                }), oUpdate.changes));
+                return;
+            }
+
+            if (oUpdate.entitySet === "PurchaseOrderNote") {
+                oPayload.po_notes.push(this._applyChangesToUploadRow(Object.assign(oBase, {
+                    text_object_type: oKeys.TextObjectType || "F01",
+                    language: oKeys.Language || "EN",
+                    TextObjectType: oKeys.TextObjectType || "F01",
+                    Language: oKeys.Language || "EN"
+                }), oUpdate.changes));
+                return;
+            }
+
+            if (oUpdate.entitySet === "PurchaseOrderItemNote") {
+                oPayload.item_notes.push(this._applyChangesToUploadRow(Object.assign(oBase, {
+                    purchase_order_item: oKeys.PurchaseOrderItem,
+                    text_object_type: oKeys.TextObjectType || "F02",
+                    language: oKeys.Language || "EN",
+                    TextObjectType: oKeys.TextObjectType || "F02",
+                    Language: oKeys.Language || "EN"
+                }), oUpdate.changes));
+            }
+        },
+
+        _uploadBulkEditUpdates: function (aUpdates) {
+            var oPayload = {
+                headers: [],
+                items: [],
+                schedule_lines: [],
+                account_assign: [],
+                po_notes: [],
+                item_notes: []
+            };
+            var oSeen = {
+                headers: {},
+                items: {}
+            };
+
+            (aUpdates || []).forEach(function (oUpdate, iIndex) {
+                if (!oUpdate.useUploadService) {
+                    return;
+                }
+
+                this._uploadRowForBulkUpdate(oPayload, oUpdate, iIndex, oSeen);
+            }.bind(this));
+
+            return UploadService.uploadPurchaseOrders(oPayload, "Bulk edit").then(function (oUploadResult) {
+                var sMessage = ((oUploadResult.results || []).find(function (oEntry) {
+                    return !oEntry.success;
+                }) || {}).message || ((oUploadResult.results || [])[0] && (oUploadResult.results || [])[0].message) || "";
+                var iErrorCount = oUploadResult.totalErrors || (oUploadResult.results || []).filter(function (oEntry) {
+                    return !oEntry.success;
+                }).length;
+                var bSuccess = !(iErrorCount > 0);
+
+                return (aUpdates || []).map(function (oUpdate) {
+                    return {
+                        purchaseOrder: oUpdate.purchaseOrder || (oUpdate.keys || {}).PurchaseOrder || "",
+                        entitySet: oUpdate.entitySet,
+                        recordLabel: Object.keys(oUpdate.keys || {}).map(function (sKey) {
+                            return sKey + "=" + oUpdate.keys[sKey];
+                        }).join(", "),
+                        success: bSuccess,
+                        message: bSuccess ? "Updated successfully." : (sMessage || "Could not save bulk edit value."),
+                        changeEntries: bSuccess ? (oUpdate.changeEntries || []) : []
+                    };
+                });
+            }).catch(function (oError) {
+                return (aUpdates || []).map(function (oUpdate) {
+                    return {
+                        purchaseOrder: oUpdate.purchaseOrder || (oUpdate.keys || {}).PurchaseOrder || "",
+                        entitySet: oUpdate.entitySet,
+                        recordLabel: Object.keys(oUpdate.keys || {}).map(function (sKey) {
+                            return sKey + "=" + oUpdate.keys[sKey];
+                        }).join(", "),
+                        success: false,
+                        message: oError.message || "Could not save bulk edit value."
+                    };
+                });
+            });
+        },
+
+        _saveBulkEditUpdates: function (aUpdates) {
+            var aPatchUpdates = (aUpdates || []).filter(function (oUpdate) {
+                return !oUpdate.useUploadService;
+            });
+            var aUploadUpdates = (aUpdates || []).filter(function (oUpdate) {
+                return !!oUpdate.useUploadService;
+            });
+            var aRequests = [];
+
+            if (aPatchUpdates.length) {
+                aRequests.push(PurchaseOrderUpdateService.updateRecords(this.getOwnerComponent(), aPatchUpdates).then(function (oResult) {
+                    return oResult.results || [];
+                }));
+            }
+
+            if (aUploadUpdates.length) {
+                aRequests.push(this._uploadBulkEditUpdates(aUploadUpdates));
+            }
+
+            return Promise.all(aRequests).then(function (aResultGroups) {
+                var aResults = [].concat.apply([], aResultGroups);
+
+                return {
+                    total: aResults.length,
+                    successCount: aResults.filter(function (oEntry) {
+                        return oEntry.success;
+                    }).length,
+                    errorCount: aResults.filter(function (oEntry) {
+                        return !oEntry.success;
+                    }).length,
+                    results: aResults
+                };
+            });
         },
 
         _upsertDraftedChange: function (oSelectedField, vValue) {
@@ -922,6 +1320,69 @@ sap.ui.define([
 
                 oTable.setSelectedItem(oItem, bShouldBeSelected);
             }.bind(this));
+        },
+
+        _contextObject: function (oContext) {
+            if (!oContext) {
+                return Promise.resolve(null);
+            }
+
+            if (oContext.requestObject) {
+                return oContext.requestObject().catch(function () {
+                    return null;
+                });
+            }
+
+            return Promise.resolve(oContext.getObject && oContext.getObject() || null);
+        },
+
+        _rowsFromContexts: function (aContexts) {
+            return Promise.all((aContexts || []).map(this._contextObject.bind(this))).then(function (aRows) {
+                return (aRows || []).filter(function (oRow) {
+                    return !!(oRow && oRow.PurchaseOrder);
+                });
+            });
+        },
+
+        _loadedTableRows: function () {
+            return this._rowsFromContexts(this._table().getItems().map(function (oItem) {
+                return oItem.getBindingContext();
+            }).filter(Boolean));
+        },
+
+        _requestAllFilteredRows: function () {
+            var oBinding = this._tableBinding();
+            var iPageSize = 100;
+            var aContexts = [];
+            var that = this;
+
+            if (!oBinding || !oBinding.requestContexts) {
+                return this._loadedTableRows();
+            }
+
+            function requestNext(iStart) {
+                return oBinding.requestContexts(iStart, iPageSize).then(function (aChunk) {
+                    var iKnownLength;
+
+                    aChunk = aChunk || [];
+                    aContexts = aContexts.concat(aChunk);
+
+                    if (aChunk.length < iPageSize) {
+                        return aContexts;
+                    }
+
+                    iKnownLength = oBinding.getLength && oBinding.getLength();
+                    if (oBinding.isLengthFinal && oBinding.isLengthFinal() && typeof iKnownLength === "number" && iStart + aChunk.length >= iKnownLength) {
+                        return aContexts;
+                    }
+
+                    return requestNext(iStart + aChunk.length);
+                });
+            }
+
+            return requestNext(0).then(function (aAllContexts) {
+                return that._rowsFromContexts(aAllContexts);
+            });
         },
 
         // ----- Bulk-edit activation and value coercion ------------------------------------
@@ -1294,13 +1755,41 @@ sap.ui.define([
 
         onSelectVisiblePurchaseOrders: function () {
             var oTable = this._table();
+            var that = this;
 
-            oTable.getItems().forEach(function (oItem) {
-                oTable.setSelectedItem(oItem, true);
-            });
-            this._syncBulkSelectionFromTable(oTable);
-            this._refreshBulkEditRecordOptions();
-            this._setBulkEditMessage("Information", "The filtered purchase orders are ready. Finish the section, field, and value, then save the change.", true);
+            this._uiModel().setProperty("/bulkEdit/selectionLoading", true);
+            this._setBulkEditMessage("Information", "Loading all purchase orders in the current filter.", true);
+
+            return this._requestAllFilteredRows()
+                .then(function (aRows) {
+                    var oSelectedMap = {};
+                    var aSelectedRows = [];
+
+                    (aRows || []).forEach(function (oRow) {
+                        if (!oRow || !oRow.PurchaseOrder || oSelectedMap[oRow.PurchaseOrder]) {
+                            return;
+                        }
+
+                        oSelectedMap[oRow.PurchaseOrder] = true;
+                        aSelectedRows.push(Object.assign({}, oRow));
+                    });
+
+                    that._setBulkSelectionState(oSelectedMap, aSelectedRows);
+                    that._syncTableSelectionFromModel(oTable);
+                    that._refreshBulkEditRecordOptions();
+                    that._updateVisibleCount();
+                    that._setBulkEditMessage(
+                        "Information",
+                        aSelectedRows.length + " filtered purchase order" + (aSelectedRows.length === 1 ? " is" : "s are") + " ready. Finish the section, field, and value, then save the change.",
+                        true
+                    );
+                })
+                .catch(function () {
+                    that._setBulkEditMessage("Error", "Could not load all filtered purchase orders. Please try again.", true);
+                })
+                .finally(function () {
+                    that._uiModel().setProperty("/bulkEdit/selectionLoading", false);
+                });
         },
 
         onClearBulkSelection: function () {
@@ -1488,7 +1977,7 @@ sap.ui.define([
 
             if (aDraftGroups.some(function (oGroup) {
                 return this._sectionNeedsRecordSelection(oGroup.sectionKey);
-            }.bind(this)) && !aSelectedRecordIds.length) {
+            }.bind(this)) && (this._uiModel().getProperty("/bulkEdit/availableRecords") || []).length > 0 && !aSelectedRecordIds.length) {
                 this._setBulkEditMessage("Warning", "Select at least one target record.", true);
                 return;
             }
@@ -1608,7 +2097,7 @@ sap.ui.define([
                         true
                     );
 
-                    return PurchaseOrderUpdateService.updateRecords(that.getOwnerComponent(), aUpdates)
+                    return that._saveBulkEditUpdates(aUpdates)
                         .then(function (oResult) {
                             oResult.results = (oResult.results || []).concat(aMissingSectionResults);
                             oResult.successCount = (oResult.results || []).filter(function (oEntry) {

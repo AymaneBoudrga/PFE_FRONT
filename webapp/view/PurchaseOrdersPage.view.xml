@@ -184,20 +184,20 @@
                                         </ComboBox>
                                     </VBox>
 
-                                    <VBox width="22rem">
+                                    <VBox width="22rem" visible="{purchaseOrders>/bulkEdit/targetRecordInputVisible}">
                                         <Label
                                             text="Target records"
                                             labelFor="bulkEditRecordSelect"
-                                            visible="{= ${purchaseOrders>/bulkEdit/activeSectionKey} !== 'header' }" />
+                                            visible="{purchaseOrders>/bulkEdit/targetRecordInputVisible}" />
                                         <MultiComboBox
                                             id="bulkEditRecordSelect"
                                             width="100%"
                                             selectedKeys="{purchaseOrders>/bulkEdit/selectedRecordIds}"
                                             selectionChange=".onBulkEditRecordSelectionChange"
                                             selectionFinish=".onBulkEditRecordSelectionChange"
-                                            enabled="{= !!${purchaseOrders>/bulkEdit/activeSectionKey} &amp;&amp; ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/recordOptionsBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; ${purchaseOrders>/bulkEdit/activeSectionKey} !== 'header' }"
-                                            visible="{= ${purchaseOrders>/bulkEdit/activeSectionKey} !== 'header' }"
-                                            placeholder="Search records"
+                                            enabled="{= ${purchaseOrders>/bulkEdit/targetRecordInputVisible} &amp;&amp; ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/recordOptionsBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }"
+                                            visible="{purchaseOrders>/bulkEdit/targetRecordInputVisible}"
+                                            placeholder="{= ${purchaseOrders>/bulkEdit/recordOptionsBusy} ? 'Loading records' : 'Search records' }"
                                             items="{purchaseOrders>/bulkEdit/availableRecords}">
                                             <items>
                                                 <core:ListItem
@@ -216,6 +216,7 @@
                                             value="{purchaseOrders>/bulkEdit/activeValue}"
                                             selectionChange=".onBulkEditSelectChange"
                                             change=".onBulkEditSelectChange"
+                                            forceSelection="false"
                                             enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/activeFieldOptionsBusy} }"
                                             visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'select' }"
                                             placeholder="Enter or select value"
@@ -258,7 +259,7 @@
                                 </HBox>
 
                                 <Text
-                                    text="{= ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0 ? (${purchaseOrders>/bulkEdit/activeSectionKey} === 'header' ? 'Queued header changes apply to selected purchase orders.' : 'Queued changes apply to the selected target records.') : (${purchaseOrders>/bulkEdit/activeField/label} ? 'Add ' + ${purchaseOrders>/bulkEdit/activeField/label} + ' to the queue.' : (${purchaseOrders>/bulkEdit/activeSectionKey} ? 'Select a field and target records.' : 'Select a section.')) }"
+                                    text="{= ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0 ? (${purchaseOrders>/bulkEdit/needsTargetRecords} ? 'Queued changes apply to the selected target records.' : 'Queued changes apply to selected purchase orders.') : (${purchaseOrders>/bulkEdit/activeField/label} ? 'Add ' + ${purchaseOrders>/bulkEdit/activeField/label} + ' to the queue.' : (${purchaseOrders>/bulkEdit/activeSectionKey} ? (${purchaseOrders>/bulkEdit/needsTargetRecords} ? 'Select a field and target records.' : 'Select a field.') : 'Select a section.')) }"
                                     class="uploadFileMeta" />
                             </VBox>
 
@@ -446,11 +447,11 @@
                                     state="Information"
                                     icon="sap-icon://multi-select" />
                                 <Button
-                                    text="Select Filtered Rows"
+                                    text="{= ${purchaseOrders>/bulkEdit/selectionLoading} ? 'Loading Filtered Rows' : 'Select Filtered Rows' }"
                                     icon="sap-icon://multiselect-all"
                                     type="Transparent"
                                     press=".onSelectVisiblePurchaseOrders"
-                                    enabled="{= ${purchaseOrders>/bulkEdit/visibleCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
+                                    enabled="{= ${purchaseOrders>/bulkEdit/visibleCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/selectionLoading} }" />
                                 <Button
                                     text="Clear Selection"
                                     icon="sap-icon://decline"
