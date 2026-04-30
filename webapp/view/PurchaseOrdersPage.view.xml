@@ -65,13 +65,6 @@
                                     state="Information"
                                     icon="sap-icon://multi-select" />
                             </HBox>
-                            <HBox wrap="Wrap" class="historyStatusRow">
-                                <Button
-                                    text="Select Filtered Rows"
-                                    type="Transparent"
-                                    press=".onSelectVisiblePurchaseOrders"
-                                    enabled="{= ${purchaseOrders>/bulkEdit/visibleCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
-                            </HBox>
                         </HBox>
 
                         <MessageStrip
@@ -452,6 +445,12 @@
                                     text="{= ${purchaseOrders>/bulkEdit/selectedCount} + ' selected' }"
                                     state="Information"
                                     icon="sap-icon://multi-select" />
+                                <Button
+                                    text="Select Filtered Rows"
+                                    icon="sap-icon://multiselect-all"
+                                    type="Transparent"
+                                    press=".onSelectVisiblePurchaseOrders"
+                                    enabled="{= ${purchaseOrders>/bulkEdit/visibleCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
                                 <Button
                                     text="Clear Selection"
                                     icon="sap-icon://decline"
