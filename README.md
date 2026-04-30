@@ -1,80 +1,395 @@
 # Purchase Order Management App
 
-SAP UI5 application for uploading, reviewing, and maintaining purchase orders. The app has three connected work areas: Excel/CSV upload, purchase order list/detail maintenance, and upload history inspection.
+SAP UI5 application for uploading, previewing, creating, updating, searching, bulk-editing, and auditing purchase orders.
+
+The app is organized around five routed pages:
+
+- Upload workspace: parse Excel/CSV files, preview data, validate rows, upload to SAP, export failed rows.
+- Upload history: inspect previous upload and bulk-edit sessions.
+- History detail: review one session and navigate to the affected purchase order.
+- Purchase order list: search, filter, sort, select, and bulk-edit purchase orders.
+- Purchase order detail: inspect one expanded purchase order with item search and related sections.
+
+## Application Routing
+
+Routes are configured in [webapp/manifest.json](webapp/manifest.json).
+
+| Route | Pattern | View | Main controller | Purpose |
+| --- | --- | --- | --- | --- |
+| `upload` | empty hash | `UploadPage` | `UploadPage.controller.js` | Default page for file upload, preview, validation, import, and failed-row export. |
+| `history` | `history` | `HistoryPage` | `HistoryPage.controller.js` | Lists normalized upload and bulk-edit sessions. |
+| `historyDetail` | `history/session/{sessionKey}` | `HistoryDetailPage` | `HistoryDetailPage.controller.js` | Shows one history session with captured field-level changes. |
+| `purchaseOrders` | `purchase-orders` | `PurchaseOrdersPage` | `PurchaseOrdersPage.controller.js` | Lists purchase orders and owns the filter, sort, selection, and bulk-edit workflow. |
+| `purchaseOrderDetail` | `purchase-order/{purchaseOrderId}` | `PurchaseOrderDetailPage` | `PurchaseOrderDetailPage.controller.js` | Shows one expanded purchase order and its related business sections. |
+
+The root view [webapp/view/App.view.xml](webapp/view/App.view.xml) contains only the `sap.m.App` navigation container. UI5 routing injects routed pages into that container.
+
+## Shared Models
+
+[webapp/Component.js](webapp/Component.js) creates shared JSON models before routing starts.
+
+| Model | Owner | Treatment |
+| --- | --- | --- |
+| default unnamed model | `manifest.json` | OData V4 model for `/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/`. Used by PO list, detail, value help, and direct PATCH updates. |
+| `upload` | `Component.js` | Stores selected file, parse state, preview tabs, validation issues, custom-field rows, backend results, and failed/success rows. |
+| `history` | `Component.js` | Stores normalized history sessions, raw session rows, selected detail session, counters, and status messages. |
+| `ui` | `Component.js` | Stores theme mode and header button text/tooltip used across pages. |
+
+`Component.applyThemeMode()` applies `sap_horizon` or `sap_horizon_dark`, toggles body CSS classes, and persists the selected mode in `localStorage`.
 
 ## Runtime Services
 
-- The upload flow calls the ABAP HTTP service `zhttps_po_upload` through the same-origin `/sap/bc/http/sap/zhttps_po_upload?sap-client=100` proxy route. The proxy targets `https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap.eu10.hana.ondemand.com` to avoid browser CORS failures.
-- Upload requests pass `sap-client=100` in the service URL and the selected filename in the `X-Filename` request header.
-- Purchase order list, detail, value help, and bulk edit saves use the OData main service configured in `webapp/manifest.json`.
-- `webapp/Component.js` creates the shared named models `upload`, `history`, and `ui` so upload progress, history results, and shell UI state are not recreated between route changes.
+- Uploads call the ABAP HTTP endpoint `zhttps_po_upload` through `/sap/bc/http/sap/zhttps_po_upload?sap-client=100`.
+- The local proxy target is `https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap.eu10.hana.ondemand.com`.
+- Upload requests pass the selected file name in the `X-Filename` request header.
+- Purchase order reads, detail loads, value help, and PATCH saves use the OData V4 main service configured in `manifest.json`.
+- Bulk edits for upload-backed entities build the same flat payload shape consumed by `UploadService.uploadPurchaseOrders()`.
 
-## Upload Flow
+## Flow From Every Page
 
-- Supported local file types are `.csv`, `.xlsx`, and `.xls`.
-- Template workbooks are read from these exact sheet names:
-  - `1 - PurchaseOrder`
-  - `2 - PurchaseOrderItem`
-  - `3 - ScheduleLine`
-  - `4 - AccountAssignment`
-  - `5 - PONote`
-  - `6 - ItemNote`
-- Template parsing expects API field names on row 4, business labels on row 5, and data rows from row 8 onward.
-- Create mode groups rows by `ID` when `Purchase Order` is empty. Update mode groups rows by `Purchase Order`; temporary `ID` values are ignored after grouping.
-- Child sheet rows must match a header row. Item-related sheets also require a matching purchase order item.
-- `webapp/util/PreviewModelBuilder.js` turns parsed rows into the preview table model, including visible columns, row state, search text, and escaped HTML for safe template previews.
-- Failed-row export keeps the workbook template shape when the original upload used the template format. Generic CSV uploads are exported back as CSV.
+### Upload Page
 
-## Purchase Order List Filters
+File: [webapp/view/UploadPage.view.xml](webapp/view/UploadPage.view.xml)
+Controller: [webapp/controller/UploadPage.controller.js](webapp/controller/UploadPage.controller.js)
 
-- The filter bar is always shown directly above the purchase order table, even when bulk edit is closed.
-- Users first choose filter fields, then the selected filters are added to the interface with value inputs.
-- Available filter fields come from `webapp/util/PurchaseOrderBulkEditFieldCatalog.js` for `PurchaseOrder_Type`, with `PurchaseOrder` added manually for the technical PO number.
-- Text fields with `Edm.String` use `Contains`. Dates, numbers, booleans, and select/value-help fields use exact `EQ` filtering.
-- The visible-row counter is recalculated after filtering and after table binding updates.
+1. User opens the default route or navigates back to upload.
+2. User drops or browses for `.csv`, `.xlsx`, or `.xls`.
+3. `UploadPage.controller.js` resets the `upload` model, stores file metadata, and calls `UploadService.parseFile()`.
+4. `UploadService` detects generic CSV/XLSX versus official template workbook.
+5. Parsed rows are normalized, validated, and converted into a backend payload.
+6. `PreviewModelBuilder` builds preview tabs with dynamic columns, escaped HTML tables, filter options, row counts, and search state.
+7. User can search preview rows and choose a target preview column.
+8. User can add custom fields, which are merged into the payload before upload.
+9. Import is blocked if validation has errors.
+10. On import, `UploadPage.controller.js` calls `UploadService.uploadPurchaseOrders()`.
+11. Backend results are normalized into success and failed rows.
+12. User can export failed rows. Template uploads keep the template workbook shape; generic uploads export CSV.
+13. User can navigate to purchase orders or history from the page header/actions.
 
-## Bulk Edit
+### History Page
 
-- Bulk edit controls are visible only after bulk edit is enabled. The table switches to multi-select mode while bulk edit is active.
-- Supported modification sections are Header, Items, Schedule Lines, Account Assignments, Header Texts, and Item Texts.
-- Editable fields are generated from `metadata.xml` into `webapp/util/PurchaseOrderBulkEditFieldCatalog.js`, so the UI can show labels, input type, EDM type, maximum length, and nullability without parsing XML in the browser.
-- Select fields load distinct value options lazily from the selected purchase orders, which keeps the initial bulk edit panel light.
-- Non-header sections require target records. The target list is rebuilt from the currently loaded purchase orders and their expanded child collections.
-- Draft changes are queued before saving. The queued table supports editing an existing draft change and removing it.
-- Successful saves reset only the draft input state, then reload the selected purchase orders so the available sections and target records stay usable without closing bulk edit.
-- PATCH requests are grouped and sent sequentially per purchase order. This avoids backend conflicts when more than one field is changed for the same PO.
-- Dependent-field handling is kept in the bulk helper: schedule quantity changes include `PurchaseOrderQuantityUnit`, and `NetPriceQuantity` changes check `OrderPriceUnit` so the backend receives the related unit context.
+File: [webapp/view/HistoryPage.view.xml](webapp/view/HistoryPage.view.xml)
+Controller: [webapp/controller/HistoryPage.controller.js](webapp/controller/HistoryPage.controller.js)
 
-## History Flow
+1. Route match calls `UploadService.fetchHistory()`.
+2. `HistoryFormatter` normalizes backend/local rows into session-level records.
+3. The `history` model stores both `rawSessions` and displayed `sessions`.
+4. Search filters the displayed table by timestamp, user, file name, PO input/result, action, change summary, and message.
+5. Opening a row stores `selectedSession` and navigates to `history/session/{sessionKey}`.
+6. Header actions can navigate to purchase orders or toggle theme.
 
-- Upload history is fetched through `UploadService.fetchHistory()`.
-- `webapp/util/HistoryFormatter.js` normalizes raw backend entries into upload sessions, user-facing status text, changed-field summaries, and per-record details.
-- History detail routes rebuild one selected session from `history>/rawSessions`, then merge entries with the same `sessionId` and `resultNo` so one backend result is shown as one detail record.
-- The history list search filters on upload name, status, user, object type, and message text.
+### History Detail Page
 
-## Key Files
+File: [webapp/view/HistoryDetailPage.view.xml](webapp/view/HistoryDetailPage.view.xml)
+Controller: [webapp/controller/HistoryDetailPage.controller.js](webapp/controller/HistoryDetailPage.controller.js)
 
-- `webapp/controller/UploadPage.controller.js` owns file selection, drag/drop events, preview creation, import gating, result rendering, and failed-row export.
-- `webapp/util/UploadService.js` owns workbook/CSV parsing, template validation, upload HTTP calls, history fetches, and failed-row export data.
-- `webapp/controller/PurchaseOrdersPage.controller.js` owns the PO table, always-visible filter bar, selection persistence, bulk edit draft queue, edit/remove draft actions, and save orchestration.
-- `webapp/util/PurchaseOrderUpdateService.js` owns OData key formatting, expanded PO loading, value-help reads, and sequential grouped PATCH updates.
-- `webapp/util/PurchaseOrderBulkEditHelper.js` maps selected sections/records/fields into concrete OData update operations and validates dependent values.
-- `webapp/controller/PurchaseOrderDetailPage.controller.js` loads one expanded purchase order and prepares supplier address text, item metrics, and item search.
-- `webapp/controller/HistoryPage.controller.js` loads and filters previous upload sessions.
-- `webapp/controller/HistoryDetailPage.controller.js` rebuilds one session detail view from normalized history data.
-- `webapp/view/PurchaseOrdersPage.view.xml` contains the always-visible filters, purchase order table, and bulk edit panel.
-- `webapp/view/UploadPage.view.xml` contains the upload workspace, preview table, status panels, and results table.
-- `webapp/localService/mainService/metadata.xml` is the source metadata used to derive editable PO fields and child entity relationships.
+1. Route receives a synthetic `sessionKey`.
+2. Controller searches `history>/rawSessions` first so detail still works after list search.
+3. `HistoryFormatter.buildSessionHistory()` merges rows with the same backend session and result number.
+4. The selected session shows status, totals, message, PO references, and captured field-level changes.
+5. `onOpenPurchaseOrder()` navigates to the created/result PO when available, otherwise the input PO.
+6. Back navigation returns through browser history or falls back to the history list route.
+
+### Purchase Orders Page
+
+File: [webapp/view/PurchaseOrdersPage.view.xml](webapp/view/PurchaseOrdersPage.view.xml)
+Controller: [webapp/controller/PurchaseOrdersPage.controller.js](webapp/controller/PurchaseOrdersPage.controller.js)
+
+1. Route match applies current list state and refreshes the table binding.
+2. Search bar creates an OR filter across PO number, supplier, company code, purchasing org, purchasing group, and creator.
+3. Adaptive filter fields come from `PurchaseOrderBulkEditFieldCatalog.PurchaseOrder_Type`, plus manually added `PurchaseOrder`.
+4. Selected adaptive filters render as filter chips.
+5. String filters use partial `Contains` matching.
+6. Numeric and boolean filters are coerced before OData filters are built.
+7. Date fields render `DatePicker` inputs with `yyyy-MM-dd` values.
+8. `Edm.Date` fields use exact date equality.
+9. `Edm.DateTimeOffset` fields use a full-day range from selected date at `00:00:00Z` up to the next day.
+10. Sorting supports latest updated, latest created, highest PO, and lowest PO.
+11. Bulk edit mode switches the table into multi-select mode and persists selection in `/bulkEdit/selectedMap` and `/bulkEdit/selectedRows`.
+12. `Select Filtered Rows` requests all filtered binding contexts, not only rendered growing-table rows.
+13. Bulk-edit section, field, target records, value, and draft queue are managed in the `purchaseOrders` page model.
+14. Save loads each selected purchase order with expanded child sections, builds update plans, augments dependent fields, sends updates, decorates results, and appends bulk-edit history.
+15. Successful save clears selection/drafts; partial failure restores drafts and shows result details.
+
+### Purchase Order Detail Page
+
+File: [webapp/view/PurchaseOrderDetailPage.view.xml](webapp/view/PurchaseOrderDetailPage.view.xml)
+Controller: [webapp/controller/PurchaseOrderDetailPage.controller.js](webapp/controller/PurchaseOrderDetailPage.controller.js)
+
+1. Route receives `purchaseOrderId`.
+2. Controller binds `/PurchaseOrder(PurchaseOrder='...')` and expands items, schedule lines, account assignments, item notes, header notes, partners, and supplier address.
+3. Custom field metadata is loaded from `UploadService.fetchAvailableCustomFields()`.
+4. Controller computes supplier address display text, counters, total quantity, flattened child collections, and additional custom-field display rows.
+5. Item search filters only the view model `/items` array so the loaded PO object is not mutated.
+6. Section tabs switch between header, items, schedule lines, account assignments, header notes, item notes, partners, and additional fields.
+7. Header actions can return to the PO list or toggle theme.
+
+## Upload Data Treatment
+
+### Supported Files
+
+- `.csv`
+- `.xlsx`
+- `.xls`
+
+### Official Template Sheets
+
+The official workbook template is stored at [webapp/assets/Template/PO_UPLOAD_TEMPLATE.xlsx](webapp/assets/Template/PO_UPLOAD_TEMPLATE.xlsx).
+
+Expected sheet names:
+
+- `1 - PurchaseOrder`
+- `2 - PurchaseOrderItem`
+- `3 - ScheduleLine`
+- `4 - AccountAssignment`
+- `5 - PONote`
+- `6 - ItemNote`
+
+Template parsing expects:
+
+- API headers on row 4.
+- Business labels on row 5.
+- Data rows from row 8 onward.
+
+### Create Versus Update Grouping
+
+- Create rows use `ID` when `Purchase Order` is empty.
+- Update rows use `Purchase Order`.
+- Temporary `ID` values are ignored for update grouping once a PO number exists.
+- Child rows must match a header group.
+- Item child rows also require matching purchase order item context.
+
+### Payload Sections
+
+`UploadService` maps parsed rows into:
+
+- `headers`
+- `items`
+- `schedule_lines`
+- `account_assign`
+- `po_notes`
+- `item_notes`
+- optional `customFields`
+
+Notes are also attached to OData-style nested note arrays before upload when matching header/item rows exist.
+
+## Purchase Order Filters
+
+The PO list filter system is treated as server-side OData filtering.
+
+- Quick search builds one OR filter across common header fields.
+- Adaptive filters build AND filters from selected field chips.
+- Text/string fields use `FilterOperator.Contains`.
+- Boolean fields accept `true`, `false`, `1`, `0`, `yes`, `no`, `y`, and `n`.
+- Numeric fields are converted with `Number()` and ignored if invalid.
+- Date fields use `DatePicker` controls.
+- `Edm.DateTimeOffset` filters are converted to day ranges to make date selection useful for timestamp fields.
+- Filter values are written to the JSON model before filters are rebuilt so live-change filtering does not lag.
+
+## Bulk Edit Treatment
+
+Bulk edit is owned by [webapp/controller/PurchaseOrdersPage.controller.js](webapp/controller/PurchaseOrdersPage.controller.js) and supported by [webapp/util/PurchaseOrderBulkEditHelper.js](webapp/util/PurchaseOrderBulkEditHelper.js), [webapp/util/PurchaseOrderUpdateService.js](webapp/util/PurchaseOrderUpdateService.js), and [webapp/util/UploadService.js](webapp/util/UploadService.js).
+
+Supported sections:
+
+- Header
+- Items
+- Schedule Lines
+- Account Assignments
+- Header Texts
+- Item Texts
+
+Treatment:
+
+- Field metadata comes from the generated field catalog.
+- Section selection resolves the active entity type and editable fields.
+- Non-header child sections require target records.
+- Header text and item text sections support editable key fields such as text object type and language.
+- Draft changes are queued before save.
+- Draft changes are grouped by section when saving.
+- Purchase orders are loaded with expanded child entities before update plans are built.
+- Helper logic augments dependent fields such as schedule quantity unit and order price unit.
+- PATCH-capable updates are sent through `PurchaseOrderUpdateService.updateRecords()`.
+- Upload-backed updates are converted to flat upload payload rows and sent through `UploadService.uploadPurchaseOrders()`.
+- Results are decorated for the UI and successful change entries are appended to bulk-edit history.
+
+## File-by-File Treatment
+
+### Root and Configuration
+
+| File | Treatment |
+| --- | --- |
+| [package.json](package.json) | Defines npm scripts, UI5 tooling, and the `xlsx` dependency used for workbook parsing/export. |
+| [ui5.yaml](ui5.yaml) | Main UI5 build configuration. |
+| [ui5-local.yaml](ui5-local.yaml) | Local run configuration. |
+| [ui5-mock.yaml](ui5-mock.yaml) | Mock-server run configuration for local testing. |
+| [ui5-deploy.yaml](ui5-deploy.yaml) | Deployment configuration. |
+| [webapp/manifest.json](webapp/manifest.json) | App descriptor: OData data source, UI5 libraries, models, root view, routing, and Fiori inbound. |
+| [webapp/xs-app.json](webapp/xs-app.json) | App router/proxy rules for deployed runtime. |
+| [webapp/index.html](webapp/index.html) | UI5 bootstrap entry point for standalone launch. |
+
+### Component, Styling, and Metadata
+
+| File | Treatment |
+| --- | --- |
+| [webapp/Component.js](webapp/Component.js) | Initializes shared models, theme state, router, and upload/history defaults. |
+| [webapp/css/style.css](webapp/css/style.css) | Global styling for upload panels, history tables, purchase order filters, preview HTML tables, and light/dark body classes. |
+| [webapp/i18n/i18n.properties](webapp/i18n/i18n.properties) | Text bundle referenced by `manifest.json`. |
+| [webapp/annotations/annotation.xml](webapp/annotations/annotation.xml) | OData annotations registered with the main service. |
+| [webapp/localService/mainService/metadata.xml](webapp/localService/mainService/metadata.xml) | Local OData metadata used by tooling and as the source for generated editable field catalog content. |
+| [webapp/types/customFields.d.ts](webapp/types/customFields.d.ts) | TypeScript declaration for custom-field shapes used by tooling/editor support. |
+
+### Views
+
+| File | Treatment |
+| --- | --- |
+| [webapp/view/App.view.xml](webapp/view/App.view.xml) | Root `sap.m.App` shell for router targets. |
+| [webapp/view/UploadPage.view.xml](webapp/view/UploadPage.view.xml) | Upload UI: drop zone, file actions, custom fields, preview tabs, validation issues, backend results, and failed-row export actions. |
+| [webapp/view/HistoryPage.view.xml](webapp/view/HistoryPage.view.xml) | History list UI with search, counters, status message, and session table. |
+| [webapp/view/HistoryDetailPage.view.xml](webapp/view/HistoryDetailPage.view.xml) | Detail UI for one upload/bulk-edit session and captured change entries. |
+| [webapp/view/PurchaseOrdersPage.view.xml](webapp/view/PurchaseOrdersPage.view.xml) | Purchase order list UI, always-visible filters, sort selector, table, and complete bulk-edit panel. |
+| [webapp/view/PurchaseOrderDetailPage.view.xml](webapp/view/PurchaseOrderDetailPage.view.xml) | Purchase order detail UI with header summary, section tabs, item search, and expanded child data. |
+
+### Controllers
+
+| File | Treatment |
+| --- | --- |
+| [webapp/controller/UploadPage.controller.js](webapp/controller/UploadPage.controller.js) | Handles file selection, drag/drop, preview generation, custom-field rows, import gating, upload execution, result normalization into the model, failed-row export, page navigation, and theme toggling. |
+| [webapp/controller/HistoryPage.controller.js](webapp/controller/HistoryPage.controller.js) | Fetches normalized history, stores raw/display sessions, filters the history table, opens detail route, and handles navigation/theme actions. |
+| [webapp/controller/HistoryDetailPage.controller.js](webapp/controller/HistoryDetailPage.controller.js) | Rebuilds a selected history session from raw rows, displays session details, opens the affected PO, and handles back navigation. |
+| [webapp/controller/PurchaseOrdersPage.controller.js](webapp/controller/PurchaseOrdersPage.controller.js) | Owns PO list state, adaptive filters, date filter treatment, sorting, selection persistence, select-filtered-rows behavior, bulk-edit metadata loading, target record selection, draft queue, save orchestration, result decoration, and bulk-edit history append. |
+| [webapp/controller/PurchaseOrderDetailPage.controller.js](webapp/controller/PurchaseOrderDetailPage.controller.js) | Loads one expanded PO, prepares summary metrics, flattens child collections, builds supplier address text, applies item search, maps additional custom fields, and handles section/navigation actions. |
+
+### Utility Modules
+
+| File | Treatment |
+| --- | --- |
+| [webapp/util/UploadService.js](webapp/util/UploadService.js) | Central upload service: reads files, loads XLSX library, parses CSV/workbooks, validates template relationships, maps template rows to payload fields, normalizes backend results, posts uploads, fetches history, persists local bulk history, fetches custom fields, builds failed-row exports, and generates template downloads. |
+| [webapp/util/PreviewModelBuilder.js](webapp/util/PreviewModelBuilder.js) | Builds upload preview models: chooses visible columns from all rows, creates filter options, filters preview rows, escapes uploaded cell values, and produces HTML table content for preview tabs. |
+| [webapp/util/HistoryFormatter.js](webapp/util/HistoryFormatter.js) | Normalizes raw backend/local history records, derives session keys, formats timestamps/status text, merges session rows, compares old/new values, and creates field-level change summaries. |
+| [webapp/util/PurchaseOrderBulkEditFieldCatalog.js](webapp/util/PurchaseOrderBulkEditFieldCatalog.js) | Generated editable field catalog by entity type. Stores property name, label, UI input type, EDM type, max length, and nullable flag. |
+| [webapp/util/PurchaseOrderBulkEditHelper.js](webapp/util/PurchaseOrderBulkEditHelper.js) | Defines editable bulk sections, filters metadata fields, injects editable note key fields, builds editor rows/records, formats field values, resolves selected section fields, decorates update results, and validates/augments dependent changes. |
+| [webapp/util/PurchaseOrderUpdateService.js](webapp/util/PurchaseOrderUpdateService.js) | Handles OData-specific operations: CSRF token fetch, key formatting, expanded PO loads, distinct value-help reads, entity path construction, grouped sequential PATCH updates, and friendly update result shaping. |
+
+### Tests and Generated Output
+
+| File | Treatment |
+| --- | --- |
+| [webapp/test/testsuite.qunit.html](webapp/test/testsuite.qunit.html) | QUnit test suite entry. |
+| [webapp/test/testsuite.qunit.js](webapp/test/testsuite.qunit.js) | Test suite registration. |
+| [webapp/test/integration/opaTests.qunit.html](webapp/test/integration/opaTests.qunit.html) | OPA integration test entry. |
+| [webapp/test/integration/opaTests.qunit.js](webapp/test/integration/opaTests.qunit.js) | OPA bootstrap. |
+| [webapp/test/integration/FirstJourney.js](webapp/test/integration/FirstJourney.js) | First OPA journey placeholder/test flow. |
+| `dist/` | Generated UI5 build output. Do not edit by hand. |
+| `node_modules/` | Installed dependencies. Do not edit by hand. |
+
+## Important Code Paths
+
+### Parse and Preview
+
+`UploadPage.controller.js` calls `UploadService.parseFile(file)`.
+
+`UploadService`:
+
+1. Validates extension.
+2. Reads file as text or array buffer.
+3. Loads XLSX library only when needed.
+4. Parses generic rows or template sheets.
+5. Normalizes row headers and values.
+6. Validates grouping and child relationship rules.
+7. Builds backend payload.
+8. Builds preview through `PreviewModelBuilder`.
+
+### Import
+
+`UploadPage.controller.js` blocks import when validation has errors, merges custom fields into the parsed payload, then calls `UploadService.uploadPurchaseOrders(payload, fileName)`.
+
+`UploadService.uploadPurchaseOrders()`:
+
+1. Verifies payload has rows.
+2. Attaches OData-style note arrays where possible.
+3. Posts JSON to the upload endpoint.
+4. Normalizes backend row results.
+5. Returns totals and display-ready rows.
+
+### Failed-Row Export
+
+Upload results keep both the original parsed rows and backend result metadata. Export logic matches backend failures back to payload/template source rows, then exports either:
+
+- a template-shaped workbook when the source was the official template, or
+- a CSV when the source was generic.
+
+### Purchase Order List Filtering
+
+`PurchaseOrdersPage.controller.js` builds filters in `_buildFilters()`.
+
+Treatment:
+
+1. Read quick search string.
+2. Build OR filter for common header fields.
+3. Read adaptive filter chips.
+4. Normalize each value.
+5. Convert booleans/numbers safely.
+6. Convert `Edm.DateTimeOffset` into a day-range filter.
+7. Use `Contains` for strings and `EQ` for exact fields.
+8. Apply filters and sorters to the table binding.
+9. Recompute visible count and refresh target record options for bulk edit.
+
+### Bulk Edit Save
+
+`PurchaseOrdersPage.controller.js` orchestrates save:
+
+1. Validate selected purchase orders.
+2. Validate queued draft changes.
+3. Validate target record selection when required.
+4. Load each selected PO for bulk edit.
+5. Build record-level update plans per selected section.
+6. Add dependent values and detect missing dependencies.
+7. Split PATCH updates from upload-backed updates.
+8. Save updates through `PurchaseOrderUpdateService` and/or `UploadService`.
+9. Decorate result rows.
+10. Append bulk-edit history when successful change entries exist.
+11. Clear or restore drafts depending on success/failure.
+
+### Purchase Order Detail Load
+
+`PurchaseOrderDetailPage.controller.js` loads:
+
+- `_PurchaseOrderItem`
+- `_PurchaseOrderScheduleLineTP`
+- `_PurOrdAccountAssignment`
+- `_PurchaseOrderItemNote`
+- `_PurchaseOrderNote`
+- `_PurchaseOrderPartner`
+- `_SupplierAddress`
+
+The controller then prepares view-only arrays and counters instead of mutating the OData response during user search/filter actions.
 
 ## Local Commands
 
-- `npm run start`: start the app in FLP mode.
-- `npm run start-local`: start the app with local configuration.
-- `npm run start-mock`: start the app with the mock server.
-- `npm run start-noflp`: start the app without FLP.
-- `npm run build`: build the application into `dist`.
-- `npm run int-test`: start the integration test entry point.
+| Command | Treatment |
+| --- | --- |
+| `npm run start` | Start in FLP mode. |
+| `npm run start-local` | Start with local UI5 configuration. |
+| `npm run start-mock` | Start with mock-server configuration. |
+| `npm run start-noflp` | Start directly from `/index.html`. |
+| `npm run build` | Build into `dist`. |
+| `npm run int-test` | Start the OPA integration test entry point. |
+| `npm run deploy` | Build and deploy with `ui5-deploy.yaml`. |
+| `npm run deploy-test` | Build and deploy in test mode. |
+| `npm run undeploy` | Build and undeploy with `ui5-deploy.yaml`. |
+
+## Development Notes
+
+- `dist/` is generated build output.
+- The app uses UI5 XML views plus controller-owned JSON state.
+- Keep OData-specific URL/key logic in `PurchaseOrderUpdateService`.
+- Keep upload parsing/export/backend normalization in `UploadService`.
+- Keep bulk-edit record shaping and dependency logic in `PurchaseOrderBulkEditHelper`.
+- Keep preview-only table shaping in `PreviewModelBuilder`.
+- Prefer adding fields to the generated field catalog rather than hard-coding UI fields in controllers.
+- Run `npm run build` before handing off changes.
 
 ## Current Build Note
 
-The project currently has `webapp/i18n/i18n.properties` but no `webapp/i18n/i18n_en.properties`. UI5 build can warn about the missing English fallback bundle; the app still builds with the base bundle.
+The project currently has [webapp/i18n/i18n.properties](webapp/i18n/i18n.properties) but no `webapp/i18n/i18n_en.properties`. UI5 may warn about the missing English fallback bundle in some tooling configurations; the app uses the base bundle.
