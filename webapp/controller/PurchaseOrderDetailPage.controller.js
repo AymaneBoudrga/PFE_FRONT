@@ -71,6 +71,13 @@ sap.ui.define([
                 noteCount: 0,
                 totalOrderQuantity: "0",
                 itemSearch: "",
+                itemAdditionalFieldSearch: "",
+                itemAdditionalFieldFilters: {
+                    item: "",
+                    field: "",
+                    itemOptions: [],
+                    fieldOptions: []
+                },
                 activeSectionKey: "header",
                 sections: DETAIL_SECTIONS,
                 items: [],
@@ -78,6 +85,7 @@ sap.ui.define([
                 accountAssignments: [],
                 itemNotes: [],
                 headerAdditionalFields: [],
+                allItemAdditionalFields: [],
                 itemAdditionalFields: [],
                 purchaseOrder: {}
             }), "purchaseOrderDetail");
@@ -293,6 +301,93 @@ sap.ui.define([
             });
         },
 
+        _buildDistinctAdditionalFieldOptions: function (aRows, sProperty, sAllText, sTextProperty) {
+            var oSeen = Object.create(null);
+            var aOptions = [{
+                key: "",
+                text: sAllText
+            }];
+
+            (aRows || []).forEach(function (oRow) {
+                var sValue = String(oRow && oRow[sProperty] || "").trim();
+                var sText = String(oRow && oRow[sTextProperty || sProperty] || sValue).trim();
+
+                if (sValue && !oSeen[sValue]) {
+                    oSeen[sValue] = true;
+                    aOptions.push({
+                        key: sValue,
+                        text: sText || sValue
+                    });
+                }
+            });
+
+            return aOptions.sort(function (oLeft, oRight) {
+                if (!oLeft.key) {
+                    return -1;
+                }
+
+                if (!oRight.key) {
+                    return 1;
+                }
+
+                return oLeft.text.localeCompare(oRight.text, undefined, { numeric: true });
+            });
+        },
+
+        _applyItemAdditionalFieldFilterOptions: function (aRows) {
+            this._uiModel().setProperty(
+                "/itemAdditionalFieldFilters/itemOptions",
+                this._buildDistinctAdditionalFieldOptions(aRows, "item", "All items")
+            );
+            this._uiModel().setProperty(
+                "/itemAdditionalFieldFilters/fieldOptions",
+                this._buildDistinctAdditionalFieldOptions(aRows, "property", "All fields", "label")
+            );
+        },
+
+        _additionalFieldMatchesSearch: function (oRow, sQuery) {
+            var sNeedle = String(sQuery || "").trim().toLowerCase();
+
+            if (!sNeedle) {
+                return true;
+            }
+
+            return [
+                oRow && oRow.item,
+                oRow && oRow.label,
+                oRow && oRow.property,
+                oRow && oRow.value
+            ].some(function (vValue) {
+                return String(vValue === undefined || vValue === null ? "" : vValue)
+                    .toLowerCase()
+                    .indexOf(sNeedle) > -1;
+            });
+        },
+
+        _additionalFieldMatchesSelectedFilters: function (oRow, oFilters) {
+            if (oFilters.item && String(oRow && oRow.item || "") !== oFilters.item) {
+                return false;
+            }
+
+            if (oFilters.field && String(oRow && oRow.property || "") !== oFilters.field) {
+                return false;
+            }
+
+            return true;
+        },
+
+        _applyItemAdditionalFieldFilters: function () {
+            var aRows = this._uiModel().getProperty("/allItemAdditionalFields") || [];
+            var sQuery = this._uiModel().getProperty("/itemAdditionalFieldSearch");
+            var oFilters = this._uiModel().getProperty("/itemAdditionalFieldFilters") || {};
+            var aFilteredRows = aRows.filter(function (oRow) {
+                return this._additionalFieldMatchesSearch(oRow, sQuery) &&
+                    this._additionalFieldMatchesSelectedFilters(oRow, oFilters);
+            }.bind(this));
+
+            this._uiModel().setProperty("/itemAdditionalFields", aFilteredRows);
+        },
+
         _applyItemFilter: function () {
             // The view binds to /items instead of the nested OData array so item
             // search does not mutate the loaded purchase-order object.
@@ -309,9 +404,12 @@ sap.ui.define([
         _applyAdditionalFields: function (oPurchaseOrder, aCustomFields) {
             var aItems = this._normalizePurchaseOrderItems(oPurchaseOrder && oPurchaseOrder._PurchaseOrderItem);
             var oCustomLabels = this._customFieldLabelsByEntity(aCustomFields);
+            var aItemAdditionalFields = this._buildItemAdditionalFields(aItems, oCustomLabels);
 
             this._uiModel().setProperty("/headerAdditionalFields", this._buildHeaderAdditionalFields(oPurchaseOrder || {}, oCustomLabels));
-            this._uiModel().setProperty("/itemAdditionalFields", this._buildItemAdditionalFields(aItems, oCustomLabels));
+            this._uiModel().setProperty("/allItemAdditionalFields", aItemAdditionalFields);
+            this._applyItemAdditionalFieldFilterOptions(aItemAdditionalFields);
+            this._applyItemAdditionalFieldFilters();
         },
 
         _sumOrderQuantity: function (aItems) {
@@ -363,12 +461,18 @@ sap.ui.define([
             this._uiModel().setProperty("/purchaseOrder", {});
             this._uiModel().setProperty("/supplierAddressDisplay", "");
             this._uiModel().setProperty("/itemSearch", "");
+            this._uiModel().setProperty("/itemAdditionalFieldSearch", "");
+            this._uiModel().setProperty("/itemAdditionalFieldFilters/item", "");
+            this._uiModel().setProperty("/itemAdditionalFieldFilters/field", "");
+            this._uiModel().setProperty("/itemAdditionalFieldFilters/itemOptions", []);
+            this._uiModel().setProperty("/itemAdditionalFieldFilters/fieldOptions", []);
             this._uiModel().setProperty("/activeSectionKey", "header");
             this._uiModel().setProperty("/items", []);
             this._uiModel().setProperty("/scheduleLines", []);
             this._uiModel().setProperty("/accountAssignments", []);
             this._uiModel().setProperty("/itemNotes", []);
             this._uiModel().setProperty("/headerAdditionalFields", []);
+            this._uiModel().setProperty("/allItemAdditionalFields", []);
             this._uiModel().setProperty("/itemAdditionalFields", []);
             this._applySummaryMetrics(null);
             this._setMessage("Information", "", false);
@@ -408,6 +512,22 @@ sap.ui.define([
         onItemSearch: function (oEvent) {
             this._uiModel().setProperty("/itemSearch", oEvent.getParameter("newValue") || "");
             this._applyItemFilter();
+        },
+
+        onItemAdditionalFieldSearch: function (oEvent) {
+            this._uiModel().setProperty("/itemAdditionalFieldSearch", oEvent.getParameter("newValue") || oEvent.getParameter("query") || "");
+            this._applyItemAdditionalFieldFilters();
+        },
+
+        onItemAdditionalFieldFilterChange: function () {
+            this._applyItemAdditionalFieldFilters();
+        },
+
+        onClearItemAdditionalFieldFilters: function () {
+            this._uiModel().setProperty("/itemAdditionalFieldSearch", "");
+            this._uiModel().setProperty("/itemAdditionalFieldFilters/item", "");
+            this._uiModel().setProperty("/itemAdditionalFieldFilters/field", "");
+            this._applyItemAdditionalFieldFilters();
         },
 
         onDetailSectionChange: function (oEvent) {

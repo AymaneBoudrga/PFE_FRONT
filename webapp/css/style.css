@@ -193,6 +193,13 @@
     border-radius: 0.875rem;
 }
 
+.purchaseOrderItemFilterPanel {
+    padding: 0.875rem 1rem;
+    background: var(--app-surface-soft);
+    border: 1px solid var(--app-border-soft);
+    border-radius: 0.875rem;
+}
+
 .purchaseOrderFilterToolbar {
     gap: 0.75rem;
 }
@@ -212,7 +219,13 @@
     min-width: 12rem;
 }
 
-.purchaseOrderFilterPanel .sapMLabel {
+.purchaseOrderItemFilterBox {
+    flex: 1 1 13rem;
+    min-width: 11rem;
+}
+
+.purchaseOrderFilterPanel .sapMLabel,
+.purchaseOrderItemFilterPanel .sapMLabel {
     color: var(--app-text-muted);
     font-size: 0.78rem;
     font-weight: 600;
@@ -221,7 +234,9 @@
 .purchaseOrderFilterPanel .sapMSF,
 .purchaseOrderFilterPanel .sapMMultiComboBox,
 .purchaseOrderFilterPanel .sapMSlt,
-.purchaseOrderFilterPanel .sapMInputBase {
+.purchaseOrderFilterPanel .sapMInputBase,
+.purchaseOrderItemFilterPanel .sapMSF,
+.purchaseOrderItemFilterPanel .sapMSlt {
     margin-top: 0.25rem;
 }
 

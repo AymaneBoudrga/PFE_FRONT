@@ -153,15 +153,62 @@
                             <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
                                 <Title text="Filled Item Fields" level="H5" />
                                 <ObjectStatus
-                                    text="{= ${purchaseOrderDetail>/itemAdditionalFields}.length + ' filled' }"
+                                    text="{= ${purchaseOrderDetail>/itemAdditionalFields}.length === ${purchaseOrderDetail>/allItemAdditionalFields}.length ? ${purchaseOrderDetail>/allItemAdditionalFields}.length + ' filled' : ${purchaseOrderDetail>/itemAdditionalFields}.length + ' of ' + ${purchaseOrderDetail>/allItemAdditionalFields}.length + ' filled' }"
                                     state="Information"
                                     icon="sap-icon://complete" />
                             </HBox>
+                            <VBox class="purchaseOrderItemFilterPanel sapUiSmallMarginBottom">
+                                <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="End" class="purchaseOrderFilterToolbar">
+                                    <VBox class="purchaseOrderSearchBox">
+                                        <Label text="Search" labelFor="filledItemFieldSearch" />
+                                        <SearchField
+                                            id="filledItemFieldSearch"
+                                            width="100%"
+                                            value="{purchaseOrderDetail>/itemAdditionalFieldSearch}"
+                                            liveChange=".onItemAdditionalFieldSearch"
+                                            search=".onItemAdditionalFieldSearch"
+                                            placeholder="Field, property, value..." />
+                                    </VBox>
+                                    <VBox class="purchaseOrderItemFilterBox">
+                                        <Label text="Item" labelFor="filledItemFieldItemFilter" />
+                                        <Select
+                                            id="filledItemFieldItemFilter"
+                                            width="100%"
+                                            selectedKey="{purchaseOrderDetail>/itemAdditionalFieldFilters/item}"
+                                            change=".onItemAdditionalFieldFilterChange"
+                                            items="{purchaseOrderDetail>/itemAdditionalFieldFilters/itemOptions}">
+                                            <items>
+                                                <core:Item key="{purchaseOrderDetail>key}" text="{purchaseOrderDetail>text}" />
+                                            </items>
+                                        </Select>
+                                    </VBox>
+                                    <VBox class="purchaseOrderItemFilterBox">
+                                        <Label text="Field" labelFor="filledItemFieldPropertyFilter" />
+                                        <Select
+                                            id="filledItemFieldPropertyFilter"
+                                            width="100%"
+                                            selectedKey="{purchaseOrderDetail>/itemAdditionalFieldFilters/field}"
+                                            change=".onItemAdditionalFieldFilterChange"
+                                            items="{purchaseOrderDetail>/itemAdditionalFieldFilters/fieldOptions}">
+                                            <items>
+                                                <core:Item key="{purchaseOrderDetail>key}" text="{purchaseOrderDetail>text}" />
+                                            </items>
+                                        </Select>
+                                    </VBox>
+                                    <HBox wrap="Wrap" class="historyStatusRow">
+                                        <Button
+                                            text="Clear"
+                                            type="Transparent"
+                                            press=".onClearItemAdditionalFieldFilters"
+                                            enabled="{= !!${purchaseOrderDetail>/itemAdditionalFieldSearch} || !!${purchaseOrderDetail>/itemAdditionalFieldFilters/item} || !!${purchaseOrderDetail>/itemAdditionalFieldFilters/field} }" />
+                                    </HBox>
+                                </HBox>
+                            </VBox>
                             <List
                                 items="{purchaseOrderDetail>/itemAdditionalFields}"
                                 growing="true"
                                 growingThreshold="12"
-                                noDataText="No additional item fields returned."
+                                noDataText="No filled item fields match the current filters."
                                 class="historyTable purchaseOrderFilledFieldList">
                                 <items>
                                     <CustomListItem>
