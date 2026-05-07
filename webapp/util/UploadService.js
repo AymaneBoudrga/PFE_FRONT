@@ -45,6 +45,123 @@ sap.ui.define([
         "item": "F02",
         "item note": "F02"
     };
+    var HEADER_CHANGE_FLAG_MAP = {
+        purchase_order_type: "x_purchase_order_type",
+        purchase_order_subtype: "x_purchase_order_subtype",
+        purchasing_document_origin: "x_purchasing_doc_origin",
+        purchase_order_date: "x_purchase_order_date",
+        validity_start_date: "x_validity_start_date",
+        validity_end_date: "x_validity_end_date",
+        language: "x_language",
+        company_code: "x_company_code",
+        purchasing_organization: "x_purchasing_organization",
+        purchasing_group: "x_purchasing_group",
+        supplier: "x_supplier",
+        document_currency: "x_document_currency",
+        exchange_rate: "x_exchange_rate",
+        exchange_rate_is_fixed: "x_exchange_rate_is_fixed",
+        payment_terms: "x_payment_terms",
+        cash_discount1_days: "x_cash_discount1_days",
+        cash_discount1_percent: "x_cash_discount1_percent",
+        cash_discount2_days: "x_cash_discount2_days",
+        cash_discount2_percent: "x_cash_discount2_percent",
+        net_payment_days: "x_net_payment_days",
+        incoterms_classification: "x_incoterms_classification",
+        incoterms_transfer_location: "x_incoterms_transfer_loc",
+        incoterms_version: "x_incoterms_version",
+        incoterms_location1: "x_incoterms_location1",
+        incoterms_location2: "x_incoterms_location2",
+        supp_resp_sales_person_name: "x_supp_resp_sales_person_name",
+        supplier_phone_number: "x_supplier_phone_number",
+        tax_return_country: "x_tax_return_country",
+        vat_registration_country: "x_vat_registration_country"
+    };
+    var ITEM_CHANGE_FLAG_MAP = {
+        purchase_order_item_category: "x_purchase_order_item_category",
+        document_currency: "x_document_currency",
+        purch_doc_deletion_code: "x_purch_doc_deletion_code",
+        material_group: "x_material_group",
+        material: "x_material",
+        purchase_order_item_text: "x_purchase_order_item_text",
+        product_type_code: "x_product_type_code",
+        supplier_material_number: "x_supplier_material_number",
+        company_code: "x_company_code",
+        plant: "x_plant",
+        storage_location: "x_storage_location",
+        order_quantity: "x_order_quantity",
+        purchase_order_quantity_unit: "x_purchase_order_quantity_unit",
+        base_unit: "x_base_unit",
+        net_price_amount: "x_net_price_amount",
+        net_price_quantity: "x_net_price_quantity",
+        order_price_unit: "x_order_price_unit",
+        pricing_date_control: "x_pricing_date_control",
+        goods_receipt_is_expected: "x_goods_receipt_is_expected",
+        invoice_is_expected: "x_invoice_is_expected",
+        invoice_is_goods_receipt_based: "x_inv_is_gr_based",
+        goods_receipt_is_non_valuated: "x_gr_is_non_valuated",
+        is_completely_delivered: "x_is_completely_delivered",
+        is_finally_invoiced: "x_is_finally_invoiced",
+        is_order_ackn_rqd: "x_is_order_ackn_rqd",
+        overdeliv_tolrtd_lmt_ratio_pct: "x_overdeliv_ratio_pct",
+        underdlv_tolrtd_lmt_ratio_pct: "x_underdlv_ratio_pct",
+        account_assignment_category: "x_account_assignment_category",
+        multi_acct_assgmt_distribution: "x_multi_acct_distribution",
+        profit_center: "x_profit_center",
+        incoterms_classification: "x_incoterms_classification",
+        incoterms_location1: "x_incoterms_location1",
+        incoterms_location2: "x_incoterms_location2",
+        purchase_contract: "x_purchase_contract",
+        purchase_contract_item: "x_purchase_contract_item",
+        purchase_requisition: "x_purchase_requisition",
+        purchase_requisition_item: "x_purchase_requisition_item",
+        tax_code: "x_tax_code",
+        tax_country: "x_tax_country",
+        tax_determination_date: "x_tax_determination_date",
+        batch: "x_batch",
+        is_returns_item: "x_is_returns_item",
+        purch_item_is_free_of_charge: "x_purch_item_is_free_of_charge",
+        down_payment_type: "x_down_payment_type",
+        down_payment_pct_of_tot_amt: "x_down_payment_pct_of_tot_amt",
+        down_payment_amount: "x_down_payment_amount",
+        down_payment_due_date: "x_down_payment_due_date"
+    };
+    var ITEM_CANONICAL_FIELD_ALIASES = {
+        item_number: "purchase_order_item",
+        quantity: "order_quantity",
+        uo_m: "purchase_order_quantity_unit",
+        uom: "purchase_order_quantity_unit",
+        net_price: "net_price_amount",
+        price: "net_price_amount",
+        price_unit: "net_price_quantity",
+        net_price_unit: "net_price_quantity",
+        supplier_resp_sales_person_name: "supp_resp_sales_person_name",
+        vatregistration_country: "vat_registration_country",
+        purchasing_document_deletion_code: "purch_doc_deletion_code",
+        purchasing_item_is_free_of_charge: "purch_item_is_free_of_charge",
+        down_payment_percentage_of_tot_amt: "down_payment_pct_of_tot_amt",
+        overdeliv_tolrtd_lmt_ratio_in_pct: "overdeliv_tolrtd_lmt_ratio_pct",
+        underdeliv_tolrtd_lmt_ratio_in_pct: "underdlv_tolrtd_lmt_ratio_pct",
+        underdlv_tolrtd_lmt_ratio_in_pct: "underdlv_tolrtd_lmt_ratio_pct",
+        multiple_acct_assgmt_distribution: "multi_acct_assgmt_distribution"
+    };
+    var NUMERIC_CHANGE_FIELDS = [
+        "exchange_rate",
+        "cash_discount1_days",
+        "cash_discount1_percent",
+        "cash_discount2_days",
+        "cash_discount2_percent",
+        "net_payment_days",
+        "order_quantity",
+        "net_price_amount",
+        "net_price_quantity",
+        "overdeliv_tolrtd_lmt_ratio_pct",
+        "underdlv_tolrtd_lmt_ratio_pct",
+        "down_payment_pct_of_tot_amt",
+        "down_payment_amount"
+    ].reduce(function (oMap, sFieldName) {
+        oMap[sFieldName] = true;
+        return oMap;
+    }, Object.create(null));
 
     /**
      * @typedef {"HEADER" | "ITEM"} CustomFieldEntity
@@ -364,6 +481,103 @@ sap.ui.define([
         return vValue === undefined || vValue === null ? "" : String(vValue).trim();
     }
 
+    function _normalizeNumericValue(vValue) {
+        var sValue = _toTrimmedString(vValue);
+
+        if (!sValue) {
+            return "";
+        }
+
+        sValue = sValue.replace(/\s/g, "");
+
+        if (sValue.indexOf(",") > -1 && sValue.indexOf(".") > -1) {
+            sValue = sValue.replace(/,/g, "");
+        } else if (sValue.indexOf(",") > -1) {
+            sValue = sValue.replace(",", ".");
+        }
+
+        if (/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(sValue)) {
+            return String(Number(sValue));
+        }
+
+        return sValue;
+    }
+
+    function normalizeValue(vValue, sFieldName) {
+        if (!sFieldName || NUMERIC_CHANGE_FIELDS[sFieldName]) {
+            return _normalizeNumericValue(vValue);
+        }
+
+        return _toTrimmedString(vValue);
+    }
+
+    function hasChanged(vOriginalValue, vCurrentValue, sFieldName) {
+        return normalizeValue(vOriginalValue, sFieldName) !== normalizeValue(vCurrentValue, sFieldName);
+    }
+
+    function _canonicalizePayloadRow(oRow, oAliases) {
+        var oCanonicalRow = Object.assign({}, oRow || {});
+
+        Object.keys(oAliases || {}).forEach(function (sAliasKey) {
+            var sCanonicalKey = oAliases[sAliasKey];
+
+            if (Object.prototype.hasOwnProperty.call(oCanonicalRow, sAliasKey) &&
+                !Object.prototype.hasOwnProperty.call(oCanonicalRow, sCanonicalKey)) {
+                oCanonicalRow[sCanonicalKey] = oCanonicalRow[sAliasKey];
+            }
+        });
+
+        Object.keys(oAliases || {}).forEach(function (sAliasKey) {
+            delete oCanonicalRow[sAliasKey];
+        });
+
+        return oCanonicalRow;
+    }
+
+    function canonicalizeItemRow(oRow) {
+        return _canonicalizePayloadRow(oRow, ITEM_CANONICAL_FIELD_ALIASES);
+    }
+
+    function _serializeChangeFlag(bValue, bUseAbapBooleans) {
+        if (bUseAbapBooleans) {
+            return bValue ? "X" : "";
+        }
+
+        return !!bValue;
+    }
+
+    function addChangeFlags(oRow, oOriginalRow, oFieldMap, mOptions) {
+        var bUseAbapBooleans = !!(mOptions && mOptions.abapBooleans);
+        var oAliases = (mOptions && mOptions.aliases) || {};
+        var oCurrent = _canonicalizePayloadRow(oRow, oAliases);
+        var oOriginal = _canonicalizePayloadRow(oOriginalRow || {}, oAliases);
+
+        Object.keys(oFieldMap || {}).forEach(function (sFieldName) {
+            oCurrent[oFieldMap[sFieldName]] = _serializeChangeFlag(
+                hasChanged(oOriginal[sFieldName], oCurrent[sFieldName], sFieldName),
+                bUseAbapBooleans
+            );
+        });
+
+        return oCurrent;
+    }
+
+    function addDirtyFlags(oCurrentRow, oOriginalRow, oFieldToFlagMap, mOptions) {
+        return addChangeFlags(oCurrentRow, oOriginalRow, oFieldToFlagMap, mOptions);
+    }
+
+    function addHeaderChangeFlags(oRow, oOriginalRow, mOptions) {
+        return addChangeFlags(oRow, oOriginalRow, HEADER_CHANGE_FLAG_MAP, Object.assign({
+            aliases: ITEM_CANONICAL_FIELD_ALIASES
+        }, mOptions || {}));
+    }
+
+    function addItemChangeFlags(oRow, oOriginalRow, mOptions) {
+        return addChangeFlags(oRow, oOriginalRow, ITEM_CHANGE_FLAG_MAP, Object.assign({
+            aliases: ITEM_CANONICAL_FIELD_ALIASES
+        }, mOptions || {}));
+    }
+
     function _normalizeLanguageCode(vValue) {
         var sValue = _toTrimmedString(vValue);
         var sAliasKey = sValue.toLowerCase();
@@ -441,6 +655,10 @@ sap.ui.define([
         });
 
         return oPayload;
+    }
+
+    function _payloadFieldsToKeep(aBaseFields, oFieldMap) {
+        return (aBaseFields || []).concat(Object.keys(oFieldMap || {}));
     }
 
     function _canonicalizeHeaderKey(sHeader) {
@@ -1633,7 +1851,7 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow, oCustomFieldLookup), oRow, ["purchase_order", "source_sheet", "source_line", "source_item"]);
+        }, oRow, oCustomFieldLookup), oRow, _payloadFieldsToKeep(["purchase_order", "source_sheet", "source_line", "source_item"], HEADER_CHANGE_FLAG_MAP));
     }
 
     function _mapItemRow(oRow, oCustomFieldLookup) {
@@ -1660,7 +1878,7 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow, oCustomFieldLookup), oRow, ["purchase_order", "purchase_order_item", "source_sheet", "source_line", "source_item"]);
+        }, oRow, oCustomFieldLookup), oRow, _payloadFieldsToKeep(["purchase_order", "purchase_order_item", "source_sheet", "source_line", "source_item"], ITEM_CHANGE_FLAG_MAP));
     }
 
     function _mapScheduleRow(oRow, oCustomFieldLookup) {
@@ -1796,10 +2014,64 @@ sap.ui.define([
         return oRequestBody;
     }
 
+    function _deepClone(oValue) {
+        return JSON.parse(JSON.stringify(oValue || {}));
+    }
+
+    function _headerOriginalRowKey(oRow) {
+        return _toTrimmedString(oRow && (oRow.purchase_order || oRow.id));
+    }
+
+    function _itemOriginalRowKey(oRow) {
+        var oItemRow = canonicalizeItemRow(oRow || {});
+
+        return _toTrimmedString(oItemRow.purchase_order) + "::" + _toTrimmedString(oItemRow.purchase_order_item);
+    }
+
+    function _originalRowsByKey(aRows, fnKey) {
+        return (aRows || []).reduce(function (oLookup, oRow) {
+            var sKey = fnKey(oRow);
+
+            if (sKey.replace(/:/g, "")) {
+                oLookup[sKey] = _deepClone(oRow);
+            }
+
+            return oLookup;
+        }, Object.create(null));
+    }
+
+    function _attachOriginalRows(oPayload) {
+        var oHeaderOriginalRows = _originalRowsByKey(oPayload.headers, _headerOriginalRowKey);
+        var oItemOriginalRows = _originalRowsByKey(oPayload.items, _itemOriginalRowKey);
+
+        oPayload.headers = (oPayload.headers || []).map(function (oRow) {
+            var sKey = _headerOriginalRowKey(oRow);
+
+            return Object.assign({}, oRow, {
+                __originalRow: _deepClone(oHeaderOriginalRows[sKey] || oRow)
+            });
+        });
+
+        oPayload.items = (oPayload.items || []).map(function (oRow) {
+            var sKey = _itemOriginalRowKey(oRow);
+
+            return Object.assign({}, oRow, {
+                __originalRow: _deepClone(oItemOriginalRows[sKey] || oRow)
+            });
+        });
+
+        oPayload.__originalRowsByKey = {
+            headers: oHeaderOriginalRows,
+            items: oItemOriginalRows
+        };
+
+        return oPayload;
+    }
+
     function _buildFlatPayload(oTemplateRowsByKey, aAvailableCustomFields) {
         var oCustomFieldLookup = _customFieldLookup(aAvailableCustomFields);
 
-        return {
+        return _attachOriginalRows({
             headers: (oTemplateRowsByKey.headers || []).map(function (oRow) {
                 return _mapHeaderRow(oRow, oCustomFieldLookup);
             }),
@@ -1818,11 +2090,11 @@ sap.ui.define([
             item_notes: (oTemplateRowsByKey.item_notes || []).map(function (oRow) {
                 return _mapItemNoteRow(oRow, oCustomFieldLookup);
             })
-        };
+        });
     }
 
     function _clonePayload(oPayload) {
-        return JSON.parse(JSON.stringify(oPayload || {}));
+        return _deepClone(oPayload);
     }
 
     /**
@@ -1847,6 +2119,41 @@ sap.ui.define([
             return oField.entity && oField.odataName && oField.valueType && oField.value;
         });
         console.log("Final payload before POST", oNextPayload);
+        return oNextPayload;
+    }
+
+    function _payloadRowWithChangeFlags(oRow, oFieldMap, mOptions, oOriginalRowsByKey, fnOriginalKey) {
+        var oOriginalRow = oRow && oRow.__originalRow;
+        var sOriginalKey;
+        var oNextRow;
+
+        if (!oOriginalRow && oOriginalRowsByKey && fnOriginalKey) {
+            sOriginalKey = fnOriginalKey(oRow);
+            oOriginalRow = oOriginalRowsByKey[sOriginalKey];
+        }
+
+        oNextRow = addChangeFlags(oRow, oOriginalRow || oRow || {}, oFieldMap, mOptions);
+
+        delete oNextRow.__originalRow;
+        return oNextRow;
+    }
+
+    function buildPayloadWithChangeFlags(oPayload, mOptions) {
+        var oNextPayload = _clonePayload(oPayload);
+        var oOriginalRowsByKey = oNextPayload.__originalRowsByKey || {};
+
+        oNextPayload.headers = (oNextPayload.headers || []).map(function (oRow) {
+            return _payloadRowWithChangeFlags(oRow, HEADER_CHANGE_FLAG_MAP, Object.assign({
+                aliases: ITEM_CANONICAL_FIELD_ALIASES
+            }, mOptions || {}), oOriginalRowsByKey.headers, _headerOriginalRowKey);
+        });
+        oNextPayload.items = (oNextPayload.items || []).map(function (oRow) {
+            return _payloadRowWithChangeFlags(oRow, ITEM_CHANGE_FLAG_MAP, Object.assign({
+                aliases: ITEM_CANONICAL_FIELD_ALIASES
+            }, mOptions || {}), oOriginalRowsByKey.items, _itemOriginalRowKey);
+        });
+
+        delete oNextPayload.__originalRowsByKey;
         return oNextPayload;
     }
 
@@ -1999,6 +2306,7 @@ sap.ui.define([
             return Promise.reject(new Error("No rows were found to upload."));
         }
 
+        oPayload = buildPayloadWithChangeFlags(oPayload);
         oRequestBody = _attachODataNotesToPayload({
             headers: oPayload.headers || [],
             items: oPayload.items || [],
@@ -3786,6 +4094,14 @@ sap.ui.define([
         downloadTemplate: downloadTemplate,
         parseFile: parseFile,
         fetchAvailableCustomFields: fetchAvailableCustomFields,
+        normalizeValue: normalizeValue,
+        hasChanged: hasChanged,
+        canonicalizeItemRow: canonicalizeItemRow,
+        addDirtyFlags: addDirtyFlags,
+        addChangeFlags: addChangeFlags,
+        addHeaderChangeFlags: addHeaderChangeFlags,
+        addItemChangeFlags: addItemChangeFlags,
+        buildPayloadWithChangeFlags: buildPayloadWithChangeFlags,
         buildPayloadWithCustomFields: buildPayloadWithCustomFields,
         uploadPurchaseOrders: uploadPurchaseOrders,
         fetchHistory: fetchHistory,

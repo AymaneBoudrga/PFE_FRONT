@@ -578,6 +578,8 @@ sap.ui.define([
                     entitySet: this._bulkEditSectionConfig(sSectionKey).entitySet,
                     keys: oKeys,
                     changes: oChanges,
+                    userChanges: Object.assign({}, oChanges),
+                    originalRow: this._uploadRowFromEditorRecord(oTargetRecord),
                     useUploadService: true
                 });
             }.bind(this));
@@ -713,7 +715,8 @@ sap.ui.define([
                     purchaseOrder: oRecord.purchaseOrder,
                     entitySet: oRecord.entitySet,
                     keys: ((oRecord.fields || [])[0] && (oRecord.fields || [])[0].keys) || {},
-                    changes: oChanges
+                    changes: oChanges,
+                    userChanges: Object.assign({}, oChanges)
                 });
             }.bind(this));
 
@@ -832,14 +835,15 @@ sap.ui.define([
                 var oRecord = oRecordInfo.record || {};
                 var sEntity = oRecordInfo.section && oRecordInfo.section.title || oUpdate.entitySet;
                 var sItem = (oUpdate.keys || {}).PurchaseOrderItem || "";
-                var aChangeEntries = Object.keys(oUpdate.changes || {}).map(function (sProperty) {
+                var oAuditedChanges = oUpdate.userChanges || oUpdate.changes || {};
+                var aChangeEntries = Object.keys(oAuditedChanges).map(function (sProperty) {
                     var oField = oFieldsByProperty[sProperty] || {};
 
                     return {
                         field: sProperty,
                         label: oField.label || sProperty,
                         oldValue: oField.value,
-                        newValue: oUpdate.changes[sProperty],
+                        newValue: oAuditedChanges[sProperty],
                         entity: sEntity,
                         item: sItem,
                         sourceItem: sItem,
@@ -905,10 +909,42 @@ sap.ui.define([
                 .toLowerCase();
         },
 
+        _canonicalUploadPayloadKey: function (sProperty) {
+            var sKey = this._snakeCasePayloadKey(sProperty);
+            var oAliases = {
+                item_number: "purchase_order_item",
+                quantity: "order_quantity",
+                uo_m: "purchase_order_quantity_unit",
+                uom: "purchase_order_quantity_unit",
+                net_price: "net_price_amount",
+                price: "net_price_amount",
+                price_unit: "net_price_quantity",
+                net_price_unit: "net_price_quantity",
+                order_price_unit: "order_price_unit",
+                supplier_resp_sales_person_name: "supp_resp_sales_person_name",
+                vatregistration_country: "vat_registration_country",
+                purchasing_document_deletion_code: "purch_doc_deletion_code",
+                purchasing_item_is_free_of_charge: "purch_item_is_free_of_charge",
+                down_payment_percentage_of_tot_amt: "down_payment_pct_of_tot_amt",
+                overdeliv_tolrtd_lmt_ratio_in_pct: "overdeliv_tolrtd_lmt_ratio_pct",
+                underdeliv_tolrtd_lmt_ratio_in_pct: "underdlv_tolrtd_lmt_ratio_pct",
+                underdlv_tolrtd_lmt_ratio_in_pct: "underdlv_tolrtd_lmt_ratio_pct",
+                multiple_acct_assgmt_distribution: "multi_acct_assgmt_distribution"
+            };
+
+            return oAliases[sKey] || sKey;
+        },
+
+        _uploadRowFromEditorRecord: function (oRecord) {
+            return (oRecord.fields || []).reduce(function (oRow, oField) {
+                oRow[this._canonicalUploadPayloadKey(oField.property)] = oField.value;
+                return oRow;
+            }.bind(this), {});
+        },
+
         _applyChangesToUploadRow: function (oRow, oChanges) {
             Object.keys(oChanges || {}).forEach(function (sProperty) {
-                oRow[this._snakeCasePayloadKey(sProperty)] = oChanges[sProperty];
-                oRow[sProperty] = oChanges[sProperty];
+                oRow[this._canonicalUploadPayloadKey(sProperty)] = oChanges[sProperty];
             }.bind(this));
 
             return oRow;
@@ -947,12 +983,20 @@ sap.ui.define([
 
         _uploadRowForBulkUpdate: function (oPayload, oUpdate, iIndex, oSeen) {
             var oKeys = oUpdate.keys || {};
-            var oBase = {
+            var oBase = Object.assign({}, oUpdate.originalRow || {}, {
                 purchase_order: oKeys.PurchaseOrder,
                 source_sheet: "Bulk Edit",
                 source_line: String(iIndex + 1),
                 source_item: oKeys.PurchaseOrderItem || ""
-            };
+            });
+
+            oBase.__originalRow = Object.assign({}, oUpdate.originalRow || {}, {
+                purchase_order: oKeys.PurchaseOrder,
+                purchase_order_item: oKeys.PurchaseOrderItem || "",
+                source_sheet: "Bulk Edit",
+                source_line: String(iIndex + 1),
+                source_item: oKeys.PurchaseOrderItem || ""
+            });
 
             if (oUpdate.entitySet === "PurchaseOrder") {
                 oPayload.headers.push(this._applyChangesToUploadRow(oBase, oUpdate.changes));
