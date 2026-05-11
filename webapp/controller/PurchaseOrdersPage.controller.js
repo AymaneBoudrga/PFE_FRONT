@@ -1945,23 +1945,21 @@ sap.ui.define([
         },
 
         onClearFilters: function () {
-            this._uiModel().setProperty("/filters", {
-                searchQuery: "",
-                fixed: {
-                    editingStatus: "",
-                    supplier: "",
-                    purchaseOrder: "",
-                    purchasingGroup: "",
-                    companyCode: "",
-                    status: "",
-                    material: "",
-                    plant: "",
-                    purchaseOrderDate: ""
-                },
-                availableFields: this._purchaseOrderFilterFields(),
-                selectedFieldKeys: [],
-                activeFilters: []
+            var oFilters = this._uiModel().getProperty("/filters") || {};
+            var oFixedFilters = oFilters.fixed || {};
+            var oClearedFixedFilters = Object.keys(oFixedFilters).reduce(function (oCleared, sKey) {
+                oCleared[sKey] = "";
+                return oCleared;
+            }, {});
+            var aClearedActiveFilters = (oFilters.activeFilters || []).map(function (oFilter) {
+                return Object.assign({}, oFilter, {
+                    value: ""
+                });
             });
+
+            this._uiModel().setProperty("/filters/searchQuery", "");
+            this._uiModel().setProperty("/filters/fixed", oClearedFixedFilters);
+            this._uiModel().setProperty("/filters/activeFilters", aClearedActiveFilters);
             this._applyListState();
             this._refreshBulkEditRecordOptions();
         },
