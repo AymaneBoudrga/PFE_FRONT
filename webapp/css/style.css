@@ -214,6 +214,11 @@
     min-width: 16rem;
 }
 
+.purchaseOrderStatusBox {
+    flex: 1 1 12rem;
+    min-width: 10rem;
+}
+
 .purchaseOrderSortBox {
     flex: 1 1 14rem;
     min-width: 12rem;
