@@ -305,9 +305,14 @@ sap.ui.define([
         // leaving unknown messages available for troubleshooting.
         var sText = String(sMessage || "");
         var sLower = sText.toLowerCase();
+        var oInvalidPropertyMatch = /Property\s+'([^']+)'\s+is\s+invalid/i.exec(sText);
 
         if (!sText) {
             return "We could not save this change. Please review the values and try again.";
+        }
+
+        if (oInvalidPropertyMatch) {
+            return "SAP rejected invalid property '" + oInvalidPropertyMatch[1] + "'.";
         }
 
         if (/purchaseorderquantityunit/.test(sLower)) {

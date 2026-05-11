@@ -102,8 +102,8 @@ sap.ui.define([
         is_completely_delivered: "x_is_completely_delivered",
         is_finally_invoiced: "x_is_finally_invoiced",
         is_order_ackn_rqd: "x_is_order_ackn_rqd",
-        overdeliv_tolrtd_lmt_ratio_pct: "x_overdeliv_ratio_pct",
-        underdlv_tolrtd_lmt_ratio_pct: "x_underdlv_ratio_pct",
+        overdeliv_tolrtd_lmt_ratio_in_pct: "x_overdeliv_ratio_pct",
+        underdeliv_tolrtd_lmt_ratio_in_pct: "x_underdlv_ratio_pct",
         account_assignment_category: "x_account_assignment_category",
         multi_acct_assgmt_distribution: "x_multi_acct_distribution",
         profit_center: "x_profit_center",
@@ -121,7 +121,7 @@ sap.ui.define([
         is_returns_item: "x_is_returns_item",
         purch_item_is_free_of_charge: "x_purch_item_is_free_of_charge",
         down_payment_type: "x_down_payment_type",
-        down_payment_pct_of_tot_amt: "x_down_payment_pct_of_tot_amt",
+        down_payment_percentage_of_tot_amt: "x_down_payment_pct_of_tot_amt",
         down_payment_amount: "x_down_payment_amount",
         down_payment_due_date: "x_down_payment_due_date"
     };
@@ -138,10 +138,12 @@ sap.ui.define([
         vatregistration_country: "vat_registration_country",
         purchasing_document_deletion_code: "purch_doc_deletion_code",
         purchasing_item_is_free_of_charge: "purch_item_is_free_of_charge",
-        down_payment_percentage_of_tot_amt: "down_payment_pct_of_tot_amt",
-        overdeliv_tolrtd_lmt_ratio_in_pct: "overdeliv_tolrtd_lmt_ratio_pct",
-        underdeliv_tolrtd_lmt_ratio_in_pct: "underdlv_tolrtd_lmt_ratio_pct",
-        underdlv_tolrtd_lmt_ratio_in_pct: "underdlv_tolrtd_lmt_ratio_pct",
+        down_payment_pct_of_tot_amt: "down_payment_percentage_of_tot_amt",
+        overdeliv_tolrtd_lmt_ratio_pct: "overdeliv_tolrtd_lmt_ratio_in_pct",
+        overdlv_tolrtd_lmt_ratio_pct: "overdeliv_tolrtd_lmt_ratio_in_pct",
+        underdeliv_tolrtd_lmt_ratio_pct: "underdeliv_tolrtd_lmt_ratio_in_pct",
+        underdlv_tolrtd_lmt_ratio_pct: "underdeliv_tolrtd_lmt_ratio_in_pct",
+        underdlv_tolrtd_lmt_ratio_in_pct: "underdeliv_tolrtd_lmt_ratio_in_pct",
         multiple_acct_assgmt_distribution: "multi_acct_assgmt_distribution"
     };
     var NUMERIC_CHANGE_FIELDS = [
@@ -154,14 +156,32 @@ sap.ui.define([
         "order_quantity",
         "net_price_amount",
         "net_price_quantity",
-        "overdeliv_tolrtd_lmt_ratio_pct",
-        "underdlv_tolrtd_lmt_ratio_pct",
-        "down_payment_pct_of_tot_amt",
+        "overdeliv_tolrtd_lmt_ratio_in_pct",
+        "underdeliv_tolrtd_lmt_ratio_in_pct",
+        "down_payment_percentage_of_tot_amt",
         "down_payment_amount"
     ].reduce(function (oMap, sFieldName) {
         oMap[sFieldName] = true;
         return oMap;
     }, Object.create(null));
+    var ITEM_ONLY_PAYLOAD_FIELDS = {
+        overdeliv_tolrtd_lmt_ratio_in_pct: true,
+        underdeliv_tolrtd_lmt_ratio_in_pct: true
+    };
+    var ITEM_SAP_ODATA_PROPERTY_BY_PAYLOAD_KEY = {
+        purchase_order_item: "PurchaseOrderItem",
+        order_quantity: "OrderQuantity",
+        purchase_order_quantity_unit: "PurchaseOrderQuantityUnit",
+        net_price_amount: "NetPriceAmount",
+        net_price_quantity: "NetPriceQuantity",
+        order_price_unit: "OrderPriceUnit",
+        down_payment_percentage_of_tot_amt: "DownPaymentPercentageOfTotAmt",
+        down_payment_amount: "DownPaymentAmount",
+        down_payment_due_date: "DownPaymentDueDate",
+        down_payment_type: "DownPaymentType",
+        overdeliv_tolrtd_lmt_ratio_in_pct: "OverdelivTolrtdLmtRatioInPct",
+        underdeliv_tolrtd_lmt_ratio_in_pct: "UnderdelivTolrtdLmtRatioInPct"
+    };
 
     /**
      * @typedef {"HEADER" | "ITEM"} CustomFieldEntity
@@ -974,16 +994,44 @@ sap.ui.define([
     }
 
     function _extractBackendMessage(oParsedBody, sRawText) {
+        var oFirstFailedResult;
+        var sParsedSapMessage;
+        var sCandidateMessage;
+
         if (oParsedBody && typeof oParsedBody === "object") {
-            return _toTrimmedString(
+            if (Array.isArray(oParsedBody.results) && oParsedBody.results.length) {
+                oFirstFailedResult = oParsedBody.results.find(function (oResult) {
+                    return oResult && oResult.success === false;
+                }) || oParsedBody.results[0];
+
+                return _getReadableHistoryMessage(oFirstFailedResult);
+            }
+
+            sParsedSapMessage = _extractSapMessageFromParsedBody(oParsedBody);
+
+            if (sParsedSapMessage) {
+                return sParsedSapMessage;
+            }
+
+            sCandidateMessage = _toTrimmedString(
                 oParsedBody.error ||
                 oParsedBody.message ||
                 oParsedBody.userMessage ||
                 oParsedBody.user_message
             );
+
+            if (sCandidateMessage) {
+                return sCandidateMessage;
+            }
         }
 
-        return _toTrimmedString(sRawText);
+        sParsedSapMessage = _extractSapMessageFromParsedBody(_parseJsonObjectFromText(sRawText));
+
+        if (sParsedSapMessage) {
+            return sParsedSapMessage;
+        }
+
+        return _cleanHistoryMessage(sRawText);
     }
 
     function withQueryParam(sUrl, sKey, sValue) {
@@ -1184,6 +1232,9 @@ sap.ui.define([
         var sSourceSheet = oResult.sourceSheet || oResult.source_sheet || oInclude.sourceSheet || oInclude.source_sheet || "";
         var sSourceLine = oResult.sourceLine || oResult.source_line || oInclude.sourceLine || oInclude.source_line || "";
         var sSourceItem = oResult.sourceItem || oResult.source_item || oInclude.sourceItem || oInclude.source_item || "";
+        var sReadableMessage = oResult.success ?
+            (oResult.userMessage || oResult.user_message || oResult.message || "") :
+            _getReadableHistoryMessage(oResult);
 
         return {
             id: oResult.id || "",
@@ -1191,7 +1242,7 @@ sap.ui.define([
             action: oResult.action || "PROCESS",
             poInput: oResult.purchaseOrderInput || "",
             poCreated: oResult.purchaseOrderCreated || "",
-            userMessage: oResult.userMessage || oResult.user_message || "",
+            userMessage: sReadableMessage,
             message: oResult.message || "",
             technicalMessage: oResult.message || "",
             fixHint: _buildFixHint(oResult),
@@ -1247,6 +1298,25 @@ sap.ui.define([
         }
     }
 
+    function _extractSapMessageFromParsedBody(oParsed) {
+        var oError = oParsed && oParsed.error;
+
+        if (!oError) {
+            return "";
+        }
+
+        if (typeof oError === "string") {
+            return _cleanHistoryMessage(oError);
+        }
+
+        return _cleanHistoryMessage(
+            oError.message ||
+            (oError.details && oError.details[0] && oError.details[0].message) ||
+            oParsed.message ||
+            ""
+        );
+    }
+
     function _cleanHistoryMessage(sMessage) {
         return String(sMessage || "")
             .replace(/\s*\[SAP code:[^\]]+\]/gi, "")
@@ -1259,17 +1329,7 @@ sap.ui.define([
         var sDirect = oRow.userMessage || oRow.user_message || "";
         var sRaw = oRow.message || oRow.technicalMessage || "";
         var oParsed = _parseJsonObjectFromText(sRaw);
-        var sParsedMessage = (
-            oParsed &&
-            oParsed.error &&
-            oParsed.error.message
-        ) || (
-            oParsed &&
-            oParsed.error &&
-            oParsed.error.details &&
-            oParsed.error.details[0] &&
-            oParsed.error.details[0].message
-        ) || "";
+        var sParsedMessage = _extractSapMessageFromParsedBody(oParsed);
 
         if (sDirect && sParsedMessage && /faulty account assignments|\[SAP code:|\[Target:|History persistence warning:/i.test(sDirect)) {
             return sParsedMessage;
@@ -1627,9 +1687,12 @@ sap.ui.define([
         return oNextValidation;
     }
 
-    function _mergeAdditionalPayloadFields(oBasePayload, oRow, oCustomFieldLookup) {
+    function _mergeAdditionalPayloadFields(oBasePayload, oRow, oCustomFieldLookup, oOptions) {
+        var oDeniedFields = oOptions && oOptions.denyFields || {};
+
         Object.keys(oRow || {}).forEach(function (sKey) {
             var sPayloadKey;
+            var sCanonicalPayloadKey;
             var vValue;
 
             if (sKey.indexOf("__") === 0) {
@@ -1641,7 +1704,12 @@ sap.ui.define([
             }
 
             sPayloadKey = _toSnakeCaseKey(sKey);
+            sCanonicalPayloadKey = ITEM_CANONICAL_FIELD_ALIASES[sPayloadKey] || sPayloadKey;
             vValue = sKey.indexOf("Date") > -1 ? _formatDate(oRow[sKey]) : _toTrimmedString(oRow[sKey]);
+
+            if (oDeniedFields[sCanonicalPayloadKey]) {
+                return;
+            }
 
             if (sPayloadKey === "incoterms" && oBasePayload.incoterms_classification) {
                 return;
@@ -1651,11 +1719,11 @@ sap.ui.define([
                 vValue = _normalizeTaxCode(vValue);
             }
 
-            if (!sPayloadKey || !vValue || Object.prototype.hasOwnProperty.call(oBasePayload, sPayloadKey)) {
+            if (!sCanonicalPayloadKey || !vValue || Object.prototype.hasOwnProperty.call(oBasePayload, sCanonicalPayloadKey)) {
                 return;
             }
 
-            oBasePayload[sPayloadKey] = vValue;
+            oBasePayload[sCanonicalPayloadKey] = vValue;
         });
 
         return oBasePayload;
@@ -1851,7 +1919,9 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow, oCustomFieldLookup), oRow, _payloadFieldsToKeep(["purchase_order", "source_sheet", "source_line", "source_item"], HEADER_CHANGE_FLAG_MAP));
+        }, oRow, oCustomFieldLookup, {
+            denyFields: ITEM_ONLY_PAYLOAD_FIELDS
+        }), oRow, _payloadFieldsToKeep(["purchase_order", "source_sheet", "source_line", "source_item"], HEADER_CHANGE_FLAG_MAP));
     }
 
     function _mapItemRow(oRow, oCustomFieldLookup) {
@@ -1868,6 +1938,8 @@ sap.ui.define([
             net_price_amount: _toTrimmedString(oRow["Net Price"]),
             net_price_quantity: _toTrimmedString(oRow["Price Unit"]),
             order_price_unit: _toTrimmedString(oRow["Order Price Unit"]),
+            overdeliv_tolrtd_lmt_ratio_in_pct: _firstTrimmedRowValue(oRow, ["OverdelivTolrtdLmtRatioInPct", "Overdelivery Tolerance", "Overdelivery Tolerance %", "overdeliv_tolrtd_lmt_ratio_in_pct", "overdeliv_tolrtd_lmt_ratio_pct"]),
+            underdeliv_tolrtd_lmt_ratio_in_pct: _firstTrimmedRowValue(oRow, ["UnderdelivTolrtdLmtRatioInPct", "Underdelivery Tolerance", "Underdelivery Tolerance %", "underdeliv_tolrtd_lmt_ratio_in_pct", "underdeliv_tolrtd_lmt_ratio_pct", "underdlv_tolrtd_lmt_ratio_pct"]),
             account_assignment_category: _toTrimmedString(oRow["Account Assignment"]),
             storage_location: _toTrimmedString(oRow["Storage Location"]),
             tax_code: _normalizeTaxCode(_firstTrimmedRowValue(oRow, ["TaxCode", "Tax Code", "tax_code"])),
@@ -2012,6 +2084,27 @@ sap.ui.define([
         });
 
         return oRequestBody;
+    }
+
+    function _sapODataItemPayloadPreview(oItem) {
+        return Object.keys(oItem || {}).reduce(function (oPayload, sKey) {
+            var sODataKey = ITEM_SAP_ODATA_PROPERTY_BY_PAYLOAD_KEY[sKey];
+
+            if (sODataKey) {
+                oPayload[sODataKey] = oItem[sKey];
+            }
+
+            return oPayload;
+        }, {});
+    }
+
+    function _logSapItemPayloadKeys(oItems) {
+        var aKeyGroups = (oItems || []).map(function (oItem) {
+            return Object.keys(_sapODataItemPayloadPreview(oItem));
+        });
+
+        window.__lastSapItemPayloadKeys = aKeyGroups;
+        console.log("SAP OData item payload keys", aKeyGroups);
     }
 
     function _deepClone(oValue) {
@@ -2321,6 +2414,7 @@ sap.ui.define([
         }
 
         window.__lastUploadRequestBody = oRequestBody;
+        _logSapItemPayloadKeys(oRequestBody.items);
         console.log("UPLOAD REQUEST BODY", JSON.stringify(oRequestBody, null, 2));
 
         return performJsonRequest(buildServiceUrl(""), {

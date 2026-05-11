@@ -925,10 +925,12 @@ sap.ui.define([
                 vatregistration_country: "vat_registration_country",
                 purchasing_document_deletion_code: "purch_doc_deletion_code",
                 purchasing_item_is_free_of_charge: "purch_item_is_free_of_charge",
-                down_payment_percentage_of_tot_amt: "down_payment_pct_of_tot_amt",
-                overdeliv_tolrtd_lmt_ratio_in_pct: "overdeliv_tolrtd_lmt_ratio_pct",
-                underdeliv_tolrtd_lmt_ratio_in_pct: "underdlv_tolrtd_lmt_ratio_pct",
-                underdlv_tolrtd_lmt_ratio_in_pct: "underdlv_tolrtd_lmt_ratio_pct",
+                down_payment_pct_of_tot_amt: "down_payment_percentage_of_tot_amt",
+                overdeliv_tolrtd_lmt_ratio_pct: "overdeliv_tolrtd_lmt_ratio_in_pct",
+                overdlv_tolrtd_lmt_ratio_pct: "overdeliv_tolrtd_lmt_ratio_in_pct",
+                underdeliv_tolrtd_lmt_ratio_pct: "underdeliv_tolrtd_lmt_ratio_in_pct",
+                underdlv_tolrtd_lmt_ratio_pct: "underdeliv_tolrtd_lmt_ratio_in_pct",
+                underdlv_tolrtd_lmt_ratio_in_pct: "underdeliv_tolrtd_lmt_ratio_in_pct",
                 multiple_acct_assgmt_distribution: "multi_acct_assgmt_distribution"
             };
 
@@ -1004,6 +1006,7 @@ sap.ui.define([
             }
 
             if (oUpdate.entitySet === "PurchaseOrderItem") {
+                this._ensureUploadHeaderRow(oPayload, oSeen.headers, oKeys, iIndex);
                 oPayload.items.push(this._applyChangesToUploadRow(Object.assign(oBase, {
                     purchase_order_item: oKeys.PurchaseOrderItem
                 }), oUpdate.changes));
@@ -1011,6 +1014,7 @@ sap.ui.define([
             }
 
             if (oUpdate.entitySet === "PurchaseOrderScheduleLine") {
+                this._ensureUploadHeaderRow(oPayload, oSeen.headers, oKeys, iIndex);
                 this._ensureUploadItemRow(oPayload, oSeen.items, oKeys, iIndex);
                 oPayload.schedule_lines.push(this._applyChangesToUploadRow(Object.assign(oBase, {
                     purchase_order_item: oKeys.PurchaseOrderItem,
@@ -1020,6 +1024,7 @@ sap.ui.define([
             }
 
             if (oUpdate.entitySet === "PurchaseOrderAccountAssignment") {
+                this._ensureUploadHeaderRow(oPayload, oSeen.headers, oKeys, iIndex);
                 this._ensureUploadItemRow(oPayload, oSeen.items, oKeys, iIndex);
                 oPayload.account_assign.push(this._applyChangesToUploadRow(Object.assign(oBase, {
                     purchase_order_item: oKeys.PurchaseOrderItem,
@@ -1029,6 +1034,7 @@ sap.ui.define([
             }
 
             if (oUpdate.entitySet === "PurchaseOrderNote") {
+                this._ensureUploadHeaderRow(oPayload, oSeen.headers, oKeys, iIndex);
                 oPayload.po_notes.push(this._applyChangesToUploadRow(Object.assign(oBase, {
                     text_object_type: oKeys.TextObjectType || "F01",
                     language: oKeys.Language || "EN",
@@ -1039,6 +1045,8 @@ sap.ui.define([
             }
 
             if (oUpdate.entitySet === "PurchaseOrderItemNote") {
+                this._ensureUploadHeaderRow(oPayload, oSeen.headers, oKeys, iIndex);
+                this._ensureUploadItemRow(oPayload, oSeen.items, oKeys, iIndex);
                 oPayload.item_notes.push(this._applyChangesToUploadRow(Object.assign(oBase, {
                     purchase_order_item: oKeys.PurchaseOrderItem,
                     text_object_type: oKeys.TextObjectType || "F02",
@@ -1072,17 +1080,24 @@ sap.ui.define([
             }.bind(this));
 
             return UploadService.uploadPurchaseOrders(oPayload, "Bulk edit").then(function (oUploadResult) {
-                var sMessage = ((oUploadResult.results || []).find(function (oEntry) {
+                var aUploadResults = oUploadResult.results || [];
+                var oFirstError = aUploadResults.find(function (oEntry) {
                     return !oEntry.success;
-                }) || {}).message || ((oUploadResult.results || [])[0] && (oUploadResult.results || [])[0].message) || "";
+                }) || aUploadResults[0] || {};
                 var iErrorCount = oUploadResult.totalErrors || (oUploadResult.results || []).filter(function (oEntry) {
                     return !oEntry.success;
                 }).length;
                 var bSuccess = !(iErrorCount > 0);
 
                 return (aUpdates || []).map(function (oUpdate) {
+                    var sPurchaseOrder = oUpdate.purchaseOrder || (oUpdate.keys || {}).PurchaseOrder || "";
+                    var oMatchingResult = aUploadResults.find(function (oEntry) {
+                        return (oEntry.poInput || oEntry.purchaseOrderInput || "") === sPurchaseOrder;
+                    }) || oFirstError;
+                    var sMessage = oMatchingResult.userMessage || oMatchingResult.message || "";
+
                     return {
-                        purchaseOrder: oUpdate.purchaseOrder || (oUpdate.keys || {}).PurchaseOrder || "",
+                        purchaseOrder: sPurchaseOrder,
                         entitySet: oUpdate.entitySet,
                         recordLabel: Object.keys(oUpdate.keys || {}).map(function (sKey) {
                             return sKey + "=" + oUpdate.keys[sKey];
