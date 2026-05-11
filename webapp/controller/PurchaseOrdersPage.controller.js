@@ -40,10 +40,41 @@ sap.ui.define([
             this.getOwnerComponent().getRouter().getRoute("purchaseOrders").attachPatternMatched(this._onRouteMatched, this);
             this.getView().setModel(new JSONModel({
                 filters: {
-                    searchQuery: "",
-                    availableFields: this._purchaseOrderFilterFields(),
-                    selectedFieldKeys: [],
-                    activeFilters: []
+    searchQuery: "",
+    availableFields: this._purchaseOrderFilterFields(),
+    selectedFieldKeys: [
+        "PurchaseOrder",
+        "Supplier",
+        "CompanyCode",
+        "PurchasingGroup",
+        "Plant",
+        "PurchaseOrderDate",
+        "PurchasingOrganization",
+        "PurchaseOrderType",
+        "CreatedByUser"
+    ],
+    activeFilters: [
+        { key: "PurchaseOrder", property: "PurchaseOrder", label: "Purchase Order", type: "text", edmType: "Edm.String", value: "" },
+        { key: "Supplier", property: "Supplier", label: "Supplier", type: "text", edmType: "Edm.String", value: "" },
+        { key: "CompanyCode", property: "CompanyCode", label: "Company Code", type: "text", edmType: "Edm.String", value: "" },
+        { key: "PurchasingGroup", property: "PurchasingGroup", label: "Purchasing Group", type: "text", edmType: "Edm.String", value: "" },
+        { key: "Plant", property: "Plant", label: "Plant", type: "text", edmType: "Edm.String", value: "" },
+        { key: "PurchaseOrderDate", property: "PurchaseOrderDate", label: "Purchase Order Date", type: "date", edmType: "Edm.Date", value: "" },
+        { key: "PurchasingOrganization", property: "PurchasingOrganization", label: "Purchasing Organization", type: "text", edmType: "Edm.String", value: "" },
+        { key: "PurchaseOrderType", property: "PurchaseOrderType", label: "Purchase Order Type", type: "text", edmType: "Edm.String", value: "" },
+        { key: "CreatedByUser", property: "CreatedByUser", label: "Created By", type: "text", edmType: "Edm.String", value: "" }
+    ],
+    fixed: {          // ← ADD THIS BLOCK
+        editingStatus: "",
+        supplier: "",
+        purchaseOrder: "",
+        purchasingGroup: "",
+        companyCode: "",
+        status: "",
+        material: "",
+        plant: "",
+        purchaseOrderDate: ""
+    }
                 },
                 sortKey: "changedDesc",
                 bulkEdit: {
@@ -95,13 +126,19 @@ sap.ui.define([
             var oSeen = {
                 PurchaseOrder: true
             };
-            var aFields = [{
-                key: "PurchaseOrder",
-                property: "PurchaseOrder",
-                label: "Purchase Order",
-                type: "text",
-                edmType: "Edm.String"
-            }];
+           var aFields = [{
+    key: "PurchaseOrder",
+    property: "PurchaseOrder",
+    label: "Purchase Order",
+    type: "text",
+    edmType: "Edm.String"
+}, {
+    key: "Plant",
+    property: "Plant",
+    label: "Plant",
+    type: "text",
+    edmType: "Edm.String"
+}];
 
             aHeaderFields.forEach(function (oField) {
                 if (!oField || !oField.property || oSeen[oField.property]) {
@@ -384,17 +421,50 @@ sap.ui.define([
         },
 
         _bulkEditFieldsForSection: function (sSectionKey) {
-            var oSectionConfig = this._bulkEditSectionConfig(sSectionKey);
-            var oFieldOptionsByKey = this._uiModel().getProperty("/bulkEdit/fieldOptionsByKey") || {};
-            var aFields;
+    var oSectionConfig = this._bulkEditSectionConfig(sSectionKey);
+    var oFieldOptionsByKey = this._uiModel().getProperty("/bulkEdit/fieldOptionsByKey") || {};
+    var aFields;
 
-            if (!oSectionConfig) {
-                return [];
-            }
+    // Fields that are never modifiable in SAP PO
+    var oLockedHeaderFields = {
+        PurchaseOrder: true,
+        Supplier: true,
+        PurchaseOrderType: true,
+        CompanyCode: true,
+        PurchasingOrganization: true,
+        CreationDate: true,
+        CreatedByUser: true,
+        DocumentCurrency: true,
+        PurchaseOrderDate: true
+    };
 
-            aFields = (this._uiModel().getProperty("/bulkEdit/fieldCatalogByType") || {})[oSectionConfig.entityType] || [];
+    var oLockedItemFields = {
+        PurchaseOrder: true,
+        PurchaseOrderItem: true,
+        AccountAssignmentCategory: true,
+        Plant: true,
+        ItemCategory: true
+    };
 
-            return aFields.map(function (oField) {
+    if (!oSectionConfig) {
+        return [];
+    }
+
+    aFields = (this._uiModel().getProperty("/bulkEdit/fieldCatalogByType") || {})[oSectionConfig.entityType] || [];
+
+    // Filter out locked fields depending on section
+    aFields = aFields.filter(function (oField) {
+        if (sSectionKey === "header" || sSectionKey === "poNotes") {
+            return !oLockedHeaderFields[oField.property];
+        }
+        if (sSectionKey === "items" || sSectionKey === "itemNotes" ||
+            sSectionKey === "scheduleLines" || sSectionKey === "accountAssignments") {
+            return !oLockedItemFields[oField.property];
+        }
+        return true;
+    });
+
+    return aFields.map(function (oField) {
                 return Object.assign({}, oField, {
                     options: oField.type === "select" ?
                         PurchaseOrderBulkEditHelper.normalizeFieldOptions(
@@ -1534,58 +1604,78 @@ sap.ui.define([
         },
 
         _buildFilters: function () {
-            // Active filters are generated by the MultiComboBox above the table.
-            // String fields use Contains because the visible controls are typed
-            // inputs; dates, booleans, and numeric fields use exact matching.
-            var aFilters = [];
-            var sSearchQuery = String(this._uiModel().getProperty("/filters/searchQuery") || "").trim();
+    var aFilters = [];
+    var sSearchQuery = String(this._uiModel().getProperty("/filters/searchQuery") || "").trim();
+    var oFixed = this._uiModel().getProperty("/filters/fixed") || {};
 
-            if (sSearchQuery) {
-                aFilters.push(new Filter({
-                    filters: [
-                        new Filter("PurchaseOrder", FilterOperator.Contains, sSearchQuery),
-                        new Filter("Supplier", FilterOperator.Contains, sSearchQuery),
-                        new Filter("CompanyCode", FilterOperator.Contains, sSearchQuery),
-                        new Filter("PurchasingOrganization", FilterOperator.Contains, sSearchQuery),
-                        new Filter("PurchasingGroup", FilterOperator.Contains, sSearchQuery),
-                        new Filter("CreatedByUser", FilterOperator.Contains, sSearchQuery)
-                    ],
-                    and: false
-                }));
+    if (sSearchQuery) {
+        aFilters.push(new Filter({
+            filters: [
+                new Filter("PurchaseOrder", FilterOperator.Contains, sSearchQuery),
+                new Filter("Supplier", FilterOperator.Contains, sSearchQuery),
+                new Filter("CompanyCode", FilterOperator.Contains, sSearchQuery),
+                new Filter("PurchasingOrganization", FilterOperator.Contains, sSearchQuery),
+                new Filter("PurchasingGroup", FilterOperator.Contains, sSearchQuery),
+                new Filter("CreatedByUser", FilterOperator.Contains, sSearchQuery)
+            ],
+            and: false
+        }));
+    }
+
+    if (oFixed.purchaseOrder) {
+        aFilters.push(new Filter("PurchaseOrder", FilterOperator.Contains, oFixed.purchaseOrder));
+    }
+    if (oFixed.supplier) {
+        aFilters.push(new Filter("Supplier", FilterOperator.Contains, oFixed.supplier));
+    }
+    if (oFixed.companyCode) {
+        aFilters.push(new Filter("CompanyCode", FilterOperator.EQ, oFixed.companyCode));
+    }
+    if (oFixed.purchasingGroup) {
+        aFilters.push(new Filter("PurchasingGroup", FilterOperator.EQ, oFixed.purchasingGroup));
+    }
+    if (oFixed.plant) {
+        aFilters.push(new Filter("Plant", FilterOperator.EQ, oFixed.plant));
+    }
+    if (oFixed.purchaseOrderDate) {
+        var oDateFilter = this._dateTimeOffsetDayFilter("PurchaseOrderDate", oFixed.purchaseOrderDate);
+        if (oDateFilter) {
+            aFilters.push(oDateFilter);
+        }
+    }
+
+    (this._uiModel().getProperty("/filters/activeFilters") || []).forEach(function (oActiveFilter) {
+        var sValue = this._normalizedFilterValue(oActiveFilter.value);
+        var vFilterValue = this._typedFilterValue(oActiveFilter, sValue);
+        var oDateTimeFilter;
+
+        if (!oActiveFilter.property || !sValue) {
+            return;
+        }
+
+        if (vFilterValue === null) {
+            return;
+        }
+
+        if (oActiveFilter.edmType === "Edm.DateTimeOffset") {
+            oDateTimeFilter = this._dateTimeOffsetDayFilter(oActiveFilter.property, vFilterValue);
+
+            if (oDateTimeFilter) {
+                aFilters.push(oDateTimeFilter);
             }
 
-            (this._uiModel().getProperty("/filters/activeFilters") || []).forEach(function (oActiveFilter) {
-                var sValue = this._normalizedFilterValue(oActiveFilter.value);
-                var vFilterValue = this._typedFilterValue(oActiveFilter, sValue);
-                var oDateTimeFilter;
+            return;
+        }
 
-                if (!oActiveFilter.property || !sValue) {
-                    return;
-                }
+        aFilters.push(new Filter(
+            oActiveFilter.property,
+            oActiveFilter.edmType === "Edm.String" ? FilterOperator.Contains : FilterOperator.EQ,
+            vFilterValue
+        ));
+    }.bind(this));
 
-                if (vFilterValue === null) {
-                    return;
-                }
-
-                if (oActiveFilter.edmType === "Edm.DateTimeOffset") {
-                    oDateTimeFilter = this._dateTimeOffsetDayFilter(oActiveFilter.property, vFilterValue);
-
-                    if (oDateTimeFilter) {
-                        aFilters.push(oDateTimeFilter);
-                    }
-
-                    return;
-                }
-
-                aFilters.push(new Filter(
-                    oActiveFilter.property,
-                    oActiveFilter.edmType === "Edm.String" ? FilterOperator.Contains : FilterOperator.EQ,
-                    vFilterValue
-                ));
-            }.bind(this));
-
-            return aFilters;
-        },
+    return aFilters;
+},
 
         _isDateFilter: function (oActiveFilter) {
             return oActiveFilter && (oActiveFilter.edmType === "Edm.Date" || oActiveFilter.edmType === "Edm.DateTimeOffset" || oActiveFilter.type === "date");
@@ -1769,21 +1859,36 @@ sap.ui.define([
             this._applyListState();
             this._refreshBulkEditRecordOptions();
         },
+        onFixedFilterChange: function () {
+    this._applyListState();
+    this._refreshBulkEditRecordOptions();
+},
 
         onSortChange: function () {
             this._applyListState();
         },
 
-        onClearFilters: function () {
-            this._uiModel().setProperty("/filters", {
-                searchQuery: "",
-                availableFields: this._purchaseOrderFilterFields(),
-                selectedFieldKeys: [],
-                activeFilters: []
-            });
-            this._applyListState();
-            this._refreshBulkEditRecordOptions();
-        },
+       onClearFilters: function () {
+    this._uiModel().setProperty("/filters", {
+        searchQuery: "",
+        availableFields: this._purchaseOrderFilterFields(),
+        selectedFieldKeys: [],
+        activeFilters: [],
+        fixed: {
+            editingStatus: "",
+            supplier: "",
+            purchaseOrder: "",
+            purchasingGroup: "",
+            companyCode: "",
+            status: "",
+            material: "",
+            plant: "",
+            purchaseOrderDate: ""
+        }
+    });
+    this._applyListState();
+    this._refreshBulkEditRecordOptions();
+},
 
         onOpenPurchaseOrder: function (oEvent) {
             this._navigateToPurchaseOrder(oEvent.getSource().getBindingContext().getObject().PurchaseOrder);
@@ -1798,6 +1903,13 @@ sap.ui.define([
                 purchaseOrderId: sPurchaseOrder
             });
         },
+
+        onOpenAdaptFiltersDialog: function (oEvent) {
+    var oPopover = this.byId("adaptFiltersPopover");
+    oPopover.openBy(oEvent.getSource());
+},
+
+
 
         onViewPurchaseOrderDetails: function (oEvent) {
             var oContext = oEvent.getSource().getBindingContext("purchaseOrders") || oEvent.getSource().getBindingContext();

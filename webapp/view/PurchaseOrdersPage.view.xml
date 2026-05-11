@@ -322,22 +322,49 @@
                             noDataText="No update results yet."
                             class="historyTable sapUiSmallMarginTop">
                             <columns>
-                                <Column width="10rem">
-                                    <Text text="PO Number" />
-                                </Column>
-                                <Column minScreenWidth="Tablet" demandPopin="true">
-                                    <Text text="Area" />
-                                </Column>
-                                <Column minScreenWidth="Desktop" demandPopin="true">
-                                    <Text text="Details" />
-                                </Column>
-                                <Column width="8rem">
-                                    <Text text="Status" />
-                                </Column>
-                                <Column>
-                                    <Text text="Message" />
-                                </Column>
-                            </columns>
+    <Column width="10rem">
+        <Text text="PO Number" />
+    </Column>
+    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true">
+        <Text text="Type" />
+    </Column>
+    <Column width="12rem" minScreenWidth="Tablet" demandPopin="true">
+        <Text text="Supplier" />
+    </Column>
+    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true">
+        <Text text="Company" />
+    </Column>
+    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true">
+        <Text text="Purch. Org" />
+    </Column>
+    <Column width="8rem" minScreenWidth="Desktop" demandPopin="true">
+        <Text text="Purch. Group" />
+    </Column>
+    <Column width="10rem" minScreenWidth="Tablet" demandPopin="true">
+        <Text text="Created By" />
+    </Column>
+    <Column width="9rem" minScreenWidth="Tablet" demandPopin="true">
+        <Text text="PO Date" />
+    </Column>
+    <Column width="9rem" minScreenWidth="Desktop" demandPopin="true">
+        <Text text="Payment Terms" />
+    </Column>
+    <Column width="8rem" minScreenWidth="Desktop" demandPopin="true">
+        <Text text="Incoterms" />
+    </Column>
+    <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
+        <Text text="Incoterms Loc 1" />
+    </Column>
+    <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
+        <Text text="Incoterms Loc 2" />
+    </Column>
+    <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
+        <Text text="Last Updated" />
+    </Column>
+    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true">
+        <Text text="Currency" />
+    </Column>
+</columns>
                             <items>
                                 <ColumnListItem vAlign="Top">
                                     <cells>
@@ -356,83 +383,138 @@
                     </VBox>
 
                     <!-- Purchase-order filter bar. -->
-                    <VBox class="purchaseOrderFilterPanel sapUiSmallMarginBottom">
-                        <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="End" class="purchaseOrderFilterToolbar sapUiSmallMarginBottom">
-                            <VBox class="purchaseOrderSearchBox">
-                                <Label text="Search" labelFor="purchaseOrderQuickSearch" />
-                                <SearchField
-                                    id="purchaseOrderQuickSearch"
-                                    width="100%"
-                                    value="{purchaseOrders>/filters/searchQuery}"
-                                    liveChange=".onPurchaseOrderSearch"
-                                    search=".onPurchaseOrderSearch"
-                                    placeholder="PO, supplier, company, buyer" />
-                            </VBox>
-                            <VBox class="purchaseOrderFilterPicker">
-                                <Label text="Filter fields" labelFor="purchaseOrderAdaptFilters" />
-                                <MultiComboBox
-                                    id="purchaseOrderAdaptFilters"
-                                    width="100%"
-                                    selectedKeys="{purchaseOrders>/filters/selectedFieldKeys}"
-                                    selectionFinish=".onFilterFieldsSelectionChange"
-                                    placeholder="Adapt filters"
-                                    items="{purchaseOrders>/filters/availableFields}">
-                                    <items>
-                                        <core:Item key="{purchaseOrders>key}" text="{purchaseOrders>label}" />
-                                    </items>
-                                </MultiComboBox>
-                            </VBox>
-                            <VBox class="purchaseOrderSortBox">
-                                <Label text="Sort" labelFor="purchaseOrderSortSelect" />
-                                <Select
-                                    id="purchaseOrderSortSelect"
-                                    width="100%"
-                                    selectedKey="{purchaseOrders>/sortKey}"
-                                    change=".onSortChange">
-                                    <items>
-                                        <core:Item key="changedDesc" text="Latest updated first" />
-                                        <core:Item key="createdDesc" text="Latest created first" />
-                                        <core:Item key="poDesc" text="Highest PO first" />
-                                        <core:Item key="poAsc" text="Lowest PO first" />
-                                    </items>
-                                </Select>
-                            </VBox>
-                            <HBox wrap="Wrap" class="historyStatusRow">
-                                <Button
-                                    text="Clear"
-                                    type="Transparent"
-                                    press=".onClearFilters"
-                                    enabled="{= (${purchaseOrders>/filters/selectedFieldKeys}.length > 0 || !!${purchaseOrders>/filters/searchQuery}) &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
-                            </HBox>
-                        </HBox>
+                    <!-- Purchase-order filter bar. -->
+<VBox class="purchaseOrderFilterPanel sapUiSmallMarginBottom">
 
-                        <HBox
-                            wrap="Wrap"
-                            alignItems="End"
-                            class="purchaseOrderFilterChips"
-                            visible="{= ${purchaseOrders>/filters/activeFilters}.length > 0 }"
-                            items="{purchaseOrders>/filters/activeFilters}">
-                            <items>
-                                <VBox width="14rem">
-                                    <Label text="{purchaseOrders>label}" />
-                                    <Input
-                                        width="100%"
-                                        value="{purchaseOrders>value}"
-                                        liveChange=".onTableFilterValueChange"
-                                        change=".onTableFilterValueChange"
-                                        visible="{= ${purchaseOrders>edmType} !== 'Edm.Date' &amp;&amp; ${purchaseOrders>edmType} !== 'Edm.DateTimeOffset' &amp;&amp; ${purchaseOrders>type} !== 'date' }" />
-                                    <DatePicker
-                                        width="100%"
-                                        value="{purchaseOrders>value}"
-                                        change=".onTableFilterValueChange"
-                                        valueFormat="yyyy-MM-dd"
-                                        displayFormat="yyyy-MM-dd"
-                                        placeholder="Select date"
-                                        visible="{= ${purchaseOrders>edmType} === 'Edm.Date' || ${purchaseOrders>edmType} === 'Edm.DateTimeOffset' || ${purchaseOrders>type} === 'date' }" />
-                                </VBox>
-                            </items>
-                        </HBox>
-                    </VBox>
+    <!-- Row 1: Search + Editing Status + Supplier + Purchase Order + Purchasing Group + Company Code -->
+    <HBox wrap="NoWrap" justifyContent="Start" alignItems="End"
+          class="purchaseOrderFilterToolbar sapUiSmallMarginBottom">
+
+
+    </HBox>
+
+    <!-- Row 2: Status + Material + Plant + PO Date + Sort + Clear -->
+    <HBox wrap="NoWrap" justifyContent="Start" alignItems="End"
+      class="purchaseOrderFilterToolbar sapUiSmallMarginBottom">
+
+    <VBox class="sapUiSmallMarginEnd" width="18rem">
+        <Label text="Search" labelFor="purchaseOrderQuickSearch" />
+        <SearchField
+            id="purchaseOrderQuickSearch"
+            width="100%"
+            value="{purchaseOrders>/filters/searchQuery}"
+            liveChange=".onPurchaseOrderSearch"
+            search=".onPurchaseOrderSearch"
+            placeholder="PO, supplier, company, buyer" />
+    </VBox>
+
+    <VBox class="sapUiSmallMarginEnd" width="10rem">
+        <Label text="Editing Status" />
+        <Select
+            width="100%"
+            selectedKey="{purchaseOrders>/filters/fixed/editingStatus}"
+            change=".onFixedFilterChange">
+            <items>
+                <core:Item key="" text="All" />
+                <core:Item key="A" text="Own Draft" />
+                <core:Item key="X" text="Locked by Another User" />
+                <core:Item key="N" text="Unsaved Changes by Another User" />
+                <core:Item key="U" text="Unchanged" />
+            </items>
+        </Select>
+    </VBox>
+
+<VBox class="sapUiSmallMarginEnd" width="12rem">
+    <Label text="Filter fields" labelFor="purchaseOrderAdaptFilters" />
+    <MultiComboBox
+        id="purchaseOrderAdaptFilters"
+        width="100%"
+        selectedKeys="{purchaseOrders>/filters/selectedFieldKeys}"
+        selectionFinish=".onFilterFieldsSelectionChange"
+        placeholder="Adapt filters"
+        items="{purchaseOrders>/filters/availableFields}">
+        <items>
+            <core:Item key="{purchaseOrders>key}" text="{purchaseOrders>label}" />
+        </items>
+    </MultiComboBox>
+</VBox>
+        <VBox class="sapUiSmallMarginEnd" width="9rem">
+            <Label text="Status" />
+            <Select
+                width="100%"
+                selectedKey="{purchaseOrders>/filters/fixed/status}"
+                change=".onFixedFilterChange">
+                <items>
+                    <core:Item key="" text="" />
+                    <core:Item key="D" text="Deleted" />
+                    <core:Item key="D" text="Draft" />
+                    <core:Item key="F" text="Follow-On Documents" />
+                    <core:Item key="I" text="In Approval" />
+                    <core:Item key="N" text="Not Yet Sent" />
+                    <core:Item key="O" text="Output Error" />
+                    <core:Item key="R" text="Rejected" />
+                    <core:Item key="S" text="Sent" />
+
+                </items>
+            </Select>
+        </VBox>
+
+
+        <VBox class="sapUiSmallMarginEnd" width="13rem">
+            <Label text="Sort" labelFor="purchaseOrderSortSelect" />
+            <Select
+                id="purchaseOrderSortSelect"
+                width="100%"
+                selectedKey="{purchaseOrders>/sortKey}"
+                change=".onSortChange">
+                <items>
+                    <core:Item key="changedDesc" text="Latest updated first" />
+                    <core:Item key="createdDesc" text="Latest created first" />
+                    <core:Item key="poDesc" text="Highest PO first" />
+                    <core:Item key="poAsc" text="Lowest PO first" />
+                </items>
+            </Select>
+        </VBox>
+
+       <VBox justifyContent="End">
+            <Label text="&#160;" />
+            <Button
+                text="Clear"
+                type="Transparent"
+                press=".onClearFilters"
+                enabled="{= !${purchaseOrders>/bulkEdit/saving} }" />
+        </VBox>
+
+    </HBox>
+
+    <HBox
+    wrap="Wrap"
+    alignItems="Start"
+    class="purchaseOrderFilterChips sapUiSmallMarginTop"
+    visible="{= ${purchaseOrders>/filters/activeFilters}.length > 0 }"
+    items="{purchaseOrders>/filters/activeFilters}">
+    <items>
+        <VBox width="18rem" class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
+                <Label text="{purchaseOrders>label}" />
+                <Input
+                    width="100%"
+                    value="{purchaseOrders>value}"
+                    liveChange=".onTableFilterValueChange"
+                    change=".onTableFilterValueChange"
+                    visible="{= ${purchaseOrders>edmType} !== 'Edm.Date' &amp;&amp; ${purchaseOrders>edmType} !== 'Edm.DateTimeOffset' &amp;&amp; ${purchaseOrders>type} !== 'date' }" />
+                <DatePicker
+                    width="100%"
+                    value="{purchaseOrders>value}"
+                    change=".onTableFilterValueChange"
+                    valueFormat="yyyy-MM-dd"
+                    displayFormat="yyyy-MM-dd"
+                    placeholder="Select date"
+                    visible="{= ${purchaseOrders>edmType} === 'Edm.Date' || ${purchaseOrders>edmType} === 'Edm.DateTimeOffset' || ${purchaseOrders>type} === 'date' }" />
+            </VBox>
+        </items>
+    </HBox>
+
+</VBox>
 
                     <!-- Purchase order list: switches from navigation-only rows to MultiSelect rows when Bulk Edit is enabled. -->
                     <Table
