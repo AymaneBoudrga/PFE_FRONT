@@ -18,6 +18,14 @@ sap.ui.define([
             return this.getOwnerComponent().getModel("history");
         },
 
+        _text: function (sKey, aArgs) {
+            return this.getOwnerComponent().getText(sKey, aArgs);
+        },
+
+        formatFieldChangesCaptured: function (iCount) {
+            return this._text("historyFieldChangesCaptured", [iCount || 0]);
+        },
+
         _releaseFocusBeforeNavigation: function () {
             var oActiveElement = document.activeElement;
             var oViewDomRef = this.getView() && this.getView().getDomRef();
@@ -50,15 +58,11 @@ sap.ui.define([
                     oSourceSession.changeEntries.length) {
                     oSelectedSession.changeEntries = oSourceSession.changeEntries;
                     oSelectedSession.changeCount = oSourceSession.changeEntries.length;
-                    oSelectedSession.changeSummary = oSourceSession.changeEntries.length + " field changes captured";
+                    oSelectedSession.changeSummary = this._text("historyFieldChangesCaptured", [oSourceSession.changeEntries.length]);
                 }
             }
 
             this._model().setProperty("/selectedSession", oSelectedSession);
-        },
-
-        onToggleTheme: function () {
-            this.getOwnerComponent().toggleThemeMode();
         },
 
         onShowPurchaseOrders: function () {

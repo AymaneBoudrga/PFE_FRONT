@@ -29,6 +29,7 @@ sap.ui.define([
             // summaries; this method only maps those summaries into the shared
             // history model used by the list and detail routes.
             var oModel = this._model();
+            var that = this;
 
             oModel.setData({
                 rawSessions: [],
@@ -37,8 +38,8 @@ sap.ui.define([
                 isLoading: true,
                 successCount: 0,
                 failureCount: 0,
-                successText: "0 successful",
-                failureText: "0 failed",
+                successText: this.getOwnerComponent().getText("historySuccessCount", [0]),
+                failureText: this.getOwnerComponent().getText("historyFailureCount", [0]),
                 messageVisible: false,
                 messageType: "Information",
                 messageText: ""
@@ -50,16 +51,16 @@ sap.ui.define([
                     oModel.setProperty("/sessions", oResult.sessions);
                     oModel.setProperty("/successCount", oResult.successCount);
                     oModel.setProperty("/failureCount", oResult.failureCount);
-                    oModel.setProperty("/successText", oResult.successCount + " successful");
-                    oModel.setProperty("/failureText", oResult.failureCount + " failed");
+                    oModel.setProperty("/successText", that.getOwnerComponent().getText("historySuccessCount", [oResult.successCount]));
+                    oModel.setProperty("/failureText", that.getOwnerComponent().getText("historyFailureCount", [oResult.failureCount]));
                     oModel.setProperty("/messageVisible", !oResult.sessions.length);
                     oModel.setProperty("/messageType", "Information");
-                    oModel.setProperty("/messageText", "No change history is available yet. Upload a file or save a bulk modification to see results here.");
+                    oModel.setProperty("/messageText", that.getOwnerComponent().getText("historyNoChangeHistory"));
                 })
                 .catch(function (oError) {
                     oModel.setProperty("/messageVisible", true);
                     oModel.setProperty("/messageType", "Error");
-                    oModel.setProperty("/messageText", oError.message || "Could not load change history.");
+                    oModel.setProperty("/messageText", oError.message || that.getOwnerComponent().getText("historyLoadError"));
                 })
                 .finally(function () {
                     oModel.setProperty("/isLoading", false);
@@ -102,10 +103,6 @@ sap.ui.define([
             this.getOwnerComponent().getRouter().navTo("historyDetail", {
                 sessionKey: oSession.sessionKey
             });
-        },
-
-        onToggleTheme: function () {
-            this.getOwnerComponent().toggleThemeMode();
         },
 
         onShowPurchaseOrders: function () {

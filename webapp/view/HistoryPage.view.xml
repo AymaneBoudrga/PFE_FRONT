@@ -11,15 +11,10 @@
             <Bar>
                 <contentLeft>
                     <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" />
-                    <Title text="Change History" />
+                    <Title text="{i18n>historyTitle}" />
                 </contentLeft>
                 <contentRight>
-                    <Button
-                        text="{ui>/themeButtonText}"
-                        type="Transparent"
-                        tooltip="{ui>/themeButtonTooltip}"
-                        press=".onToggleTheme" />
-                    <Button text="Purchase Orders" type="Transparent" press=".onShowPurchaseOrders" />
+                    <Button text="{i18n>navPurchaseOrders}" type="Transparent" press=".onShowPurchaseOrders" />
                 </contentRight>
             </Bar>
         </customHeader>
@@ -32,8 +27,8 @@
                     alignItems="Center"
                     class="historyHeaderRow sapUiSmallMarginBottom">
                     <VBox class="historyIntroBlock">
-                        <Title text="Recent changes" level="H2" />
-                        <Text text="Open a session to review uploads and bulk modifications with old and new values." class="uploadPageSub" />
+                        <Title text="{i18n>historyRecentChanges}" level="H2" />
+                        <Text text="{i18n>historySubtitle}" class="uploadPageSub" />
                     </VBox>
                     <HBox wrap="Wrap" class="historyStatusRow">
                         <ObjectStatus text="{history>/successText}" state="Success" icon="sap-icon://accept" class="sapUiTinyMarginEnd" />
@@ -52,7 +47,7 @@
                 <SearchField
                     width="100%"
                     liveChange=".onSearch"
-                    placeholder="Search by user, file, PO, action, or message"
+                    placeholder="{i18n>historySearchPlaceholder}"
                     class="sapUiSmallMarginBottom" />
 
                 <Table
@@ -61,44 +56,44 @@
                     growingScrollToLoad="false"
                     growingThreshold="25"
                     items="{history>/sessions}"
-                    noDataText="{= ${history>/isLoading} ? 'Loading upload history...' : 'No upload history found yet.' }"
+                    noDataText="{= ${history>/isLoading} ? ${i18n>historyLoading} : ${i18n>historyNoData} }"
                     class="historyTable">
                     <columns>
                         <Column width="11rem">
-                            <Text text="Timestamp" />
+                            <Text text="{i18n>colTimestamp}" />
                         </Column>
                         <Column minScreenWidth="Tablet" demandPopin="true">
-                            <Text text="User" />
+                            <Text text="{i18n>colUser}" />
                         </Column>
                         <Column minScreenWidth="Tablet" demandPopin="true">
-                            <Text text="Source" />
+                            <Text text="{i18n>colSource}" />
                         </Column>
                         <Column width="7rem" hAlign="Center" minScreenWidth="Tablet" demandPopin="true">
-                            <Text text="Processed" />
+                            <Text text="{i18n>colProcessed}" />
                         </Column>
                         <Column width="6rem" hAlign="Center" minScreenWidth="Desktop" demandPopin="true">
-                            <Text text="Success" />
+                            <Text text="{i18n>colSuccess}" />
                         </Column>
                         <Column width="6rem" hAlign="Center" minScreenWidth="Desktop" demandPopin="true">
-                            <Text text="Errors" />
+                            <Text text="{i18n>colErrors}" />
                         </Column>
                         <Column minScreenWidth="Desktop" demandPopin="true">
-                            <Text text="Input PO" />
+                            <Text text="{i18n>colInputPo}" />
                         </Column>
                         <Column minScreenWidth="Desktop" demandPopin="true">
-                            <Text text="Result PO" />
+                            <Text text="{i18n>colResultPo}" />
                         </Column>
                         <Column minScreenWidth="Tablet" demandPopin="true">
-                            <Text text="Action" />
+                            <Text text="{i18n>colAction}" />
                         </Column>
                         <Column width="8rem">
-                            <Text text="Status" />
+                            <Text text="{i18n>colStatus}" />
                         </Column>
                         <Column minScreenWidth="Desktop" demandPopin="true">
-                            <Text text="Changes" />
+                            <Text text="{i18n>colChanges}" />
                         </Column>
                         <Column minScreenWidth="Tablet" demandPopin="true">
-                            <Text text="Message" />
+                            <Text text="{i18n>colMessage}" />
                         </Column>
                     </columns>
                     <items>

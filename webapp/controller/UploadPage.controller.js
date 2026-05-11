@@ -44,6 +44,10 @@ sap.ui.define([
             this._model().setProperty(sPath, vValue);
         },
 
+        _text: function (sKey, aArgs) {
+            return this.getOwnerComponent().getText(sKey, aArgs);
+        },
+
         _resetUploadState: function () {
             // Clear both UI model state and private parse cache. A timeout
             // re-attaches DOM drop events after the view rerenders.
@@ -80,7 +84,7 @@ sap.ui.define([
                 itemOptions: [],
                 value: "",
                 valueInputType: "Text",
-                valuePlaceholder: "Enter value",
+                valuePlaceholder: this._text("bulkEditEnterOrSelect"),
                 valueState: "None",
                 valueStateText: ""
             };
@@ -91,7 +95,7 @@ sap.ui.define([
                 return oField && oField.odataName;
             }).length;
 
-            this._set("/customFieldCountText", iCount ? iCount + " custom field" + (iCount === 1 ? "" : "s") + " included." : "No custom fields.");
+            this._set("/customFieldCountText", iCount ? this._text("customFieldsIncluded", [iCount]) : this._text("customFieldsNone"));
         },
 
         _normalizeAvailableCustomFields: function (aFields) {
@@ -128,8 +132,8 @@ sap.ui.define([
                     that._set("/availableCustomFields", that._normalizeAvailableCustomFields(aFields));
                 })
                 .catch(function () {
-                    that._set("/customFieldsError", "Custom fields could not be loaded.");
-                    that._setStatus("Warning", "Custom fields could not be loaded.", true);
+                    that._set("/customFieldsError", that._text("customFieldsLoadError"));
+                    that._setStatus("Warning", that._text("customFieldsLoadError"), true);
                 })
                 .finally(function () {
                     that._set("/customFieldsLoading", false);
@@ -252,7 +256,7 @@ sap.ui.define([
                     maxLength: "",
                     value: "",
                     valueInputType: "Text",
-                    valuePlaceholder: "Enter value",
+                    valuePlaceholder: this._text("bulkEditEnterOrSelect"),
                     valueState: "None",
                     valueStateText: "",
                     targetLabel: ""
@@ -489,33 +493,57 @@ sap.ui.define([
             var aParts = [];
 
             if (sSheet) {
-                aParts.push("Sheet: " + sSheet);
+                aParts.push(this._text("uploadSourceSheet", [sSheet]));
             }
 
             if (sLine) {
-                aParts.push("Line: " + sLine);
+                aParts.push(this._text("uploadSourceLine", [sLine]));
             }
 
             if (sItem) {
-                aParts.push("Item: " + sItem);
+                aParts.push(this._text("uploadSourceItem", [sItem]));
             }
 
-            return aParts.length ? aParts.join(" · ") : "Location not available";
+            return aParts.length ? aParts.join(" · ") : this._text("uploadSourceLocationUnavailable");
         },
 
         formatResultStateText: function (bSuccess) {
-            return bSuccess ? "Success" : "Needs Review";
+            return this._text(bSuccess ? "uploadResultStateSuccess" : "uploadResultStateNeedsReview");
         },
 
         formatResultState: function (bSuccess) {
             return bSuccess ? "Success" : "Error";
         },
 
+        formatUploadProcessedText: function (iCount) {
+            return this._text("uploadProcessed", [iCount || 0]);
+        },
+
+        formatUploadSucceededText: function (iCount) {
+            return this._text("uploadSucceeded", [iCount || 0]);
+        },
+
+        formatUploadFailedText: function (iCount) {
+            return this._text("uploadFailed", [iCount || 0]);
+        },
+
+        formatUploadBlockingIssuesText: function (iCount) {
+            return this._text("uploadBlockingIssues", [iCount || 0]);
+        },
+
+        formatUploadWarningsText: function (iCount) {
+            return this._text("uploadWarnings", [iCount || 0]);
+        },
+
+        formatValidationIssueLocation: function (sFlowType, sGroupKey) {
+            return [sFlowType, sGroupKey ? this._text("uploadSourceGroup", [sGroupKey]) : ""].filter(Boolean).join(" · ");
+        },
+
         _getBusyDialog: function () {
             if (!this._busyDialog) {
                 this._busyDialog = new BusyDialog({
-                    title: "Processing Purchase Orders",
-                    text: "Checking your file and processing your purchase orders. Please wait..."
+                    title: this._text("uploadProcessingTitle"),
+                    text: this._text("uploadProcessingText")
                 });
                 this.getView().addDependent(this._busyDialog);
             }
@@ -526,10 +554,10 @@ sap.ui.define([
         _startProcessingDialogMessages: function () {
             var that = this;
             var aMessages = [
-                "Checking your file and processing your purchase orders. Please wait...",
-                "Reviewing rows, IDs, and update groups before sending the flat payload...",
-                "Sending headers, items, schedule lines, notes, and assignments to SAP...",
-                "Wrapping up the backend response and preparing inline results..."
+                this._text("uploadProcessingText"),
+                this._text("uploadProcessingReviewing"),
+                this._text("uploadProcessingSending"),
+                this._text("uploadProcessingWrappingUp")
             ];
             var iIndex = 0;
 
@@ -648,19 +676,19 @@ sap.ui.define([
                     } else if (oResult.validation && oResult.validation.errorCount > 0) {
                         that._setStatus(
                             "Warning",
-                            "Preview has issues. " + oResult.validation.summaryText,
+                            that._text("uploadPreviewHasIssues", [oResult.validation.summaryText]),
                             true
                         );
                     } else if (oResult.validation && oResult.validation.warningCount > 0) {
                         that._setStatus(
                             "Warning",
-                            "Preview has warnings. " + oResult.validation.summaryText,
+                            that._text("uploadPreviewHasWarnings", [oResult.validation.summaryText]),
                             true
                         );
                     } else {
                         that._setStatus(
                             "Success",
-                            "Preview ready.",
+                            that._text("uploadPreviewReady"),
                             true
                         );
                     }
@@ -683,7 +711,7 @@ sap.ui.define([
                     that._set("/customFieldTargetOptions", []);
                     that._set("/customFieldPanelVisible", true);
                     that._set("/fileMetaText", that._formatFileSize(oFile.size) + " · preview not available");
-                    that._setStatus("Error", that._friendlyUploadMessage(oError.message, "We could not read this file. Please check the file and try again."), true);
+                    that._setStatus("Error", that._friendlyUploadMessage(oError.message, that._text("uploadReadFileError")), true);
                 })
                 .finally(function () {
                     that._set("/isParsing", false);
@@ -737,12 +765,16 @@ sap.ui.define([
             this._set("/totalSuccess", oResult.totalSuccess || aSuccess.length);
             this._set("/totalErrors", oResult.totalErrors || aFailed.length);
             this._set("/contentState", "results");
-            this._set("/fileMetaText", (oResult.totalProcessed || aAll.length) + " rows processed · " + (oResult.totalSuccess || aSuccess.length) + " succeeded · " + (oResult.totalErrors || aFailed.length) + " failed");
+            this._set("/fileMetaText", [
+                this._text("uploadProcessed", [oResult.totalProcessed || aAll.length]),
+                this._text("uploadSucceeded", [oResult.totalSuccess || aSuccess.length]),
+                this._text("uploadFailed", [oResult.totalErrors || aFailed.length])
+            ].join(" · "));
 
             if (aFailed.length) {
-                this._setStatus("Warning", "Import finished with some rows needing attention. Review the messages below.", true);
+                this._setStatus("Warning", this._text("uploadImportPartial"), true);
             } else {
-                this._setStatus("Success", "Import finished successfully. All processed rows were accepted.", true);
+                this._setStatus("Success", this._text("uploadImportSuccess"), true);
             }
         },
 
@@ -795,10 +827,6 @@ sap.ui.define([
 
         onBrowseFile: function () {
             this._openFilePicker();
-        },
-
-        onToggleTheme: function () {
-            this.getOwnerComponent().toggleThemeMode();
         },
 
         onShowPurchaseOrders: function () {
@@ -1120,31 +1148,31 @@ sap.ui.define([
                 var aFieldErrors = [];
 
                 if (!oField.entity) {
-                    aFieldErrors.push("Entity is required for every custom field.");
+                    aFieldErrors.push(this._text("uploadCustomFieldEntityRequired"));
                 }
                 if (!oField.id && !oField.purchaseOrder) {
-                    aFieldErrors.push("Target is required for every custom field.");
+                    aFieldErrors.push(this._text("uploadCustomFieldTargetRequired"));
                 }
                 if (!oField.odataName) {
-                    aFieldErrors.push("Custom field is required for every custom field row.");
+                    aFieldErrors.push(this._text("uploadCustomFieldRequired"));
                 }
                 if (!oField.valueType) {
-                    aFieldErrors.push("Value type is required for every custom field.");
+                    aFieldErrors.push(this._text("uploadValueTypeRequired"));
                 }
                 if (oField.entity === "ITEM" && !oField.purchaseOrderItem) {
-                    aFieldErrors.push("Item is required for item custom fields.");
+                    aFieldErrors.push(this._text("uploadCustomFieldItemRequired"));
                 }
                 if (!sValue && !(oMetadata && oMetadata.nullable)) {
-                    aFieldErrors.push("Value is required for non-nullable custom fields.");
+                    aFieldErrors.push(this._text("uploadNonNullableValueRequired"));
                 }
                 if (oField.valueType === "NUMBER" && sValue && isNaN(Number(sValue))) {
-                    aFieldErrors.push("Number custom fields must use a numeric value.");
+                    aFieldErrors.push(this._text("uploadCustomFieldNumberRequired"));
                 }
                 if (oField.valueType === "BOOLEAN" && sValue && ["true", "false"].indexOf(sValue) === -1) {
-                    aFieldErrors.push("Boolean custom fields must use true or false.");
+                    aFieldErrors.push(this._text("uploadCustomFieldBooleanRequired"));
                 }
                 if (oField.valueType === "STRING" && oMetadata && oMetadata.maxLength && sValue.length > Number(oMetadata.maxLength)) {
-                    aFieldErrors.push("Value for " + oField.odataName + " must be " + oMetadata.maxLength + " characters or fewer.");
+                    aFieldErrors.push(this._text("uploadMaxLengthError", [oField.odataName, oMetadata.maxLength]));
                 }
 
                 sDuplicateKey = [
@@ -1156,7 +1184,7 @@ sap.ui.define([
                 ].join("::");
 
                 if (oField.odataName && oSeen[sDuplicateKey]) {
-                    aFieldErrors.push("Duplicate custom field selected for the same target: " + oField.odataName + ".");
+                    aFieldErrors.push(this._text("uploadCustomFieldDuplicate", [oField.odataName]));
                 }
                 oSeen[sDuplicateKey] = true;
 
@@ -1202,7 +1230,7 @@ sap.ui.define([
             var oPayload;
 
             if (!this._selectedFile || !this._parsedPayload) {
-                this._setStatus("Warning", "Select a valid file before importing.", true);
+                this._setStatus("Warning", this._text("uploadSelectValidFile"), true);
                 return;
             }
 
@@ -1220,10 +1248,10 @@ sap.ui.define([
                     .then(function (oResult) {
                         that._showResults(oResult);
                         UploadService.appendUploadHistory(oResult, that._selectedFile.name);
-                        MessageToast.show("Import completed.");
+                        MessageToast.show(that._text("uploadImportCompleted"));
                     })
                     .catch(function (oError) {
-                        that._setStatus("Error", that._friendlyUploadMessage(oError.message, "Import could not be completed right now. Please try again."), true);
+                        that._setStatus("Error", that._friendlyUploadMessage(oError.message, that._text("uploadImportError")), true);
                     })
                     .finally(function () {
                         that._set("/isUploading", false);
@@ -1233,30 +1261,32 @@ sap.ui.define([
             };
 
             this._set("/isUploading", true);
-            this._setStatus("Information", "Importing purchase orders. This may take a moment.", true);
+            this._setStatus("Information", this._text("uploadImporting"), true);
             this._getBusyDialog().open();
             this._startProcessingDialogMessages();
             setTimeout(fnRunUpload, 0);
         },
 
         onDownloadTemplate: function () {
-            this._setStatus("Information", "Loading SAP custom fields...", true);
-            UploadService.downloadTemplate()
+            var sLanguage = sap.ui.getCore().getConfiguration().getLanguage();
+
+            this._setStatus("Information", this._text("uploadLoadingCustomFields"), true);
+            UploadService.downloadTemplate(sLanguage)
                 .then(function (oResult) {
                     var iCount = oResult && (oResult.availableCustomFieldCount || oResult.customFieldCount || 0);
 
                     if (oResult && oResult.warning) {
                         this._setStatus("Warning", oResult.warning, true);
                     } else if (iCount > 0) {
-                        this._setStatus("Success", "Template includes " + iCount + " SAP custom field" + (iCount === 1 ? "" : "s") + ".", true);
+                        this._setStatus("Success", this._text("uploadTemplateIncludesCustomFields", [iCount]), true);
                     } else {
-                        this._setStatus("Information", "No SAP custom fields available. Standard template downloaded.", true);
+                        this._setStatus("Information", this._text("uploadNoCustomFieldsAvailable"), true);
                     }
-                    MessageToast.show("Template download started.");
+                    MessageToast.show(this._text("uploadTemplateDownloadStarted"));
                 }.bind(this))
                 .catch(function () {
                     this._setStatus("Warning", "Could not load SAP custom fields. Standard template/upload is still available.", true);
-                    MessageToast.show("Template download started.");
+                    MessageToast.show(this._text("uploadTemplateDownloadStarted"));
                 }.bind(this));
         },
 
@@ -1268,7 +1298,7 @@ sap.ui.define([
             var oRow = oEvent.getSource().getBindingContext("upload").getObject();
 
             if (!oRow || !oRow.poNumber) {
-                MessageToast.show("No purchase order number is available for this row yet.");
+                MessageToast.show(this._text("uploadNoPoForRow"));
                 return;
             }
 
@@ -1279,7 +1309,7 @@ sap.ui.define([
 
         onCancelUpload: function () {
             this._resetUploadState();
-            MessageToast.show("Selection cleared.");
+            MessageToast.show(this._text("uploadSelectionCleared"));
         },
 
         onExportFailedRows: function () {
@@ -1302,7 +1332,7 @@ sap.ui.define([
                         MessageToast.show("Failed rows template download started.");
                     })
                     .catch(function () {
-                        this._setStatus("Warning", "Could not create the failed rows template. Downloading failed row details instead.", true);
+                        this._setStatus("Warning", this._text("uploadFailedRowsTemplateError"), true);
                         this._downloadFailedRowsCsv(aFailed);
                     }.bind(this));
                 return;
