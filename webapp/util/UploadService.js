@@ -3067,6 +3067,7 @@ sap.ui.define([
                     return;
                 }
 
+                vValue = _templateExportCellValue(vValue);
                 sAddress = XLSX.utils.encode_cell({
                     r: iRow,
                     c: oColumn.column
@@ -3083,6 +3084,22 @@ sap.ui.define([
 
         oRange.e.r = Math.max(6, 6 + (aRows || []).length);
         oSheet["!ref"] = XLSX.utils.encode_range(oRange);
+    }
+
+    function _templateExportCellValue(vValue) {
+        if (vValue instanceof Date && !Number.isNaN(vValue.getTime())) {
+            return vValue.toISOString().slice(0, 10);
+        }
+
+        if (typeof vValue === "boolean") {
+            return vValue ? "TRUE" : "FALSE";
+        }
+
+        if (typeof vValue === "string" && /^\d{4}-\d{2}-\d{2}T/.test(vValue)) {
+            return vValue.slice(0, 10);
+        }
+
+        return vValue;
     }
 
     function _templateExportRowEntity(sSheetKey) {
@@ -3199,6 +3216,135 @@ sap.ui.define([
         };
     }
 
+    function _worksheetCellByRowAndColumn(oXml, iRowNumber, iColumnIndex) {
+        var oRow = Array.prototype.find.call(oXml.getElementsByTagNameNS("*", "row"), function (oCandidate) {
+            return Number(oCandidate.getAttribute("r")) === iRowNumber;
+        });
+
+        return oRow && _rowCellByColumnIndex(oRow, iColumnIndex);
+    }
+
+    function _removeWorksheetRowsFrom(oXml, iFirstRowNumber) {
+        var oSheetData = oXml.getElementsByTagNameNS("*", "sheetData")[0];
+
+        if (!oSheetData) {
+            return;
+        }
+
+        Array.prototype.slice.call(oSheetData.getElementsByTagNameNS("*", "row")).forEach(function (oRow) {
+            if ((Number(oRow.getAttribute("r")) || 0) >= iFirstRowNumber) {
+                oSheetData.removeChild(oRow);
+            }
+        });
+    }
+
+    function _templateWorksheetColumns(oXml, aSharedStrings) {
+        var oApiHeaderRow = _ensureWorksheetRow(oXml, 4);
+        var oLabelHeaderRow = _ensureWorksheetRow(oXml, 5);
+        var oDataStyleRow = _ensureWorksheetRow(oXml, 8);
+        var iMaxColumnIndex = Math.max(
+            _worksheetMaxColumnIndex(oXml),
+            _rowMaxColumnIndex(oApiHeaderRow),
+            _rowMaxColumnIndex(oLabelHeaderRow)
+        );
+        var aColumns = [];
+        var iColumnIndex;
+        var oStyleCell;
+
+        _ensureStyledRowThroughColumn(oXml, oDataStyleRow, 8, iMaxColumnIndex);
+
+        for (iColumnIndex = 0; iColumnIndex <= iMaxColumnIndex; iColumnIndex++) {
+            oStyleCell = _worksheetCellByRowAndColumn(oXml, 8, iColumnIndex) ||
+                _worksheetCellByRowAndColumn(oXml, 7, iColumnIndex);
+            aColumns.push({
+                column: iColumnIndex,
+                apiHeader: _cellText(_rowCellByColumnIndex(oApiHeaderRow, iColumnIndex), aSharedStrings),
+                labelHeader: _cellText(_rowCellByColumnIndex(oLabelHeaderRow, iColumnIndex), aSharedStrings),
+                style: oStyleCell && oStyleCell.getAttribute("s") || ""
+            });
+        }
+
+        return aColumns;
+    }
+
+    function _appendBlankCell(oXml, oRow, iColumnIndex, iRowNumber, sStyle) {
+        var sCellRef = _columnIndexToName(iColumnIndex) + iRowNumber;
+        var sStyleAttribute = sStyle ? ' s="' + _escapeXml(sStyle) + '"' : "";
+        var oCellXml = _parseXml(
+            '<c xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" r="' + sCellRef + '"' +
+            sStyleAttribute + ' />'
+        );
+
+        oRow.appendChild(oXml.importNode(oCellXml.documentElement, true));
+    }
+
+    function _writePayloadRowsToTemplateWorksheetXml(sSheetXml, aRows, aSharedStrings) {
+        var oXml = _parseXml(sSheetXml);
+        var oSheetData = oXml.getElementsByTagNameNS("*", "sheetData")[0];
+        var aColumns;
+
+        if (!oSheetData) {
+            return sSheetXml;
+        }
+
+        aColumns = _templateWorksheetColumns(oXml, aSharedStrings);
+        _removeWorksheetRowsFrom(oXml, 8);
+
+        (aRows || []).forEach(function (oPayloadRow, iIndex) {
+            var iRowNumber = 8 + iIndex;
+            var oRow = oXml.createElementNS(oSheetData.namespaceURI, "row");
+
+            oRow.setAttribute("r", String(iRowNumber));
+            aColumns.forEach(function (oColumn) {
+                var vValue = _templateExportCellValue(_payloadValueForTemplateHeader(oPayloadRow, oColumn.apiHeader, oColumn.labelHeader));
+
+                if (vValue === undefined || vValue === null || vValue === "") {
+                    _appendBlankCell(oXml, oRow, oColumn.column, iRowNumber, oColumn.style);
+                    return;
+                }
+
+                _appendInlineStringCell(oXml, oRow, oColumn.column, iRowNumber, _toTrimmedString(vValue), oColumn.style);
+            });
+            oSheetData.appendChild(oRow);
+        });
+
+        _setWorksheetDimensionBounds(oXml, aColumns.length - 1, 7 + (aRows || []).length);
+        return _serializeXml(oXml);
+    }
+
+    function _downloadPayloadRowsFromTemplateZip(JSZip, oBuffer, oPayload, sFileName) {
+        return JSZip.loadAsync(oBuffer).then(function (oZip) {
+            return Promise.all([
+                oZip.file("xl/workbook.xml").async("string"),
+                oZip.file("xl/_rels/workbook.xml.rels").async("string"),
+                oZip.file("xl/sharedStrings.xml") ? oZip.file("xl/sharedStrings.xml").async("string") : Promise.resolve("")
+            ]).then(function (aXmlParts) {
+                var oSheetPathsByName = _worksheetPathsBySheetName(aXmlParts[0], aXmlParts[1]);
+                var aSharedStrings = _sharedStringsFromXml(aXmlParts[2]);
+
+                return Promise.all(Object.keys(SHEET_CONFIG).map(function (sSheetName) {
+                    var sPath = oSheetPathsByName[sSheetName];
+                    var sKey = SHEET_CONFIG[sSheetName].key;
+
+                    if (!sPath || !oZip.file(sPath)) {
+                        return Promise.resolve();
+                    }
+
+                    return oZip.file(sPath).async("string").then(function (sSheetXml) {
+                        oZip.file(sPath, _writePayloadRowsToTemplateWorksheetXml(sSheetXml, oPayload[sKey] || [], aSharedStrings));
+                    });
+                })).then(function () {
+                    return oZip.generateAsync({
+                        type: "blob",
+                        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    }).then(function (oBlob) {
+                        _downloadBlob(oBlob, sFileName);
+                    });
+                });
+            });
+        });
+    }
+
     function _downloadFailedRowsFromWorkbookZip(JSZip, oBuffer, oFailureLookup, sFileName) {
         return JSZip.loadAsync(oBuffer).then(function (oZip) {
             return Promise.all([
@@ -3310,6 +3456,263 @@ sap.ui.define([
 
         return _loadXlsxLibrary().then(function (XLSX) {
             return _exportPayloadFailedRowsFromTemplateAsset(XLSX, oPayload || {}, oFailureLookup, sFileName);
+        });
+    }
+
+    var READ_ONLY_TEMPLATE_EXPORT_FIELDS = {
+        "@odata.context": true,
+        "@odata.etag": true,
+        "@odata.metadataEtag": true,
+        CreatedByUser: true,
+        CreationDate: true,
+        PurchaseOrderType: true,
+        CompanyCode: true,
+        PurchasingOrganization: true,
+        Supplier: true,
+        DocumentCurrency: true,
+        PurchaseOrderDate: true,
+        Material: true,
+        Plant: true,
+        AccountAssignmentCategory: true,
+        PurchaseOrderItemCategory: true,
+        ItemCategory: true,
+        LastChangeDateTime: true,
+        PurchasingProcessingStatus: true,
+        PurchasingCompletenessStatus: true,
+        PurchasingDocumentOrigin: true,
+        PurchasingDocumentProcessCode: true,
+        PurchaseOrderDeletionCode: true,
+        PurchasingDocumentDeletionCode: true,
+        NetAmount: true,
+        GrossAmount: true,
+        EffectiveAmount: true,
+        PurgDocNetAmount: true
+    };
+    var TEMPLATE_EXPORT_VALUE_FIELDS = {
+        PurchaseOrder_Type: [
+            "PurchaseOrderSubtype",
+            "ValidityStartDate",
+            "ValidityEndDate",
+            "Language",
+            "MsgOnGoodsReceiptIsRequested",
+            "PurchasingGroup",
+            "SupplierRespSalesPersonName",
+            "SupplierPhoneNumber",
+            "ExchangeRate",
+            "ExchangeRateIsFixed",
+            "PaymentTerms",
+            "CashDiscount1Days",
+            "CashDiscount1Percent",
+            "CashDiscount2Days",
+            "CashDiscount2Percent",
+            "NetPaymentDays",
+            "DownPaymentType",
+            "DownPaymentPercentageOfTotAmt",
+            "DownPaymentAmount",
+            "DownPaymentDueDate",
+            "IncotermsClassification",
+            "IncotermsTransferLocation",
+            "IncotermsVersion",
+            "IncotermsLocation1",
+            "IncotermsLocation2",
+            "TaxReturnCountry",
+            "VATRegistrationCountry"
+        ],
+        PurchaseOrderItem_Type: [
+            "PurchasingDocumentDeletionCode",
+            "MaterialGroup",
+            "PurchaseOrderItemText",
+            "ProductTypeCode",
+            "SupplierMaterialNumber",
+            "StorageLocation",
+            "OrderQuantity",
+            "PurchaseOrderQuantityUnit",
+            "BaseUnit",
+            "NetPriceAmount",
+            "NetPriceQuantity",
+            "OrderPriceUnit",
+            "PricingDateControl",
+            "GoodsReceiptIsExpected",
+            "InvoiceIsExpected",
+            "InvoiceIsGoodsReceiptBased",
+            "GoodsReceiptIsNonValuated",
+            "IsCompletelyDelivered",
+            "IsFinallyInvoiced",
+            "IsOrderAcknRqd",
+            "OverdelivTolrtdLmtRatioInPct",
+            "UnderdelivTolrtdLmtRatioInPct",
+            "MultipleAcctAssgmtDistribution",
+            "ProfitCenter",
+            "IncotermsClassification",
+            "IncotermsLocation1",
+            "IncotermsLocation2",
+            "PurchaseContract",
+            "PurchaseContractItem",
+            "PurchaseRequisition",
+            "PurchaseRequisitionItem",
+            "TaxCode",
+            "TaxCountry",
+            "TaxDeterminationDate",
+            "Batch",
+            "IsReturnsItem",
+            "PurchasingItemIsFreeOfCharge",
+            "DownPaymentType",
+            "DownPaymentPercentageOfTotAmt",
+            "DownPaymentAmount",
+            "DownPaymentDueDate"
+        ],
+        PurchaseOrderScheduleLine_Type: [
+            "ScheduleLineDeliveryDate",
+            "ScheduleLineOrderQuantity",
+            "PurchaseOrderQuantityUnit"
+        ],
+        PurchaseOrderAccountAssignment_Type: [
+            "CostCenter",
+            "GLAccount",
+            "TaxCode",
+            "DocumentCurrency"
+        ],
+        PurchaseOrderNote_Type: [
+            "PlainLongText"
+        ],
+        PurchaseOrderItemNote_Type: [
+            "PlainLongText"
+        ]
+    };
+
+    function _templateEditablePropertyMap(sEntityType) {
+        return (TEMPLATE_EXPORT_VALUE_FIELDS[sEntityType] || []).reduce(function (oMap, sProperty) {
+            if (!READ_ONLY_TEMPLATE_EXPORT_FIELDS[sProperty]) {
+                oMap[sProperty] = true;
+            }
+            return oMap;
+        }, {});
+    }
+
+    function _copyTemplateExportProperties(oSource, sEntityType, aKeyFields, oForcedValues) {
+        var oEditableProperties = _templateEditablePropertyMap(sEntityType);
+        var oRow = {};
+
+        (aKeyFields || []).forEach(function (sKey) {
+            var vValue = oForcedValues && Object.prototype.hasOwnProperty.call(oForcedValues, sKey) ? oForcedValues[sKey] : oSource && oSource[sKey];
+
+            if (vValue !== undefined && vValue !== null && vValue !== "") {
+                oRow[sKey] = vValue;
+            }
+        });
+
+        Object.keys(oSource || {}).forEach(function (sKey) {
+            if (oEditableProperties[sKey] && sKey.charAt(0) !== "_" && sKey.charAt(0) !== "@" && oRow[sKey] === undefined) {
+                oRow[sKey] = oSource[sKey];
+            }
+        });
+
+        return oRow;
+    }
+
+    function _templatePayloadFromPurchaseOrders(aPurchaseOrders) {
+        var oPayload = {
+            headers: [],
+            items: [],
+            schedule_lines: [],
+            account_assign: [],
+            po_notes: [],
+            item_notes: []
+        };
+
+        (aPurchaseOrders || []).forEach(function (oPurchaseOrder) {
+            var sPurchaseOrder = _toTrimmedString(oPurchaseOrder && oPurchaseOrder.PurchaseOrder);
+
+            if (!sPurchaseOrder) {
+                return;
+            }
+
+            oPayload.headers.push(_copyTemplateExportProperties(
+                oPurchaseOrder,
+                "PurchaseOrder_Type",
+                ["PurchaseOrder"]
+            ));
+
+            (oPurchaseOrder._PurchaseOrderItem || []).forEach(function (oItem) {
+                var sPurchaseOrderItem = _toTrimmedString(oItem && oItem.PurchaseOrderItem);
+
+                oPayload.items.push(_copyTemplateExportProperties(Object.assign({
+                    PurchaseOrder: sPurchaseOrder
+                }, oItem), "PurchaseOrderItem_Type", ["PurchaseOrder", "PurchaseOrderItem"]));
+
+                (oItem._PurchaseOrderScheduleLineTP || []).forEach(function (oScheduleLine) {
+                    oPayload.schedule_lines.push(_copyTemplateExportProperties(Object.assign({
+                        PurchaseOrder: sPurchaseOrder,
+                        PurchaseOrderItem: sPurchaseOrderItem
+                    }, oScheduleLine), "PurchaseOrderScheduleLine_Type", ["PurchaseOrder", "PurchaseOrderItem", "ScheduleLine"]));
+                });
+
+                (oItem._PurOrdAccountAssignment || []).forEach(function (oAccountAssignment) {
+                    oPayload.account_assign.push(_copyTemplateExportProperties(Object.assign({
+                        PurchaseOrder: sPurchaseOrder,
+                        PurchaseOrderItem: sPurchaseOrderItem
+                    }, oAccountAssignment), "PurchaseOrderAccountAssignment_Type", ["PurchaseOrder", "PurchaseOrderItem", "AccountAssignmentNumber"]));
+                });
+
+                (oItem._PurchaseOrderItemNote || []).forEach(function (oItemNote) {
+                    oPayload.item_notes.push(_copyTemplateExportProperties(Object.assign({
+                        PurchaseOrder: sPurchaseOrder,
+                        PurchaseOrderItem: sPurchaseOrderItem
+                    }, oItemNote), "PurchaseOrderItemNote_Type", ["PurchaseOrder", "PurchaseOrderItem", "TextObjectType", "Language"]));
+                });
+            });
+
+            (oPurchaseOrder._PurchaseOrderNote || []).forEach(function (oNote) {
+                oPayload.po_notes.push(_copyTemplateExportProperties(Object.assign({
+                    PurchaseOrder: sPurchaseOrder
+                }, oNote), "PurchaseOrderNote_Type", ["PurchaseOrder", "TextObjectType", "Language"]));
+            });
+        });
+
+        return oPayload;
+    }
+
+    function _exportPayloadRowsFromTemplateAsset(JSZip, oPayload, sFileName, sLanguage) {
+        var sUrl = _templateAssetUrl();
+
+        return Promise.all([
+            fetchAvailableCustomFields().catch(function () {
+                return [];
+            }),
+            fetch(sUrl, {
+                method: "GET",
+                credentials: "same-origin"
+            })
+        ]).then(function (aResults) {
+            var aAvailableCustomFields = aResults[0];
+            var oResponse = aResults[1];
+
+            if (!oResponse.ok) {
+                throw new Error("HTTP " + oResponse.status);
+            }
+
+            return oResponse.blob().then(function (oBlob) {
+                return _arrayBufferFromBlob(oBlob).then(function (oBuffer) {
+                    return _localizeTemplateZip(JSZip, oBuffer, sLanguage)
+                        .then(function (oLocalizedBuffer) {
+                            return _appendCustomFieldsToTemplateZip(JSZip, oLocalizedBuffer, aAvailableCustomFields, sLanguage);
+                        })
+                        .then(function (oTemplateResult) {
+                            return _arrayBufferFromBlob(oTemplateResult.blob);
+                        })
+                        .then(function (oTemplateBuffer) {
+                            return _downloadPayloadRowsFromTemplateZip(JSZip, oTemplateBuffer, oPayload || {}, sFileName || TEMPLATE_FILENAME);
+                        });
+                });
+            });
+        });
+    }
+
+    function exportPurchaseOrdersAsTemplate(aPurchaseOrders, sFileName, sLanguage) {
+        var oPayload = _templatePayloadFromPurchaseOrders(aPurchaseOrders || []);
+
+        return _loadJsZipLibrary().then(function (JSZip) {
+            return _exportPayloadRowsFromTemplateAsset(JSZip, oPayload, sFileName || "Selected_Purchase_Orders_Template.xlsx", sLanguage);
         });
     }
 
@@ -4783,6 +5186,7 @@ sap.ui.define([
         appendBulkEditHistory: appendBulkEditHistory,
         appendUploadHistory: appendUploadHistory,
         exportFailedRowsAsTemplate: exportFailedRowsAsTemplate,
+        exportPurchaseOrdersAsTemplate: exportPurchaseOrdersAsTemplate,
         serviceConfig: SERVICE_CONFIG,
         setServiceConfig: setServiceConfig,
         buildServiceUrl: buildServiceUrl

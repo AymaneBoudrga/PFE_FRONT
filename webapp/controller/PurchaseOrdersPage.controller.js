@@ -77,6 +77,10 @@ sap.ui.define([
                     }
                 },
                 sortKey: "changedDesc",
+                exportSelection: {
+                    enabled: false,
+                    exporting: false
+                },
                 bulkEdit: {
                     enabled: false,
                     editingActive: false,
@@ -1563,6 +1567,35 @@ sap.ui.define([
             });
         },
 
+        _purchaseOrderContextPath: function (sPurchaseOrder) {
+            return "/PurchaseOrder(PurchaseOrder='" + String(sPurchaseOrder || "").replace(/'/g, "''") + "')";
+        },
+
+        _requestPurchaseOrderExportDetails: function (oRow) {
+            var sPurchaseOrder = oRow && oRow.PurchaseOrder;
+            var oModel = this.getOwnerComponent().getModel();
+
+            if (!sPurchaseOrder || !oModel || !oModel.bindContext) {
+                return Promise.resolve(oRow);
+            }
+
+            return oModel.bindContext(this._purchaseOrderContextPath(sPurchaseOrder), null, {
+                "$expand": "_PurchaseOrderItem($expand=_PurchaseOrderScheduleLineTP,_PurOrdAccountAssignment,_PurchaseOrderItemNote),_PurchaseOrderNote,_SupplierAddress"
+            }).requestObject().catch(function () {
+                return oRow;
+            });
+        },
+
+        _selectedRowsForTemplateExport: function () {
+            var aSelectedRows = this._selectedRows();
+
+            return Promise.all(aSelectedRows.map(this._requestPurchaseOrderExportDetails.bind(this))).then(function (aRows) {
+                return (aRows || []).filter(function (oRow) {
+                    return !!(oRow && oRow.PurchaseOrder);
+                });
+            });
+        },
+
         // ----- Bulk-edit activation and value coercion ------------------------------------
 
         _resetInlineEditState: function () {
@@ -2006,11 +2039,61 @@ sap.ui.define([
         },
 
         onTableUpdateFinished: function () {
-            if (this._uiModel().getProperty("/bulkEdit/enabled")) {
+            if (this._uiModel().getProperty("/bulkEdit/enabled") || this._uiModel().getProperty("/exportSelection/enabled")) {
                 this._syncTableSelectionFromModel(this._table());
             }
 
             this._updateVisibleCount();
+        },
+
+        onToggleExportSelection: function () {
+            var bEnabled = !this._uiModel().getProperty("/exportSelection/enabled");
+
+            this._uiModel().setProperty("/exportSelection/enabled", bEnabled);
+
+            if (!bEnabled) {
+                this._clearBulkEditSelection();
+                this._setBulkEditMessage("Information", "", false);
+                return;
+            }
+
+            this._syncTableSelectionFromModel(this._table());
+            this._updateVisibleCount();
+            MessageToast.show(this._text("exportSelectionActiveToast"));
+        },
+
+        onExportSelectedPurchaseOrdersToTemplate: function () {
+            var iSelectedCount = this._uiModel().getProperty("/bulkEdit/selectedCount");
+            var that = this;
+
+            if (!iSelectedCount) {
+                MessageToast.show(this._text("exportSelectionNone"));
+                return Promise.resolve();
+            }
+
+            this._uiModel().setProperty("/exportSelection/exporting", true);
+
+            return this._selectedRowsForTemplateExport()
+                .then(function (aPurchaseOrders) {
+                    if (!aPurchaseOrders.length) {
+                        MessageToast.show(that._text("exportSelectionNone"));
+                        return null;
+                    }
+
+                    return UploadService.exportPurchaseOrdersAsTemplate(
+                        aPurchaseOrders,
+                        "Selected_Purchase_Orders_Template.xlsx",
+                        sap.ui.getCore().getConfiguration().getLanguage()
+                    ).then(function () {
+                        MessageToast.show(that._text("exportSelectionStarted", [aPurchaseOrders.length]));
+                    });
+                })
+                .catch(function (oError) {
+                    MessageBox.error(oError && oError.message || that._text("exportSelectionError"));
+                })
+                .finally(function () {
+                    that._uiModel().setProperty("/exportSelection/exporting", false);
+                });
         },
 
         onToggleBulkEdit: function () {
@@ -2020,6 +2103,7 @@ sap.ui.define([
             var bEnabled = !this._uiModel().getProperty("/bulkEdit/enabled");
             var that = this;
 
+            this._uiModel().setProperty("/exportSelection/enabled", false);
             this._uiModel().setProperty("/bulkEdit/enabled", bEnabled);
             this._uiModel().setProperty("/bulkEdit/tableMode", bEnabled ? "MultiSelect" : "None");
             this._uiModel().setProperty("/bulkEdit/results", []);

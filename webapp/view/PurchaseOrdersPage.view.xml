@@ -32,7 +32,8 @@
                             text="{= ${purchaseOrders>/bulkEdit/enabled} ? ${i18n>bulkEditClose} : ${i18n>bulkEditOpen} }"
                             icon="sap-icon://edit"
                             type="{= ${purchaseOrders>/bulkEdit/enabled} ? 'Emphasized' : 'Transparent' }"
-                            press=".onToggleBulkEdit" />
+                            press=".onToggleBulkEdit"
+                            enabled="{= !${purchaseOrders>/exportSelection/exporting} }" />
                         <Button text="{i18n>actionRefresh}" icon="sap-icon://refresh" type="Transparent" press=".onRefresh" />
                     </HBox>
                 </HBox>
@@ -449,7 +450,7 @@
                     <!-- Purchase order list: switches from navigation-only rows to MultiSelect rows when Bulk Edit is enabled. -->
                     <Table
                         id="purchaseOrdersTable"
-                        mode="{purchaseOrders>/bulkEdit/tableMode}"
+                        mode="{= ${purchaseOrders>/bulkEdit/enabled} || ${purchaseOrders>/exportSelection/enabled} ? 'MultiSelect' : 'None' }"
                         includeItemInSelection="true"
                         selectionChange=".onPurchaseOrderSelectionChange"
                         updateFinished=".onTableUpdateFinished"
@@ -460,25 +461,51 @@
                         noDataText="{i18n>purchaseOrdersNoData}"
                         class="historyTable">
                         <headerToolbar>
-                            <OverflowToolbar visible="{purchaseOrders>/bulkEdit/enabled}">
-                                <Title text="{i18n>bulkEditSelectionTitle}" level="H3" />
+                            <OverflowToolbar>
+                                <Title
+                                    text="{= ${purchaseOrders>/bulkEdit/enabled} ? ${i18n>bulkEditSelectionTitle} : (${purchaseOrders>/exportSelection/enabled} ? ${i18n>exportSelectionTitle} : ${i18n>purchaseOrdersTitle}) }"
+                                    level="H3" />
                                 <ToolbarSpacer />
                                 <ObjectStatus
                                     text="{= ${purchaseOrders>/bulkEdit/selectedCount} + ' ' + ${i18n>bulkEditSelected} }"
                                     state="Information"
-                                    icon="sap-icon://multi-select" />
+                                    icon="sap-icon://multi-select"
+                                    visible="{= ${purchaseOrders>/bulkEdit/enabled} || ${purchaseOrders>/exportSelection/enabled} }" />
                                 <Button
                                     text="{= ${purchaseOrders>/bulkEdit/selectionLoading} ? ${i18n>bulkEditLoadingFiltered} : ${i18n>bulkEditSelectFiltered} }"
                                     icon="sap-icon://multiselect-all"
                                     type="Transparent"
                                     press=".onSelectVisiblePurchaseOrders"
-                                    enabled="{= ${purchaseOrders>/bulkEdit/visibleCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/selectionLoading} }" />
+                                    visible="{= ${purchaseOrders>/bulkEdit/enabled} || ${purchaseOrders>/exportSelection/enabled} }"
+                                    enabled="{= ${purchaseOrders>/bulkEdit/visibleCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/selectionLoading} &amp;&amp; !${purchaseOrders>/exportSelection/exporting} }" />
                                 <Button
                                     text="{i18n>bulkEditClearSelection}"
                                     icon="sap-icon://decline"
                                     type="Transparent"
                                     press=".onClearBulkSelection"
-                                    enabled="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
+                                    visible="{= ${purchaseOrders>/bulkEdit/enabled} || ${purchaseOrders>/exportSelection/enabled} }"
+                                    enabled="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/exportSelection/exporting} }" />
+                                <Button
+                                    text="{i18n>actionExportTemplate}"
+                                    icon="sap-icon://excel-attachment"
+                                    type="Emphasized"
+                                    press=".onExportSelectedPurchaseOrdersToTemplate"
+                                    visible="{purchaseOrders>/exportSelection/enabled}"
+                                    enabled="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/exportSelection/exporting} }" />
+                                <Button
+                                    text="{i18n>exportSelectionClose}"
+                                    icon="sap-icon://decline"
+                                    type="Transparent"
+                                    press=".onToggleExportSelection"
+                                    visible="{purchaseOrders>/exportSelection/enabled}"
+                                    enabled="{= !${purchaseOrders>/exportSelection/exporting} }" />
+                                <Button
+                                    text="{i18n>exportSelectionOpen}"
+                                    icon="sap-icon://multi-select"
+                                    type="Transparent"
+                                    press=".onToggleExportSelection"
+                                    visible="{= !${purchaseOrders>/bulkEdit/enabled} &amp;&amp; !${purchaseOrders>/exportSelection/enabled} }"
+                                    enabled="{= !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/exportSelection/exporting} }" />
                             </OverflowToolbar>
                         </headerToolbar>
                         <columns>
