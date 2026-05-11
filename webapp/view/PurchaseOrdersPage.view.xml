@@ -375,6 +375,25 @@
                                     </items>
                                 </MultiComboBox>
                             </VBox>
+                            <VBox class="purchaseOrderStatusBox">
+                                <Label text="{i18n>filterStatus}" labelFor="purchaseOrderStatusFilter" />
+                                <Select
+                                    id="purchaseOrderStatusFilter"
+                                    width="100%"
+                                    selectedKey="{purchaseOrders>/filters/fixed/status}"
+                                    change=".onFixedFilterChange">
+                                    <items>
+                                        <core:Item key="" text="{i18n>filterAll}" />
+                                        <core:Item key="D" text="{i18n>statusDeleted}" />
+                                        <core:Item key="F" text="{i18n>statusFollowOnDocuments}" />
+                                        <core:Item key="I" text="{i18n>statusInApproval}" />
+                                        <core:Item key="N" text="{i18n>statusNotYetSent}" />
+                                        <core:Item key="O" text="{i18n>statusOutputError}" />
+                                        <core:Item key="R" text="{i18n>statusRejected}" />
+                                        <core:Item key="S" text="{i18n>statusSent}" />
+                                    </items>
+                                </Select>
+                            </VBox>
                             <VBox class="purchaseOrderSortBox">
                                 <Label text="{i18n>filterSort}" labelFor="purchaseOrderSortSelect" />
                                 <Select
@@ -395,7 +414,7 @@
                                     text="{i18n>actionClear}"
                                     type="Transparent"
                                     press=".onClearFilters"
-                                    enabled="{= (${purchaseOrders>/filters/selectedFieldKeys}.length > 0 || !!${purchaseOrders>/filters/searchQuery}) &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
+                                    enabled="{= (${purchaseOrders>/filters/selectedFieldKeys}.length > 0 || !!${purchaseOrders>/filters/searchQuery} || !!${purchaseOrders>/filters/fixed/status}) &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
                             </HBox>
                         </HBox>
 
