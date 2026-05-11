@@ -2526,6 +2526,9 @@ sap.ui.define([
                         that._clearBulkEditSelection();
                         that._resetBulkEditForNextChange();
                         that._showTemporaryBulkEditMessage("Success", that._text("bulkEditAllSaved"), 3500);
+                        MessageBox.success(that._text("bulkEditSavedReminder"), {
+                            title: that._text("bulkEditSavedReminderTitle")
+                        });
                         that.onRefresh();
                     }
                 })

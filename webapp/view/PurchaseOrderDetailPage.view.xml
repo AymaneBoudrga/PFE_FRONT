@@ -31,6 +31,13 @@
                     showIcon="true"
                     class="sapUiSmallMarginBottom" />
 
+                <MessageStrip
+                    visible="{= !${purchaseOrderDetail>/busy} &amp;&amp; !${purchaseOrderDetail>/messageVisible} }"
+                    text="{i18n>detailGuideOverview}"
+                    type="Information"
+                    showIcon="true"
+                    class="sapUiSmallMarginBottom" />
+
                 <VBox visible="{= !${purchaseOrderDetail>/busy} }">
                     <VBox class="uploadShellCard sapUiMediumMarginBottom">
                         <Title text="{i18n>detailTitle}" level="H2" class="sapUiSmallMarginBottom" />
@@ -53,6 +60,7 @@
                                 </items>
                             </Select>
                         </HBox>
+                        <Text text="{i18n>detailSectionGuide}" class="uploadFileMeta sapUiTinyMarginTop" />
                     </VBox>
 
                     <!-- Header cards show raw header/commercial fields plus controller-derived counts and totals. -->

@@ -647,8 +647,6 @@ sap.ui.define([
 
             UploadService.parseFile(oFile)
                 .then(function (oResult) {
-                    var aExtractedCustomFields = oResult.customFields || [];
-
                     that._parsedPayload = oResult.payload;
                     that._parsedValidation = oResult.validation || null;
 
@@ -661,19 +659,13 @@ sap.ui.define([
                     that._set("/validationErrorCount", oResult.validation ? oResult.validation.errorCount : 0);
                     that._set("/validationWarningCount", oResult.validation ? oResult.validation.warningCount : 0);
                     that._set("/validationIssues", oResult.validation ? (oResult.validation.issues || []) : []);
-                    that._set("/availableCustomFields", that._normalizeAvailableCustomFields(oResult.availableCustomFields || []));
-                    that._set("/customFieldTargetOptions", that._buildCustomFieldTargetOptions(oResult.payload));
-                    that._set("/selectedCustomFields", that._decorateCustomFieldRows(aExtractedCustomFields));
-                    that._set("/customFieldPanelVisible", aExtractedCustomFields.length === 0);
+                    that._set("/availableCustomFields", []);
+                    that._set("/customFieldTargetOptions", []);
+                    that._set("/selectedCustomFields", []);
+                    that._set("/customFieldPanelVisible", false);
                     that._setCustomFieldCountText();
 
-                    if (oResult.customFieldsWarning) {
-                        that._set("/customFieldsError", oResult.customFieldsWarning);
-                    }
-
-                    if (oResult.customFieldsWarning) {
-                        that._setStatus("Warning", oResult.customFieldsWarning, true);
-                    } else if (oResult.validation && oResult.validation.errorCount > 0) {
+                    if (oResult.validation && oResult.validation.errorCount > 0) {
                         that._setStatus(
                             "Warning",
                             that._text("uploadPreviewHasIssues", [oResult.validation.summaryText]),
@@ -772,10 +764,66 @@ sap.ui.define([
             ].join(" · "));
 
             if (aFailed.length) {
-                this._setStatus("Warning", this._text("uploadImportPartial"), true);
+                this._setStatus("Warning", "", false);
             } else {
                 this._setStatus("Success", this._text("uploadImportSuccess"), true);
             }
+        },
+
+        _showImportErrorAsResult: function (oError) {
+            var sMessage = this._friendlyUploadMessage(
+                (oError && (oError.backendMessage || oError.message)) || "",
+                this._text("uploadImportError")
+            );
+            var bAccountAssignmentKeyError = /key is already maintained/i.test(sMessage) &&
+                /account assignment/i.test(sMessage);
+            var oPayload = this._parsedPayload || {};
+            var aSourceRows = bAccountAssignmentKeyError ?
+                (oPayload.account_assign || []) :
+                ((oPayload.headers || []).concat(oPayload.items || [], oPayload.account_assign || []));
+            var aResults;
+
+            if (!aSourceRows.length) {
+                aSourceRows = [{}];
+            }
+
+            aResults = aSourceRows.map(function (oRow, iIndex) {
+                return {
+                    id: oRow.id || ("Import " + (iIndex + 1)),
+                    action: oRow.purchase_order ? "UPDATE" : "IMPORT",
+                    success: false,
+                    poInput: oRow.purchase_order || "",
+                    userMessage: sMessage,
+                    message: sMessage,
+                    technicalMessage: (oError && (oError.rawText || oError.message)) || "",
+                    httpStatus: (oError && oError.status) || "",
+                    sourceEntity: bAccountAssignmentKeyError ? "Account Assignment" : "Import",
+                    sourceField: bAccountAssignmentKeyError ? "Account Assignment Number" : "",
+                    sourceSheet: oRow.source_sheet || "",
+                    sourceLine: oRow.source_line || "",
+                    sourceItem: oRow.source_item || oRow.purchase_order_item || "",
+                    fixHint: bAccountAssignmentKeyError ?
+                        this._text("uploadAccountAssignmentKeyFix") :
+                        this._text("uploadImportErrorFix")
+                };
+            }.bind(this));
+
+            this._showResults({
+                totalProcessed: aResults.length,
+                totalSuccess: 0,
+                totalErrors: aResults.length,
+                results: aResults
+            });
+        },
+
+        _isAccountAssignmentMaintainedFailure: function (oRow) {
+            var sMessage = String((oRow && (oRow.userMessage || oRow.message || oRow.technicalMessage)) || "");
+            var sEntity = String((oRow && oRow.sourceEntity) || "");
+            var sField = String((oRow && oRow.sourceField) || "");
+
+            return /key is already maintained/i.test(sMessage) &&
+                /account assignment/i.test(sEntity + " " + sMessage) &&
+                /account assignment number/i.test(sField);
         },
 
         _onDragEnter: function (oEvent) {
@@ -1226,7 +1274,6 @@ sap.ui.define([
             // reviewed in the app.
             var that = this;
             var fnRunUpload;
-            var aCustomFields;
             var oPayload;
 
             if (!this._selectedFile || !this._parsedPayload) {
@@ -1234,14 +1281,7 @@ sap.ui.define([
                 return;
             }
 
-            this._syncCustomFieldInputValues();
-
-            if (!this._validateCustomFields()) {
-                return;
-            }
-
-            aCustomFields = this._selectedCustomFieldsForPayload();
-            oPayload = UploadService.buildPayloadWithCustomFields(this._parsedPayload, aCustomFields);
+            oPayload = this._parsedPayload;
 
             fnRunUpload = function () {
                 UploadService.uploadPurchaseOrders(oPayload, that._selectedFile.name)
@@ -1251,7 +1291,7 @@ sap.ui.define([
                         MessageToast.show(that._text("uploadImportCompleted"));
                     })
                     .catch(function (oError) {
-                        that._setStatus("Error", that._friendlyUploadMessage(oError.message, that._text("uploadImportError")), true);
+                        that._showImportErrorAsResult(oError);
                     })
                     .finally(function () {
                         that._set("/isUploading", false);
@@ -1314,6 +1354,9 @@ sap.ui.define([
 
         onExportFailedRows: function () {
             var aFailed = this._model().getProperty("/failedRows") || [];
+            var aExportableFailed = aFailed.filter(function (oRow) {
+                return !this._isAccountAssignmentMaintainedFailure(oRow);
+            }.bind(this));
             var sPreviewMode = this._model().getProperty("/previewMode");
             var oPayload;
 
@@ -1321,24 +1364,26 @@ sap.ui.define([
                 return;
             }
 
-            if (sPreviewMode === "template" && this._parsedPayload && this._selectedFile) {
-                oPayload = UploadService.buildPayloadWithCustomFields(
-                    this._parsedPayload,
-                    this._selectedCustomFieldsForPayload()
-                );
+            if (!aExportableFailed.length) {
+                MessageToast.show(this._text("uploadNoExportableFailedRows"));
+                return;
+            }
 
-                UploadService.exportFailedRowsAsTemplate(this._selectedFile, oPayload, aFailed, this._selectedFile.name)
+            if (sPreviewMode === "template" && this._parsedPayload && this._selectedFile) {
+                oPayload = this._parsedPayload;
+
+                UploadService.exportFailedRowsAsTemplate(this._selectedFile, oPayload, aExportableFailed, this._selectedFile.name)
                     .then(function () {
                         MessageToast.show("Failed rows template download started.");
                     })
                     .catch(function () {
                         this._setStatus("Warning", this._text("uploadFailedRowsTemplateError"), true);
-                        this._downloadFailedRowsCsv(aFailed);
+                        this._downloadFailedRowsCsv(aExportableFailed);
                     }.bind(this));
                 return;
             }
 
-            this._downloadFailedRowsCsv(aFailed);
+            this._downloadFailedRowsCsv(aExportableFailed);
         },
 
         _downloadFailedRowsCsv: function (aFailed) {

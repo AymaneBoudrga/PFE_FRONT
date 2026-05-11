@@ -120,7 +120,7 @@ sap.ui.define([
         tax_determination_date: "x_tax_determination_date",
         batch: "x_batch",
         is_returns_item: "x_is_returns_item",
-        purch_item_is_free_of_charge: "x_purch_item_is_free_of_charge",
+        purchasing_item_is_free_of_charge: "x_purch_item_is_free_of_charge",
         down_payment_type: "x_down_payment_type",
         down_payment_percentage_of_tot_amt: "x_down_payment_pct_of_tot_amt",
         down_payment_amount: "x_down_payment_amount",
@@ -138,7 +138,9 @@ sap.ui.define([
         supplier_resp_sales_person_name: "supp_resp_sales_person_name",
         vatregistration_country: "vat_registration_country",
         purchasing_document_deletion_code: "purch_doc_deletion_code",
-        purchasing_item_is_free_of_charge: "purch_item_is_free_of_charge",
+        purch_item_is_free_of_charge: "purchasing_item_is_free_of_charge",
+        purchitem_is_free_of_charge: "purchasing_item_is_free_of_charge",
+        free_of_charge: "purchasing_item_is_free_of_charge",
         down_payment_pct_of_tot_amt: "down_payment_percentage_of_tot_amt",
         overdeliv_tolrtd_lmt_ratio_pct: "overdeliv_tolrtd_lmt_ratio_in_pct",
         overdlv_tolrtd_lmt_ratio_pct: "overdeliv_tolrtd_lmt_ratio_in_pct",
@@ -180,6 +182,7 @@ sap.ui.define([
         down_payment_amount: "DownPaymentAmount",
         down_payment_due_date: "DownPaymentDueDate",
         down_payment_type: "DownPaymentType",
+        purchasing_item_is_free_of_charge: "PurchasingItemIsFreeOfCharge",
         overdeliv_tolrtd_lmt_ratio_in_pct: "OverdelivTolrtdLmtRatioInPct",
         underdeliv_tolrtd_lmt_ratio_in_pct: "UnderdelivTolrtdLmtRatioInPct"
     };
@@ -2090,10 +2093,87 @@ sap.ui.define([
         return oIndex;
     }
 
-    function _buildValidationForRow(oRow, oIndex) {
+    function _formatTwoDigitKey(vValue) {
+        var sValue = _toTrimmedString(vValue);
+
+        if (/^\d$/.test(sValue)) {
+            return "0" + sValue;
+        }
+
+        return sValue;
+    }
+
+    function _accountAssignmentGroupKey(oRow) {
+        return [
+            _deriveFlowType(oRow),
+            _deriveGroupKey(oRow),
+            _toTrimmedString(oRow && oRow["Item Number"])
+        ].join("::");
+    }
+
+    function _nextAccountAssignmentNumber(oUsedNumbers) {
+        var iNumber = 1;
+        var sNumber;
+
+        do {
+            sNumber = iNumber < 10 ? "0" + iNumber : String(iNumber);
+            iNumber++;
+        } while (oUsedNumbers[sNumber]);
+
+        oUsedNumbers[sNumber] = true;
+        return sNumber;
+    }
+
+    function _normalizeAccountAssignmentRows(aRows) {
+        var oUsedByGroup = Object.create(null);
+
+        (aRows || []).forEach(function (oRow) {
+            var sGroupKey = _accountAssignmentGroupKey(oRow);
+            var sNumber = _formatTwoDigitKey(oRow && oRow["Account Assignment Number"]);
+
+            if (!oUsedByGroup[sGroupKey]) {
+                oUsedByGroup[sGroupKey] = Object.create(null);
+            }
+
+            if (sNumber) {
+                oUsedByGroup[sGroupKey][sNumber] = true;
+            }
+        });
+
+        return (aRows || []).map(function (oRow) {
+            var sGroupKey = _accountAssignmentGroupKey(oRow);
+            var sNumber = _formatTwoDigitKey(oRow && oRow["Account Assignment Number"]);
+            var oNextRow = Object.assign({}, oRow);
+
+            if (!oUsedByGroup[sGroupKey]) {
+                oUsedByGroup[sGroupKey] = Object.create(null);
+            }
+
+            oNextRow["Account Assignment Number"] = sNumber || _nextAccountAssignmentNumber(oUsedByGroup[sGroupKey]);
+            return oNextRow;
+        });
+    }
+
+    function _accountAssignmentDuplicateCounts(aRows) {
+        return (aRows || []).reduce(function (oCounts, oRow) {
+            var sNumber = _formatTwoDigitKey(oRow && oRow["Account Assignment Number"]);
+            var sKey;
+
+            if (!sNumber) {
+                return oCounts;
+            }
+
+            sKey = _accountAssignmentGroupKey(oRow) + "::" + sNumber;
+            oCounts[sKey] = (oCounts[sKey] || 0) + 1;
+            return oCounts;
+        }, Object.create(null));
+    }
+
+    function _buildValidationForRow(oRow, oIndex, oAccountAssignmentDuplicateCounts) {
         var sFlowType = _deriveFlowType(oRow);
         var sGroupKey = _deriveGroupKey(oRow);
         var sItemNumber = _toTrimmedString(oRow["Item Number"]);
+        var sAccountAssignmentNumber = _formatTwoDigitKey(oRow["Account Assignment Number"]);
         var aErrors = [];
         var aWarnings = [];
 
@@ -2123,6 +2203,11 @@ sap.ui.define([
 
         if (oRow.__sheetKey === "items" && sFlowType === "UPDATE" && !sItemNumber) {
             aErrors.push("UPDATE item rows require Item Number so the existing item can be changed.");
+        }
+
+        if (oRow.__sheetKey === "account_assign" && sItemNumber && sAccountAssignmentNumber &&
+            oAccountAssignmentDuplicateCounts[_accountAssignmentGroupKey(oRow) + "::" + sAccountAssignmentNumber] > 1) {
+            aErrors.push("Duplicate Account Assignment Number " + sAccountAssignmentNumber + " for the same purchase order item. Use a different number such as 01, 02, 03.");
         }
 
         return {
@@ -2160,10 +2245,11 @@ sap.ui.define([
         var oSeenUpdateGroups = Object.create(null);
         var oPreviewRows = {};
         var aIssues = [];
+        var oAccountAssignmentDuplicateCounts = _accountAssignmentDuplicateCounts(oTemplateRowsByKey.account_assign || []);
 
         Object.keys(oTemplateRowsByKey).forEach(function (sKey) {
             oPreviewRows[sKey] = (oTemplateRowsByKey[sKey] || []).map(function (oRow) {
-                var oValidation = _buildValidationForRow(oRow, oIndex);
+                var oValidation = _buildValidationForRow(oRow, oIndex, oAccountAssignmentDuplicateCounts);
                 var sReference = (oRow.__source.sourceSheet || oRow.__sheetLabel || sKey) + " line " + (oRow.__source.sourceLine || "-");
 
                 if (oValidation.errors.length) {
@@ -2262,6 +2348,17 @@ sap.ui.define([
             account_assignment_category: _toTrimmedString(oRow["Account Assignment"]),
             storage_location: _toTrimmedString(oRow["Storage Location"]),
             tax_code: _normalizeTaxCode(_firstTrimmedRowValue(oRow, ["TaxCode", "Tax Code", "tax_code"])),
+            purchasing_item_is_free_of_charge: _firstTrimmedRowValue(oRow, [
+                "PurchasingItemIsFreeOfCharge",
+                "PurchItemIsFreeOfCharge",
+                "Purchasing Item Is Free Of Charge",
+                "Purch Item Is Free Of Charge",
+                "purchasing_item_is_free_of_charge",
+                "purch_item_is_free_of_charge",
+                "FreeOfCharge",
+                "Free Of Charge",
+                "free_of_charge"
+            ]),
             incoterms_classification: _normalizeIncotermsClassification(oRow),
             incoterms_transfer_location: _firstTrimmedRowValue(oRow, ["IncotermsTransferLocation", "Incoterms Transfer Location", "incoterms_transfer_location"]),
             incoterms_location1: _firstTrimmedRowValue(oRow, ["IncotermsLocation1", "Incoterms Location 1", "incoterms_location1"]),
@@ -2292,7 +2389,7 @@ sap.ui.define([
             id: _normalizeIdForPayload(oRow),
             purchase_order: _toTrimmedString(oRow["Purchase Order"]),
             purchase_order_item: _toTrimmedString(oRow["Item Number"]),
-            account_assignment_number: _toTrimmedString(oRow["Account Assignment Number"]) || "01",
+            account_assignment_number: _formatTwoDigitKey(oRow["Account Assignment Number"]),
             cost_center: _toTrimmedString(oRow["Cost Center"]),
             gl_account: _toTrimmedString(oRow["GL Account"]),
             tax_code: _normalizeTaxCode(_firstTrimmedRowValue(oRow, ["TaxCode", "Tax Code", "tax_code"])),
@@ -2586,6 +2683,8 @@ sap.ui.define([
                 return _normalizeTemplateRow(oRow, oConfigByKey[sKey]);
             });
         });
+
+        oNormalizedRowsByKey.account_assign = _normalizeAccountAssignmentRows(oNormalizedRowsByKey.account_assign || []);
 
         aCustomFields = _extractCustomFieldsFromRows(oNormalizedRowsByKey, aAvailableCustomFields || []);
         aCustomFieldIssues = _validateExtractedCustomFields(aCustomFields, aAvailableCustomFields || []);

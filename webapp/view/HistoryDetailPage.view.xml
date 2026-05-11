@@ -44,6 +44,19 @@
                             icon="{= ${history>/selectedSession/success} ? 'sap-icon://accept' : 'sap-icon://error' }" />
                     </HBox>
 
+                    <MessageStrip
+                        text="{i18n>historyDetailGuide}"
+                        type="Information"
+                        showIcon="true"
+                        class="sapUiSmallMarginBottom" />
+
+                    <MessageStrip
+                        visible="{= ${history>/selectedSession/totalErrors} > 0 }"
+                        text="{i18n>historyDetailErrorGuide}"
+                        type="Warning"
+                        showIcon="true"
+                        class="sapUiSmallMarginBottom" />
+
                     <!-- Session summary and references: file, input PO, result PO, backend action, and message. -->
                     <VBox class="uploadShellCard sapUiMediumMarginBottom">
                         <HBox wrap="Wrap" class="historyStatusRow sapUiSmallMarginBottom">

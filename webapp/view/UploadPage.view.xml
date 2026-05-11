@@ -137,6 +137,20 @@
                                 </HBox>
                             </HBox>
 
+                            <MessageStrip
+                                visible="{= ${upload>/validationErrorCount} > 0 }"
+                                text="{i18n>uploadValidationErrorGuide}"
+                                type="Error"
+                                showIcon="true"
+                                class="sapUiSmallMarginBottom" />
+
+                            <MessageStrip
+                                visible="{= ${upload>/validationErrorCount} === 0 &amp;&amp; ${upload>/validationWarningCount} > 0 }"
+                                text="{i18n>uploadValidationWarningGuide}"
+                                type="Warning"
+                                showIcon="true"
+                                class="sapUiSmallMarginBottom" />
+
                             <VBox visible="{= ${upload>/validationIssues}.length > 0 }" class="sapUiSmallMarginBottom">
                                 <Title text="{i18n>uploadValidationDetails}" level="H5" class="sapUiTinyMarginBottom" />
                                 <List
@@ -158,138 +172,6 @@
                                         </CustomListItem>
                                     </items>
                                 </List>
-                            </VBox>
-
-                            <VBox
-                                visible="{upload>/customFieldPanelVisible}"
-                                class="uploadCustomFieldPanel sapUiSmallMarginBottom">
-                                <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="sapUiTinyMarginBottom">
-                                    <VBox>
-                                        <Title text="{i18n>customFieldsTitle}" level="H5" />
-                                        <Text text="{i18n>customFieldsHelp}" class="uploadFileMeta" />
-                                        <Text text="{upload>/customFieldCountText}" class="uploadFileMeta" />
-                                    </VBox>
-                                    <Button
-                                        text="{i18n>customFieldsAdd}"
-                                        icon="sap-icon://add"
-                                        type="Transparent"
-                                        press=".onAddCustomField"
-                                        enabled="{= !${upload>/isParsing} &amp;&amp; !${upload>/isUploading} &amp;&amp; !${upload>/customFieldsLoading} }" />
-                                </HBox>
-                                <BusyIndicator visible="{upload>/customFieldsLoading}" class="sapUiTinyMarginBottom" />
-                                <MessageStrip
-                                    visible="{= !!${upload>/customFieldsError} }"
-                                    text="{upload>/customFieldsError}"
-                                    type="Warning"
-                                    showIcon="true"
-                                    class="sapUiTinyMarginBottom" />
-                                <Text
-                                    visible="{= !${upload>/customFieldsLoading} &amp;&amp; !${upload>/customFieldsError} &amp;&amp; ${upload>/availableCustomFields}.length === 0 }"
-                                    text="{i18n>customFieldsNone}"
-                                    class="uploadFileMeta sapUiTinyMarginBottom" />
-                                <Table
-                                    items="{ path: 'upload>/selectedCustomFields', templateShareable: false }"
-                                    noDataText="{i18n>customFieldsNoneAdded}"
-                                    class="uploadCustomFieldList"
-                                    width="100%">
-                                    <columns>
-                                        <Column width="8rem"><Text text="{i18n>colEntity}" /></Column>
-                                        <Column width="14rem"><Text text="{i18n>colTarget}" /></Column>
-                                        <Column width="13rem"><Text text="{i18n>colItem}" /></Column>
-                                        <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colField}" /></Column>
-                                        <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colValue}" /></Column>
-                                        <Column width="8rem" minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colType}" /></Column>
-                                        <Column width="4rem"><Text text="" /></Column>
-                                    </columns>
-                                    <items>
-                                        <ColumnListItem vAlign="Middle">
-                                            <cells>
-                                                <Select
-                                                    width="100%"
-                                                    selectedKey="{upload>entity}"
-                                                    change=".onCustomFieldEntityChange">
-                                                    <core:Item key="HEADER" text="{i18n>entityHeader}" />
-                                                    <core:Item key="ITEM" text="{i18n>entityItem}" />
-                                                </Select>
-                                                <ComboBox
-                                                    width="100%"
-                                                    selectedKey="{upload>selectedTargetKey}"
-                                                    selectionChange=".onCustomFieldTargetChange"
-                                                    placeholder="{i18n>colTarget}"
-                                                    showSecondaryValues="true"
-                                                    items="{ path: 'upload>/customFieldTargetOptions', templateShareable: false }">
-                                                    <core:ListItem
-                                                        key="{upload>key}"
-                                                        text="{upload>text}" />
-                                                </ComboBox>
-                                                <ComboBox
-                                                    width="100%"
-                                                    visible="{= ${upload>entity} === 'ITEM' }"
-                                                    selectedKey="{upload>purchaseOrderItem}"
-                                                    selectionChange=".onCustomFieldItemChange"
-                                                    placeholder="{i18n>colItem}"
-                                                    items="{ path: 'upload>itemOptions', templateShareable: false }">
-                                                    <core:Item key="{upload>key}" text="{upload>text}" />
-                                                </ComboBox>
-                                                <ComboBox
-                                                    width="100%"
-                                                    visible="{= ${upload>fieldOptions}.length > 0 }"
-                                                    selectedKey="{upload>odataName}"
-                                                    selectionChange=".onCustomFieldSelectionChange"
-                                                    placeholder="{i18n>colField}"
-                                                    showSecondaryValues="true"
-                                                    items="{ path: 'upload>fieldOptions', templateShareable: false }">
-                                                    <core:ListItem
-                                                        key="{upload>odataName}"
-                                                        text="{upload>text}"
-                                                        additionalText="{upload>edmType}" />
-                                                </ComboBox>
-                                                <Input
-                                                    width="100%"
-                                                    visible="{= ${upload>fieldOptions}.length === 0 }"
-                                                    value="{upload>odataName}"
-                                                    change=".onCustomFieldNameChange"
-                                                    placeholder="{i18n>uploadODataTechnicalName}" />
-                                                <VBox>
-                                                    <Input
-                                                        width="100%"
-                                                        visible="{= ${upload>valueType} !== 'BOOLEAN' }"
-                                                        type="{upload>valueInputType}"
-                                                        value="{upload>value}"
-                                                        valueState="{upload>valueState}"
-                                                        valueStateText="{upload>valueStateText}"
-                                                        change=".onCustomFieldValueChange"
-                                                        class="uploadCustomFieldValueInput"
-                                                        placeholder="{upload>valuePlaceholder}" />
-                                                    <Select
-                                                        width="100%"
-                                                        visible="{= ${upload>valueType} === 'BOOLEAN' }"
-                                                        selectedKey="{upload>value}"
-                                                        valueState="{upload>valueState}"
-                                                        change=".onCustomFieldBooleanChange">
-                                                        <core:Item key="" text="" />
-                                                        <core:Item key="true" text="true" />
-                                                        <core:Item key="false" text="false" />
-                                                    </Select>
-                                                </VBox>
-                                                <Select
-                                                    width="100%"
-                                                    selectedKey="{upload>valueType}"
-                                                    change=".onCustomFieldValueTypeChange">
-                                                    <core:Item key="STRING" text="{i18n>typeString}" />
-                                                    <core:Item key="NUMBER" text="{i18n>typeNumber}" />
-                                                    <core:Item key="BOOLEAN" text="{i18n>typeBoolean}" />
-                                                    <core:Item key="DATE" text="{i18n>typeDate}" />
-                                                </Select>
-                                                <Button
-                                                    icon="sap-icon://decline"
-                                                    type="Transparent"
-                                                    tooltip="{i18n>uploadRemoveField}"
-                                                    press=".onRemoveCustomField" />
-                                            </cells>
-                                        </ColumnListItem>
-                                    </items>
-                                </Table>
                             </VBox>
 
                             <IconTabBar
@@ -336,6 +218,7 @@
                             <core:Icon src="sap-icon://alert" size="2.5rem" class="sapUiSmallMarginBottom uploadDropIcon" />
                             <Title text="{i18n>uploadPreviewErrorTitle}" level="H4" textAlign="Center" />
                             <Text text="{i18n>uploadPreviewErrorText}" class="sapUiTinyMarginTop" textAlign="Center" />
+                            <Text text="{i18n>uploadPreviewErrorAction}" class="uploadFileMeta sapUiMediumMarginTop" textAlign="Center" />
                         </VBox>
 
                         <!-- Results state: row-level backend responses are split into success and failed tabs. -->
@@ -354,6 +237,13 @@
                                     <ObjectStatus text="{ path: 'upload>/totalErrors', formatter: '.formatUploadFailedText' }" state="{= ${upload>/totalErrors} > 0 ? 'Error' : 'None' }" icon="sap-icon://error" />
                                 </HBox>
                             </HBox>
+
+                            <MessageStrip
+                                visible="{= ${upload>/totalErrors} > 0 }"
+                                text="{i18n>uploadResultsErrorGuide}"
+                                type="Warning"
+                                showIcon="true"
+                                class="sapUiSmallMarginBottom" />
 
                             <IconTabBar expandable="false">
                                 <items>

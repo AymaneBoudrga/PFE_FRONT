@@ -39,13 +39,44 @@
                 </HBox>
 
                 <VBox class="uploadShellCard sapUiMediumMarginBottom">
+                    <MessageStrip
+                        text="{i18n>purchaseOrdersGuideOverview}"
+                        type="Information"
+                        showIcon="true"
+                        class="sapUiSmallMarginBottom" />
+
                     <!-- Bulk Modify panel: only visible in bulk edit mode. It prepares section/field/value drafts and target records before Save Changes. -->
                     <VBox
                         visible="{purchaseOrders>/bulkEdit/enabled}"
                         class="purchaseOrderBulkEditPanel sapUiSmallMarginBottom">
-                        <Text
-                            text="{i18n>bulkEditHint}"
-                            class="uploadHelperText sapUiSmallMarginBottom" />
+                        <VBox class="purchaseOrderGuidancePanel sapUiSmallMarginBottom">
+                            <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="purchaseOrderGuideHeader">
+                                <Title text="{i18n>bulkEditGuideTitle}" level="H4" />
+                                <ObjectStatus
+                                    text="{i18n>bulkEditGuideSafety}"
+                                    state="Information"
+                                    icon="sap-icon://locked" />
+                            </HBox>
+                            <Text text="{i18n>bulkEditHint}" class="uploadHelperText sapUiTinyMarginTop" />
+                            <VBox class="purchaseOrderGuideList sapUiSmallMarginTop">
+                                <HBox alignItems="Start" class="purchaseOrderGuideLine">
+                                    <ObjectStatus text="1" state="Information" />
+                                    <Text text="{i18n>bulkEditGuideStepFilter}" wrapping="true" />
+                                </HBox>
+                                <HBox alignItems="Start" class="purchaseOrderGuideLine">
+                                    <ObjectStatus text="2" state="Information" />
+                                    <Text text="{i18n>bulkEditGuideStepSelect}" wrapping="true" />
+                                </HBox>
+                                <HBox alignItems="Start" class="purchaseOrderGuideLine">
+                                    <ObjectStatus text="3" state="Information" />
+                                    <Text text="{i18n>bulkEditGuideStepPrepare}" wrapping="true" />
+                                </HBox>
+                                <HBox alignItems="Start" class="purchaseOrderGuideLine">
+                                    <ObjectStatus text="4" state="Information" />
+                                    <Text text="{i18n>bulkEditGuideStepSave}" wrapping="true" />
+                                </HBox>
+                            </VBox>
+                        </VBox>
 
                         <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="purchaseOrderBulkEditToolbar sapUiSmallMarginBottom">
                             <HBox wrap="Wrap" class="historyStatusRow">
@@ -123,7 +154,7 @@
 
                             <MessageStrip
                                 visible="{= !${purchaseOrders>/bulkEdit/activeSectionKey} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }"
-                                text="{i18n>bulkEditSelectSection}"
+                                text="{i18n>bulkEditSelectSectionHelp}"
                                 type="Information"
                                 showIcon="true"
                                 class="sapUiSmallMarginBottom" />
@@ -152,6 +183,7 @@
                                             selectedKey="{purchaseOrders>/bulkEdit/activeSectionKey}"
                                             change=".onBulkEditSectionChange"
                                             enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} }"
+                                            placeholder="{i18n>bulkEditSelectSectionPlaceholder}"
                                             items="{purchaseOrders>/bulkEdit/availableSections}">
                                             <items>
                                                 <core:ListItem key="{purchaseOrders>key}" text="{purchaseOrders>title}" />
@@ -224,6 +256,7 @@
                                             value="{purchaseOrders>/bulkEdit/activeValue}"
                                             liveChange=".onBulkEditTextChange"
                                             enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} }"
+                                            placeholder="{i18n>bulkEditTextValuePlaceholder}"
                                             visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'text' }" />
                                         <DatePicker
                                             width="100%"
@@ -232,6 +265,7 @@
                                             valueFormat="yyyy-MM-dd"
                                             displayFormat="yyyy-MM-dd"
                                             enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} }"
+                                            placeholder="{i18n>bulkEditDateValuePlaceholder}"
                                             visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'date' }" />
                                         <CheckBox
                                             text="{i18n>bulkEditSetTrue}"
@@ -245,6 +279,7 @@
                                         <Label text="{i18n>bulkEditQueue}" />
                                         <Button
                                             text="+"
+                                            tooltip="{i18n>bulkEditQueueButtonTooltip}"
                                             type="Emphasized"
                                             press=".onAddBulkEditField"
                                             enabled="{= !!${purchaseOrders>/bulkEdit/activeFieldKey} &amp;&amp; !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/activeFieldOptionsBusy} }" />
@@ -351,6 +386,11 @@
 
                     <!-- Purchase-order filter bar. -->
                     <VBox class="purchaseOrderFilterPanel sapUiSmallMarginBottom">
+                        <MessageStrip
+                            text="{i18n>purchaseOrdersFilterGuide}"
+                            type="Information"
+                            showIcon="true"
+                            class="sapUiSmallMarginBottom" />
                         <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="End" class="purchaseOrderFilterToolbar sapUiSmallMarginBottom">
                             <VBox class="purchaseOrderSearchBox">
                                 <Label text="{i18n>filterSearch}" labelFor="purchaseOrderQuickSearch" />

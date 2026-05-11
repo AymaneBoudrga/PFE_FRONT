@@ -37,6 +37,19 @@
                 </HBox>
 
                 <MessageStrip
+                    text="{i18n>historyGuideOverview}"
+                    type="Information"
+                    showIcon="true"
+                    class="sapUiSmallMarginBottom" />
+
+                <MessageStrip
+                    visible="{= ${history>/failureCount} > 0 }"
+                    text="{i18n>historyErrorsGuide}"
+                    type="Warning"
+                    showIcon="true"
+                    class="sapUiSmallMarginBottom" />
+
+                <MessageStrip
                     visible="{history>/messageVisible}"
                     text="{history>/messageText}"
                     type="{history>/messageType}"
