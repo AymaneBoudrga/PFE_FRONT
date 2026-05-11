@@ -10,15 +10,8 @@
             <Bar>
                 <contentLeft>
                     <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" />
-                    <Title text="Purchase Orders" />
+                    <Title text="{i18n>purchaseOrdersTitle}" />
                 </contentLeft>
-                <contentRight>
-                    <Button
-                        text="{ui>/themeButtonText}"
-                        type="Transparent"
-                        tooltip="{ui>/themeButtonTooltip}"
-                        press=".onToggleTheme" />
-                </contentRight>
             </Bar>
         </customHeader>
 
@@ -31,16 +24,16 @@
                     alignItems="Center"
                     class="historyHeaderRow sapUiSmallMarginBottom">
                     <VBox class="historyIntroBlock">
-                        <Title text="Purchase orders" level="H2" />
-                        <Text text="Find orders, review details, and prepare controlled updates." class="uploadPageSub" />
+                        <Title text="{i18n>purchaseOrdersPageTitle}" level="H2" />
+                        <Text text="{i18n>purchaseOrdersSubtitle}" class="uploadPageSub" />
                     </VBox>
                     <HBox wrap="Wrap" class="historyStatusRow">
                         <Button
-                            text="{= ${purchaseOrders>/bulkEdit/enabled} ? 'Close Bulk Edit' : 'Bulk Edit' }"
+                            text="{= ${purchaseOrders>/bulkEdit/enabled} ? ${i18n>bulkEditClose} : ${i18n>bulkEditOpen} }"
                             icon="sap-icon://edit"
                             type="{= ${purchaseOrders>/bulkEdit/enabled} ? 'Emphasized' : 'Transparent' }"
                             press=".onToggleBulkEdit" />
-                        <Button text="Refresh" icon="sap-icon://refresh" type="Transparent" press=".onRefresh" />
+                        <Button text="{i18n>actionRefresh}" icon="sap-icon://refresh" type="Transparent" press=".onRefresh" />
                     </HBox>
                 </HBox>
 
@@ -50,18 +43,18 @@
                         visible="{purchaseOrders>/bulkEdit/enabled}"
                         class="purchaseOrderBulkEditPanel sapUiSmallMarginBottom">
                         <Text
-                            text="Filter the list, choose the records, then queue the fields to update."
+                            text="{i18n>bulkEditHint}"
                             class="uploadHelperText sapUiSmallMarginBottom" />
 
                         <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="purchaseOrderBulkEditToolbar sapUiSmallMarginBottom">
                             <HBox wrap="Wrap" class="historyStatusRow">
                                 <ObjectStatus
-                                    text="{= ${purchaseOrders>/bulkEdit/visibleCount} + ' rows in current filter' }"
+                                    text="{= ${purchaseOrders>/bulkEdit/visibleCount} + ' ' + ${i18n>bulkEditRowsInFilter} }"
                                     state="Information"
                                     icon="sap-icon://filter"
                                     class="sapUiTinyMarginEnd" />
                                 <ObjectStatus
-                                    text="{= ${purchaseOrders>/bulkEdit/selectedCount} + ' selected' }"
+                                    text="{= ${purchaseOrders>/bulkEdit/selectedCount} + ' ' + ${i18n>bulkEditSelected} }"
                                     state="Information"
                                     icon="sap-icon://multi-select" />
                             </HBox>
@@ -69,7 +62,7 @@
 
                         <MessageStrip
                             visible="{= ${purchaseOrders>/bulkEdit/selectedCount} === 0 }"
-                            text="Select purchase orders from the table before saving changes."
+                            text="{i18n>bulkEditSelectBeforeSave}"
                             type="Information"
                             showIcon="true"
                             class="sapUiSmallMarginBottom" />
@@ -79,23 +72,23 @@
                             <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="purchaseOrderBulkEditToolbar">
                                 <HBox wrap="Wrap" class="historyStatusRow">
                                     <ObjectStatus
-                                        text="{= ${purchaseOrders>/bulkEdit/editingActive} ? 'Bulk edit active' : 'Loading editor' }"
+                                        text="{= ${purchaseOrders>/bulkEdit/editingActive} ? ${i18n>bulkEditActive} : ${i18n>bulkEditLoadingEditor} }"
                                         state="{= ${purchaseOrders>/bulkEdit/editingActive} ? 'Information' : 'Warning' }"
                                         icon="{= ${purchaseOrders>/bulkEdit/editingActive} ? 'sap-icon://edit' : 'sap-icon://process' }"
                                         class="sapUiTinyMarginEnd" />
                                     <ObjectStatus
-                                        text="{= ${purchaseOrders>/bulkEdit/saving} ? 'Saving changes...' : (${purchaseOrders>/bulkEdit/editorBusy} ? 'Loading fields...' : 'Queue fields, select orders, then save') }"
+                                        text="{= ${purchaseOrders>/bulkEdit/saving} ? ${i18n>bulkEditSaving} : (${purchaseOrders>/bulkEdit/editorBusy} ? ${i18n>bulkEditLoadingFields} : ${i18n>bulkEditQueueThenSave}) }"
                                         state="Information"
                                         icon="sap-icon://activity-individual" />
                                 </HBox>
                                 <HBox wrap="Wrap" class="historyStatusRow">
                                     <Button
-                                        text="Reset Bulk Edit"
+                                        text="{i18n>actionResetBulkEdit}"
                                         type="Transparent"
                                         press=".onOpenBulkEditDialog"
                                         enabled="{= !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }" />
                                     <Button
-                                        text="Save Changes"
+                                        text="{i18n>actionSaveChanges}"
                                         type="Emphasized"
                                         press=".onApplyBulkEdit"
                                         enabled="{= ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }" />
@@ -103,47 +96,47 @@
                             </HBox>
 
                             <Text
-                                text="Queued changes apply only to the selected purchase orders and target records."
+                                text="{i18n>bulkEditQueuedApply}"
                                 class="uploadHelperText sapUiTinyMarginTop sapUiSmallMarginBottom" />
 
                             <MessageStrip
                                 visible="{purchaseOrders>/bulkEdit/editorBusy}"
-                                text="Loading editable fields..."
+                                text="{i18n>bulkEditLoadingFields}"
                                 type="Information"
                                 showIcon="true"
                                 class="sapUiSmallMarginBottom" />
 
                             <MessageStrip
                                 visible="{purchaseOrders>/bulkEdit/activeFieldOptionsBusy}"
-                                text="Loading values..."
+                                text="{i18n>bulkEditLoadingValues}"
                                 type="Information"
                                 showIcon="true"
                                 class="sapUiSmallMarginBottom" />
 
                             <MessageStrip
                                 visible="{purchaseOrders>/bulkEdit/recordOptionsBusy}"
-                                text="Loading target records..."
+                                text="{i18n>bulkEditLoadingRecords}"
                                 type="Information"
                                 showIcon="true"
                                 class="sapUiSmallMarginBottom" />
 
                             <MessageStrip
                                 visible="{= !${purchaseOrders>/bulkEdit/activeSectionKey} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }"
-                                text="Select a section."
+                                text="{i18n>bulkEditSelectSection}"
                                 type="Information"
                                 showIcon="true"
                                 class="sapUiSmallMarginBottom" />
 
                             <MessageStrip
                                 visible="{= !!${purchaseOrders>/bulkEdit/activeFieldKey} &amp;&amp; !${purchaseOrders>/bulkEdit/resultMessageVisible} }"
-                                text="{= ${purchaseOrders>/bulkEdit/activeField/label} ? ${purchaseOrders>/bulkEdit/activeField/label} + ' selected. Add it to the queue.' : '' }"
+                                text="{ path: 'purchaseOrders>/bulkEdit/activeField', formatter: '.formatBulkEditActiveFieldHint' }"
                                 type="Warning"
                                 showIcon="true"
                                 class="sapUiSmallMarginBottom" />
 
                             <MessageStrip
                                 visible="{= ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/resultMessageVisible} }"
-                                text="{= ${purchaseOrders>/bulkEdit/draftedChanges}.length + ' change' + (${purchaseOrders>/bulkEdit/draftedChanges}.length !== 1 ? 's' : '') + ' queued.' }"
+                                text="{ path: 'purchaseOrders>/bulkEdit/draftedChanges', formatter: '.formatBulkEditQueuedCount' }"
                                 type="Success"
                                 showIcon="true"
                                 class="sapUiSmallMarginBottom" />
@@ -151,7 +144,7 @@
                             <VBox class="purchaseOrderEditorCard sapUiSmallMarginBottom">
                                 <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="End" class="purchaseOrderBulkEditToolbar sapUiSmallMarginBottom">
                                     <VBox width="22rem">
-                                        <Label text="Section" labelFor="bulkEditSectionSelect" />
+                                        <Label text="{i18n>colSection}" labelFor="bulkEditSectionSelect" />
                                         <ComboBox
                                             id="bulkEditSectionSelect"
                                             width="100%"
@@ -166,14 +159,14 @@
                                     </VBox>
 
                                     <VBox width="22rem">
-                                        <Label text="Field" labelFor="bulkEditFieldSelect" />
+                                        <Label text="{i18n>colField}" labelFor="bulkEditFieldSelect" />
                                         <ComboBox
                                             id="bulkEditFieldSelect"
                                             width="100%"
                                             selectedKey="{purchaseOrders>/bulkEdit/activeFieldKey}"
                                             change=".onBulkEditFieldChange"
                                             enabled="{= !!${purchaseOrders>/bulkEdit/activeSectionKey} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }"
-                                            placeholder="Search fields"
+                                            placeholder="{i18n>bulkEditSearchFields}"
                                             items="{purchaseOrders>/bulkEdit/availableFields}">
                                             <items>
                                                 <core:ListItem
@@ -186,7 +179,7 @@
 
                                     <VBox width="22rem" visible="{purchaseOrders>/bulkEdit/targetRecordInputVisible}">
                                         <Label
-                                            text="Target records"
+                                            text="{i18n>bulkEditTargetRecords}"
                                             labelFor="bulkEditRecordSelect"
                                             visible="{purchaseOrders>/bulkEdit/targetRecordInputVisible}" />
                                         <MultiComboBox
@@ -197,7 +190,7 @@
                                             selectionFinish=".onBulkEditRecordSelectionChange"
                                             enabled="{= ${purchaseOrders>/bulkEdit/targetRecordInputVisible} &amp;&amp; ${purchaseOrders>/bulkEdit/selectedCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/recordOptionsBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/editorBusy} }"
                                             visible="{purchaseOrders>/bulkEdit/targetRecordInputVisible}"
-                                            placeholder="{= ${purchaseOrders>/bulkEdit/recordOptionsBusy} ? 'Loading records' : 'Search records' }"
+                                            placeholder="{= ${purchaseOrders>/bulkEdit/recordOptionsBusy} ? ${i18n>bulkEditLoadingRecordsShort} : ${i18n>bulkEditSearchRecords} }"
                                             items="{purchaseOrders>/bulkEdit/availableRecords}">
                                             <items>
                                                 <core:ListItem
@@ -209,7 +202,7 @@
                                     </VBox>
 
                                     <VBox width="22rem">
-                                        <Label text="New value" labelFor="bulkEditValueInput" />
+                                        <Label text="{i18n>bulkEditNewValue}" labelFor="bulkEditValueInput" />
                                         <ComboBox
                                             width="100%"
                                             selectedKey="{purchaseOrders>/bulkEdit/activeValue}"
@@ -218,7 +211,7 @@
                                             change=".onBulkEditSelectChange"
                                             enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} &amp;&amp; !${purchaseOrders>/bulkEdit/activeFieldOptionsBusy} }"
                                             visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'select' }"
-                                            placeholder="Enter or select value"
+                                            placeholder="{i18n>bulkEditEnterOrSelect}"
                                             items="{purchaseOrders>/bulkEdit/activeFieldOptions}">
                                             <items>
                                                 <core:Item key="{purchaseOrders>key}" text="{purchaseOrders>text}" />
@@ -240,7 +233,7 @@
                                             enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} }"
                                             visible="{= ${purchaseOrders>/bulkEdit/activeField/type} === 'date' }" />
                                         <CheckBox
-                                            text="Set value to true"
+                                            text="{i18n>bulkEditSetTrue}"
                                             selected="{parts:[{path:'purchaseOrders>/bulkEdit/activeValue'},{path:'purchaseOrders>/bulkEdit/activeField/type'}],formatter:'.coerceBooleanFieldValue'}"
                                             select=".onBulkEditBooleanSelect"
                                             enabled="{= !${purchaseOrders>/bulkEdit/editorBusy} }"
@@ -248,7 +241,7 @@
                                     </VBox>
 
                                     <VBox width="8rem">
-                                        <Label text="Queue" />
+                                        <Label text="{i18n>bulkEditQueue}" />
                                         <Button
                                             text="+"
                                             type="Emphasized"
@@ -258,7 +251,7 @@
                                 </HBox>
 
                                 <Text
-                                    text="{= ${purchaseOrders>/bulkEdit/draftedChanges}.length > 0 ? (${purchaseOrders>/bulkEdit/needsTargetRecords} ? 'Queued changes apply to the selected target records.' : 'Queued changes apply to selected purchase orders.') : (${purchaseOrders>/bulkEdit/activeField/label} ? 'Add ' + ${purchaseOrders>/bulkEdit/activeField/label} + ' to the queue.' : (${purchaseOrders>/bulkEdit/activeSectionKey} ? (${purchaseOrders>/bulkEdit/needsTargetRecords} ? 'Select a field and target records.' : 'Select a field.') : 'Select a section.')) }"
+                                    text="{ parts: [{ path: 'purchaseOrders>/bulkEdit/draftedChanges' }, { path: 'purchaseOrders>/bulkEdit/needsTargetRecords' }, { path: 'purchaseOrders>/bulkEdit/activeField' }, { path: 'purchaseOrders>/bulkEdit/activeSectionKey' }], formatter: '.formatBulkEditGuidance' }"
                                     class="uploadFileMeta" />
                             </VBox>
 
@@ -267,20 +260,20 @@
                                 items="{purchaseOrders>/bulkEdit/draftedChanges}"
                                 growing="true"
                                 growingThreshold="10"
-                                noDataText="No field changes added yet."
+                                noDataText="{i18n>bulkEditNoFieldChanges}"
                                 class="historyTable sapUiSmallMarginBottom">
                                 <columns>
                                     <Column>
-                                        <Text text="Section" />
+                                        <Text text="{i18n>colSection}" />
                                     </Column>
                                     <Column>
-                                        <Text text="Queued Field" />
+                                        <Text text="{i18n>colQueuedField}" />
                                     </Column>
                                     <Column>
-                                        <Text text="Value" />
+                                        <Text text="{i18n>colValue}" />
                                     </Column>
                                     <Column width="12rem">
-                                        <Text text="Action" />
+                                        <Text text="{i18n>colAction}" />
                                     </Column>
                                 </columns>
                                 <items>
@@ -291,12 +284,12 @@
                                             <Text text="{purchaseOrders>valueText}" wrapping="true" />
                                             <HBox wrap="Wrap">
                                                 <Button
-                                                    text="Edit"
+                                                    text="{i18n>actionEdit}"
                                                     type="Transparent"
                                                     press=".onEditBulkEditDraft"
                                                     enabled="{= !${purchaseOrders>/bulkEdit/saving} }" />
                                                 <Button
-                                                    text="Remove"
+                                                    text="{i18n>actionRemove}"
                                                     type="Transparent"
                                                     press=".onRemoveBulkEditDraft"
                                                     enabled="{= !${purchaseOrders>/bulkEdit/saving} }" />
@@ -319,52 +312,25 @@
                             items="{purchaseOrders>/bulkEdit/results}"
                             growing="true"
                             growingThreshold="10"
-                            noDataText="No update results yet."
+                            noDataText="{i18n>bulkEditNoResults}"
                             class="historyTable sapUiSmallMarginTop">
                             <columns>
-    <Column width="10rem">
-        <Text text="PO Number" />
-    </Column>
-    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true">
-        <Text text="Type" />
-    </Column>
-    <Column width="12rem" minScreenWidth="Tablet" demandPopin="true">
-        <Text text="Supplier" />
-    </Column>
-    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true">
-        <Text text="Company" />
-    </Column>
-    <Column width="8rem" minScreenWidth="Tablet" demandPopin="true">
-        <Text text="Purch. Org" />
-    </Column>
-    <Column width="8rem" minScreenWidth="Desktop" demandPopin="true">
-        <Text text="Purch. Group" />
-    </Column>
-    <Column width="10rem" minScreenWidth="Tablet" demandPopin="true">
-        <Text text="Created By" />
-    </Column>
-    <Column width="9rem" minScreenWidth="Tablet" demandPopin="true">
-        <Text text="PO Date" />
-    </Column>
-    <Column width="9rem" minScreenWidth="Desktop" demandPopin="true">
-        <Text text="Payment Terms" />
-    </Column>
-    <Column width="8rem" minScreenWidth="Desktop" demandPopin="true">
-        <Text text="Incoterms" />
-    </Column>
-    <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
-        <Text text="Incoterms Loc 1" />
-    </Column>
-    <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
-        <Text text="Incoterms Loc 2" />
-    </Column>
-    <Column width="10rem" minScreenWidth="Desktop" demandPopin="true">
-        <Text text="Last Updated" />
-    </Column>
-    <Column width="7rem" minScreenWidth="Tablet" demandPopin="true">
-        <Text text="Currency" />
-    </Column>
-</columns>
+                                <Column width="10rem">
+                                    <Text text="{i18n>colPoNumber}" />
+                                </Column>
+                                <Column minScreenWidth="Tablet" demandPopin="true">
+                                    <Text text="{i18n>colArea}" />
+                                </Column>
+                                <Column minScreenWidth="Desktop" demandPopin="true">
+                                    <Text text="{i18n>colDetails}" />
+                                </Column>
+                                <Column width="8rem">
+                                    <Text text="{i18n>colStatus}" />
+                                </Column>
+                                <Column>
+                                    <Text text="{i18n>colMessage}" />
+                                </Column>
+                            </columns>
                             <items>
                                 <ColumnListItem vAlign="Top">
                                     <cells>
@@ -372,7 +338,7 @@
                                         <Text text="{purchaseOrders>areaLabel}" />
                                         <Text text="{purchaseOrders>targetLabel}" wrapping="true" />
                                         <ObjectStatus
-                                            text="{= ${purchaseOrders>success} ? 'Saved' : 'Needs Review' }"
+                                            text="{ path: 'purchaseOrders>success', formatter: '.formatBulkEditResultStateText' }"
                                             state="{= ${purchaseOrders>success} ? 'Success' : 'Error' }"
                                             icon="{= ${purchaseOrders>success} ? 'sap-icon://accept' : 'sap-icon://error' }" />
                                         <Text text="{purchaseOrders>message}" wrapping="true" />
@@ -383,138 +349,102 @@
                     </VBox>
 
                     <!-- Purchase-order filter bar. -->
-                    <!-- Purchase-order filter bar. -->
-<VBox class="purchaseOrderFilterPanel sapUiSmallMarginBottom">
+                    <VBox class="purchaseOrderFilterPanel sapUiSmallMarginBottom">
+                        <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="End" class="purchaseOrderFilterToolbar sapUiSmallMarginBottom">
+                            <VBox class="purchaseOrderSearchBox">
+                                <Label text="{i18n>filterSearch}" labelFor="purchaseOrderQuickSearch" />
+                                <SearchField
+                                    id="purchaseOrderQuickSearch"
+                                    width="100%"
+                                    value="{purchaseOrders>/filters/searchQuery}"
+                                    liveChange=".onPurchaseOrderSearch"
+                                    search=".onPurchaseOrderSearch"
+                                    placeholder="{i18n>filterQuickPlaceholder}" />
+                            </VBox>
+                            <VBox class="purchaseOrderFilterPicker">
+                                <Label text="{i18n>filterFields}" labelFor="purchaseOrderAdaptFilters" />
+                                <MultiComboBox
+                                    id="purchaseOrderAdaptFilters"
+                                    width="100%"
+                                    selectedKeys="{purchaseOrders>/filters/selectedFieldKeys}"
+                                    selectionFinish=".onFilterFieldsSelectionChange"
+                                    placeholder="{i18n>filterAdapt}"
+                                    items="{purchaseOrders>/filters/availableFields}">
+                                    <items>
+                                        <core:Item key="{purchaseOrders>key}" text="{purchaseOrders>label}" />
+                                    </items>
+                                </MultiComboBox>
+                            </VBox>
+                            <VBox class="purchaseOrderStatusBox">
+                                <Label text="{i18n>filterStatus}" labelFor="purchaseOrderStatusFilter" />
+                                <Select
+                                    id="purchaseOrderStatusFilter"
+                                    width="100%"
+                                    selectedKey="{purchaseOrders>/filters/fixed/status}"
+                                    change=".onFixedFilterChange">
+                                    <items>
+                                        <core:Item key="" text="{i18n>filterAll}" />
+                                        <core:Item key="D" text="{i18n>statusDeleted}" />
+                                        <core:Item key="F" text="{i18n>statusFollowOnDocuments}" />
+                                        <core:Item key="I" text="{i18n>statusInApproval}" />
+                                        <core:Item key="N" text="{i18n>statusNotYetSent}" />
+                                        <core:Item key="O" text="{i18n>statusOutputError}" />
+                                        <core:Item key="R" text="{i18n>statusRejected}" />
+                                        <core:Item key="S" text="{i18n>statusSent}" />
+                                    </items>
+                                </Select>
+                            </VBox>
+                            <VBox class="purchaseOrderSortBox">
+                                <Label text="{i18n>filterSort}" labelFor="purchaseOrderSortSelect" />
+                                <Select
+                                    id="purchaseOrderSortSelect"
+                                    width="100%"
+                                    selectedKey="{purchaseOrders>/sortKey}"
+                                    change=".onSortChange">
+                                    <items>
+                                        <core:Item key="changedDesc" text="{i18n>sortLatestUpdated}" />
+                                        <core:Item key="createdDesc" text="{i18n>sortLatestCreated}" />
+                                        <core:Item key="poDesc" text="{i18n>sortHighestPo}" />
+                                        <core:Item key="poAsc" text="{i18n>sortLowestPo}" />
+                                    </items>
+                                </Select>
+                            </VBox>
+                            <HBox wrap="Wrap" class="historyStatusRow">
+                                <Button
+                                    text="{i18n>actionClear}"
+                                    type="Transparent"
+                                    press=".onClearFilters"
+                                    enabled="{= (${purchaseOrders>/filters/selectedFieldKeys}.length > 0 || !!${purchaseOrders>/filters/searchQuery} || !!${purchaseOrders>/filters/fixed/status}) &amp;&amp; !${purchaseOrders>/bulkEdit/saving} }" />
+                            </HBox>
+                        </HBox>
 
-    <!-- Row 1: Search + Editing Status + Supplier + Purchase Order + Purchasing Group + Company Code -->
-    <HBox wrap="NoWrap" justifyContent="Start" alignItems="End"
-          class="purchaseOrderFilterToolbar sapUiSmallMarginBottom">
-
-
-    </HBox>
-
-    <!-- Row 2: Status + Material + Plant + PO Date + Sort + Clear -->
-    <HBox wrap="NoWrap" justifyContent="Start" alignItems="End"
-      class="purchaseOrderFilterToolbar sapUiSmallMarginBottom">
-
-    <VBox class="sapUiSmallMarginEnd" width="18rem">
-        <Label text="Search" labelFor="purchaseOrderQuickSearch" />
-        <SearchField
-            id="purchaseOrderQuickSearch"
-            width="100%"
-            value="{purchaseOrders>/filters/searchQuery}"
-            liveChange=".onPurchaseOrderSearch"
-            search=".onPurchaseOrderSearch"
-            placeholder="PO, supplier, company, buyer" />
-    </VBox>
-
-    <VBox class="sapUiSmallMarginEnd" width="10rem">
-        <Label text="Editing Status" />
-        <Select
-            width="100%"
-            selectedKey="{purchaseOrders>/filters/fixed/editingStatus}"
-            change=".onFixedFilterChange">
-            <items>
-                <core:Item key="" text="All" />
-                <core:Item key="A" text="Own Draft" />
-                <core:Item key="X" text="Locked by Another User" />
-                <core:Item key="N" text="Unsaved Changes by Another User" />
-                <core:Item key="U" text="Unchanged" />
-            </items>
-        </Select>
-    </VBox>
-
-<VBox class="sapUiSmallMarginEnd" width="12rem">
-    <Label text="Filter fields" labelFor="purchaseOrderAdaptFilters" />
-    <MultiComboBox
-        id="purchaseOrderAdaptFilters"
-        width="100%"
-        selectedKeys="{purchaseOrders>/filters/selectedFieldKeys}"
-        selectionFinish=".onFilterFieldsSelectionChange"
-        placeholder="Adapt filters"
-        items="{purchaseOrders>/filters/availableFields}">
-        <items>
-            <core:Item key="{purchaseOrders>key}" text="{purchaseOrders>label}" />
-        </items>
-    </MultiComboBox>
-</VBox>
-        <VBox class="sapUiSmallMarginEnd" width="9rem">
-            <Label text="Status" />
-            <Select
-                width="100%"
-                selectedKey="{purchaseOrders>/filters/fixed/status}"
-                change=".onFixedFilterChange">
-                <items>
-                    <core:Item key="" text="" />
-                    <core:Item key="D" text="Deleted" />
-                    <core:Item key="D" text="Draft" />
-                    <core:Item key="F" text="Follow-On Documents" />
-                    <core:Item key="I" text="In Approval" />
-                    <core:Item key="N" text="Not Yet Sent" />
-                    <core:Item key="O" text="Output Error" />
-                    <core:Item key="R" text="Rejected" />
-                    <core:Item key="S" text="Sent" />
-
-                </items>
-            </Select>
-        </VBox>
-
-
-        <VBox class="sapUiSmallMarginEnd" width="13rem">
-            <Label text="Sort" labelFor="purchaseOrderSortSelect" />
-            <Select
-                id="purchaseOrderSortSelect"
-                width="100%"
-                selectedKey="{purchaseOrders>/sortKey}"
-                change=".onSortChange">
-                <items>
-                    <core:Item key="changedDesc" text="Latest updated first" />
-                    <core:Item key="createdDesc" text="Latest created first" />
-                    <core:Item key="poDesc" text="Highest PO first" />
-                    <core:Item key="poAsc" text="Lowest PO first" />
-                </items>
-            </Select>
-        </VBox>
-
-       <VBox justifyContent="End">
-            <Label text="&#160;" />
-            <Button
-                text="Clear"
-                type="Transparent"
-                press=".onClearFilters"
-                enabled="{= !${purchaseOrders>/bulkEdit/saving} }" />
-        </VBox>
-
-    </HBox>
-
-    <HBox
-    wrap="Wrap"
-    alignItems="Start"
-    class="purchaseOrderFilterChips sapUiSmallMarginTop"
-    visible="{= ${purchaseOrders>/filters/activeFilters}.length > 0 }"
-    items="{purchaseOrders>/filters/activeFilters}">
-    <items>
-        <VBox width="18rem" class="sapUiMediumMarginEnd sapUiSmallMarginBottom">
-                <Label text="{purchaseOrders>label}" />
-                <Input
-                    width="100%"
-                    value="{purchaseOrders>value}"
-                    liveChange=".onTableFilterValueChange"
-                    change=".onTableFilterValueChange"
-                    visible="{= ${purchaseOrders>edmType} !== 'Edm.Date' &amp;&amp; ${purchaseOrders>edmType} !== 'Edm.DateTimeOffset' &amp;&amp; ${purchaseOrders>type} !== 'date' }" />
-                <DatePicker
-                    width="100%"
-                    value="{purchaseOrders>value}"
-                    change=".onTableFilterValueChange"
-                    valueFormat="yyyy-MM-dd"
-                    displayFormat="yyyy-MM-dd"
-                    placeholder="Select date"
-                    visible="{= ${purchaseOrders>edmType} === 'Edm.Date' || ${purchaseOrders>edmType} === 'Edm.DateTimeOffset' || ${purchaseOrders>type} === 'date' }" />
-            </VBox>
-        </items>
-    </HBox>
-
-</VBox>
+                        <HBox
+                            wrap="Wrap"
+                            alignItems="End"
+                            class="purchaseOrderFilterChips"
+                            visible="{= ${purchaseOrders>/filters/activeFilters}.length > 0 }"
+                            items="{purchaseOrders>/filters/activeFilters}">
+                            <items>
+                                <VBox width="14rem">
+                                    <Label text="{purchaseOrders>label}" />
+                                    <Input
+                                        width="100%"
+                                        value="{purchaseOrders>value}"
+                                        liveChange=".onTableFilterValueChange"
+                                        change=".onTableFilterValueChange"
+                                        visible="{= ${purchaseOrders>edmType} !== 'Edm.Date' &amp;&amp; ${purchaseOrders>edmType} !== 'Edm.DateTimeOffset' &amp;&amp; ${purchaseOrders>type} !== 'date' }" />
+                                    <DatePicker
+                                        width="100%"
+                                        value="{purchaseOrders>value}"
+                                        change=".onTableFilterValueChange"
+                                        valueFormat="yyyy-MM-dd"
+                                        displayFormat="yyyy-MM-dd"
+                                        placeholder="{i18n>filterSelectDate}"
+                                        visible="{= ${purchaseOrders>edmType} === 'Edm.Date' || ${purchaseOrders>edmType} === 'Edm.DateTimeOffset' || ${purchaseOrders>type} === 'date' }" />
+                                </VBox>
+                            </items>
+                        </HBox>
+                    </VBox>
 
                     <!-- Purchase order list: switches from navigation-only rows to MultiSelect rows when Bulk Edit is enabled. -->
                     <Table
@@ -527,24 +457,24 @@
                         growingScrollToLoad="true"
                         growingThreshold="20"
                         items="{ path: '/PurchaseOrder' }"
-                        noDataText="No purchase orders found."
+                        noDataText="{i18n>purchaseOrdersNoData}"
                         class="historyTable">
                         <headerToolbar>
                             <OverflowToolbar visible="{purchaseOrders>/bulkEdit/enabled}">
-                                <Title text="Purchase order selection" level="H3" />
+                                <Title text="{i18n>bulkEditSelectionTitle}" level="H3" />
                                 <ToolbarSpacer />
                                 <ObjectStatus
-                                    text="{= ${purchaseOrders>/bulkEdit/selectedCount} + ' selected' }"
+                                    text="{= ${purchaseOrders>/bulkEdit/selectedCount} + ' ' + ${i18n>bulkEditSelected} }"
                                     state="Information"
                                     icon="sap-icon://multi-select" />
                                 <Button
-                                    text="{= ${purchaseOrders>/bulkEdit/selectionLoading} ? 'Loading Filtered Rows' : 'Select Filtered Rows' }"
+                                    text="{= ${purchaseOrders>/bulkEdit/selectionLoading} ? ${i18n>bulkEditLoadingFiltered} : ${i18n>bulkEditSelectFiltered} }"
                                     icon="sap-icon://multiselect-all"
                                     type="Transparent"
                                     press=".onSelectVisiblePurchaseOrders"
                                     enabled="{= ${purchaseOrders>/bulkEdit/visibleCount} > 0 &amp;&amp; !${purchaseOrders>/bulkEdit/saving} &amp;&amp; !${purchaseOrders>/bulkEdit/selectionLoading} }" />
                                 <Button
-                                    text="Clear Selection"
+                                    text="{i18n>bulkEditClearSelection}"
                                     icon="sap-icon://decline"
                                     type="Transparent"
                                     press=".onClearBulkSelection"
@@ -553,46 +483,46 @@
                         </headerToolbar>
                         <columns>
                             <Column width="9rem">
-                                <Text text="PO Number" />
+                                <Text text="{i18n>colPoNumber}" />
                             </Column>
                             <Column minScreenWidth="Tablet" demandPopin="true">
-                                <Text text="Type" />
+                                <Text text="{i18n>colType}" />
                             </Column>
                             <Column minScreenWidth="Tablet" demandPopin="true">
-                                <Text text="Supplier" />
+                                <Text text="{i18n>colSupplier}" />
                             </Column>
                             <Column minScreenWidth="Tablet" demandPopin="true">
-                                <Text text="Company Code" />
+                                <Text text="{i18n>colCompanyCode}" />
                             </Column>
                             <Column minScreenWidth="Tablet" demandPopin="true">
-                                <Text text="Purchasing Org" />
+                                <Text text="{i18n>colPurchasingOrg}" />
                             </Column>
                             <Column minScreenWidth="Desktop" demandPopin="true">
-                                <Text text="Purchasing Group" />
+                                <Text text="{i18n>colPurchasingGroup}" />
                             </Column>
                             <Column minScreenWidth="Tablet" demandPopin="true">
-                                <Text text="Created By" />
+                                <Text text="{i18n>colCreatedBy}" />
                             </Column>
                             <Column minScreenWidth="Tablet" demandPopin="true">
-                                <Text text="PO Date" />
+                                <Text text="{i18n>colPoDate}" />
                             </Column>
                             <Column minScreenWidth="Desktop" demandPopin="true">
-                                <Text text="Payment Terms" />
+                                <Text text="{i18n>colPaymentTerms}" />
                             </Column>
                             <Column minScreenWidth="Desktop" demandPopin="true">
-                                <Text text="Incoterms" />
+                                <Text text="{i18n>colIncoterms}" />
                             </Column>
                             <Column minScreenWidth="Desktop" demandPopin="true">
-                                <Text text="Incoterms Location 1" />
+                                <Text text="{i18n>colIncotermsLocation1}" />
                             </Column>
                             <Column minScreenWidth="Desktop" demandPopin="true">
-                                <Text text="Incoterms Location 2" />
+                                <Text text="{i18n>colIncotermsLocation2}" />
                             </Column>
                             <Column minScreenWidth="Desktop" demandPopin="true">
-                                <Text text="Last Updated" />
+                                <Text text="{i18n>colLastUpdated}" />
                             </Column>
                             <Column width="7rem" minScreenWidth="Tablet" demandPopin="true">
-                                <Text text="Currency" />
+                                <Text text="{i18n>colCurrency}" />
                             </Column>
                         </columns>
                         <items>

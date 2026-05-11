@@ -11,15 +11,10 @@
             <Bar>
                 <contentLeft>
                     <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" />
-                    <Title text="Session Details" />
+                    <Title text="{i18n>historySessionTitle}" />
                 </contentLeft>
                 <contentRight>
-                    <Button
-                        text="{ui>/themeButtonText}"
-                        type="Transparent"
-                        tooltip="{ui>/themeButtonTooltip}"
-                        press=".onToggleTheme" />
-                    <Button text="Purchase Orders" type="Transparent" press=".onShowPurchaseOrders" />
+                    <Button text="{i18n>navPurchaseOrders}" type="Transparent" press=".onShowPurchaseOrders" />
                 </contentRight>
             </Bar>
         </customHeader>
@@ -28,7 +23,7 @@
             <VBox class="sapUiResponsiveContentPadding historyPageContent">
                 <MessageStrip
                     visible="{= !${history>/selectedSession} }"
-                    text="No session details are available. Return to Upload History and choose a session."
+                    text="{i18n>historyNoSession}"
                     type="Information"
                     showIcon="true"
                     class="sapUiSmallMarginBottom" />
@@ -40,8 +35,8 @@
                         alignItems="Center"
                         class="historyHeaderRow sapUiSmallMarginBottom">
                         <VBox class="historyIntroBlock">
-                            <Title text="History session details" level="H2" />
-                            <Text text="Review the uploaded result and the real field changes captured for this session." class="uploadPageSub" />
+                            <Title text="{i18n>historySessionDetails}" level="H2" />
+                            <Text text="{i18n>historySessionSubtitle}" class="uploadPageSub" />
                         </VBox>
                         <ObjectStatus
                             text="{history>/selectedSession/statusText}"
@@ -57,23 +52,23 @@
                             <ObjectStatus text="{history>/selectedSession/action}" state="Information" icon="sap-icon://activity-individual" />
                         </HBox>
 
-                        <Title text="Summary" level="H5" class="sapUiSmallMarginBottom" />
+                        <Title text="{i18n>historySummary}" level="H5" class="sapUiSmallMarginBottom" />
                         <HBox wrap="Wrap" class="historyStatusRow sapUiMediumMarginBottom">
                             <ObjectNumber number="{history>/selectedSession/totalProcessed}" unit="Processed" />
                             <ObjectNumber number="{history>/selectedSession/totalSuccess}" unit="Successful" state="Success" />
                             <ObjectNumber number="{history>/selectedSession/totalErrors}" unit="Errors" state="{= ${history>/selectedSession/totalErrors} ? 'Error' : 'None' }" />
                         </HBox>
 
-                        <Title text="Reference" level="H5" class="sapUiSmallMarginBottom" />
+                        <Title text="{i18n>historyReference}" level="H5" class="sapUiSmallMarginBottom" />
                         <VBox class="sapUiSmallMarginBottom">
-                            <Label text="File" />
+                            <Label text="{i18n>colFile}" />
                             <Text text="{history>/selectedSession/fileName}" wrapping="true" />
-                            <Label text="Input PO" class="sapUiSmallMarginTop" />
+                            <Label text="{i18n>colInputPo}" class="sapUiSmallMarginTop" />
                             <Text text="{history>/selectedSession/purchaseOrderInput}" />
-                            <Label text="Result PO" class="sapUiSmallMarginTop" />
+                            <Label text="{i18n>colResultPo}" class="sapUiSmallMarginTop" />
                             <Text text="{history>/selectedSession/purchaseOrderResult}" />
                             <Button
-                                text="Open Purchase Order Details"
+                                text="{i18n>actionOpenPurchaseOrderDetails}"
                                 type="Transparent"
                                 press=".onOpenPurchaseOrder"
                                 visible="{= !!${history>/selectedSession/purchaseOrderResult} || !!${history>/selectedSession/purchaseOrderInput} }"
@@ -81,14 +76,14 @@
                         </VBox>
 
                         <VBox visible="{= !!${history>/selectedSession/message} }">
-                            <Title text="Message" level="H5" class="sapUiSmallMarginBottom" />
+                            <Title text="{i18n>colMessage}" level="H5" class="sapUiSmallMarginBottom" />
                             <Text text="{history>/selectedSession/message}" wrapping="true" />
                         </VBox>
 
-                        <Title text="Change Story" level="H5" class="sapUiMediumMarginTop sapUiSmallMarginBottom" />
+                        <Title text="{i18n>historyChangeStory}" level="H5" class="sapUiMediumMarginTop sapUiSmallMarginBottom" />
                         <Text
                             visible="{= !${history>/selectedSession/changeCount} }"
-                            text="No field-level changes were captured for this session."
+                            text="{i18n>historyNoFieldChanges}"
                             wrapping="true"
                             class="sapUiSmallMarginBottom" />
 
@@ -97,7 +92,7 @@
                             class="sapUiSmallMarginBottom">
                             <HBox wrap="Wrap" class="historyStatusRow sapUiSmallMarginBottom">
                                 <ObjectStatus
-                                    text="{= ${history>/selectedSession/changeCount} + ' field changes captured' }"
+                                    text="{ path: 'history>/selectedSession/changeCount', formatter: '.formatFieldChangesCaptured' }"
                                     state="Information"
                                     icon="sap-icon://compare" />
                             </HBox>
@@ -106,7 +101,7 @@
                                 items="{ path: 'history>/selectedSession/changeEntries', templateShareable: false }"
                                 growing="true"
                                 growingThreshold="8"
-                                noDataText="No field changes were captured.">
+                                noDataText="{i18n>historyNoFieldChangesCaptured}">
                                 <items>
                                     <CustomListItem>
                                         <!-- Field-level changes merged from all rows in this backend session/result. -->
@@ -117,11 +112,11 @@
                                             </HBox>
                                             <HBox wrap="Wrap" class="historyStatusRow">
                                                 <VBox class="sapUiTinyMarginEnd">
-                                                    <Label text="From" />
+                                                    <Label text="{i18n>colFrom}" />
                                                     <Text text="{history>fromValue}" wrapping="true" />
                                                 </VBox>
                                                 <VBox>
-                                                    <Label text="To" />
+                                                    <Label text="{i18n>colTo}" />
                                                     <Text text="{history>toValue}" wrapping="true" />
                                                 </VBox>
                                             </HBox>

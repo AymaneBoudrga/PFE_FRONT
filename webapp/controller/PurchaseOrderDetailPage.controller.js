@@ -38,12 +38,12 @@ sap.ui.define([
         OrderPriceUnit: true
     };
     var DETAIL_SECTIONS = [
-        { key: "header", text: "Header" },
-        { key: "items", text: "Items" },
-        { key: "scheduleLines", text: "Schedule Lines" },
-        { key: "accountAssignments", text: "Account Assignments" },
-        { key: "poNotes", text: "Header Texts" },
-        { key: "itemNotes", text: "Item Texts" }
+        { key: "header", textKey: "detailSectionHeader" },
+        { key: "items", textKey: "detailSectionItems" },
+        { key: "scheduleLines", textKey: "detailSectionScheduleLines" },
+        { key: "accountAssignments", textKey: "detailSectionAccountAssignments" },
+        { key: "poNotes", textKey: "detailSectionHeaderTexts" },
+        { key: "itemNotes", textKey: "detailSectionItemTexts" }
     ];
 
     var TECHNICAL_OR_NAV_FIELDS = {
@@ -79,7 +79,7 @@ sap.ui.define([
                     fieldOptions: []
                 },
                 activeSectionKey: "header",
-                sections: DETAIL_SECTIONS,
+                sections: this._detailSections(),
                 items: [],
                 scheduleLines: [],
                 accountAssignments: [],
@@ -95,6 +95,19 @@ sap.ui.define([
             return this.getView().getModel("purchaseOrderDetail");
         },
 
+        _text: function (sKey, aArgs) {
+            return this.getOwnerComponent().getText(sKey, aArgs);
+        },
+
+        _detailSections: function () {
+            return DETAIL_SECTIONS.map(function (oSection) {
+                return {
+                    key: oSection.key,
+                    text: this._text(oSection.textKey)
+                };
+            }.bind(this));
+        },
+
         _setMessage: function (sType, sText, bVisible) {
             this._uiModel().setProperty("/messageType", sType);
             this._uiModel().setProperty("/messageText", sText);
@@ -105,7 +118,7 @@ sap.ui.define([
             // Supplier addresses are optional in the expand response; build the
             // compact multi-line text only from fields that actually exist.
             if (!oAddress) {
-                return "No supplier address returned.";
+                return this._text("detailNoSupplierAddress");
             }
 
             return [
@@ -113,7 +126,41 @@ sap.ui.define([
                 oAddress.CityName,
                 oAddress.PostalCode,
                 oAddress.Country
-            ].filter(Boolean).join(", ") || "No supplier address returned.";
+            ].filter(Boolean).join(", ") || this._text("detailNoSupplierAddress");
+        },
+
+        formatFilledCount: function (iCount) {
+            return this._text("detailFilledCount", [this._countCollection(iCount)]);
+        },
+
+        formatFilteredFilledCount: function (iVisible, iTotal) {
+            iVisible = this._countCollection(iVisible);
+            iTotal = this._countCollection(iTotal);
+            return Number(iVisible) === Number(iTotal) ?
+                this._text("detailFilledCount", [iTotal || 0]) :
+                this._text("detailFilteredFilledCount", [iVisible || 0, iTotal || 0]);
+        },
+
+        formatItemStatusText: function (sItem) {
+            return this._text("detailItemStatus", [sItem || ""]);
+        },
+
+        formatItemCount: function (iVisible, iTotal) {
+            return Number(iVisible) === Number(iTotal) ?
+                this._text("detailItemCount", [iTotal || 0]) :
+                this._text("detailFilteredItemCount", [iVisible || 0, iTotal || 0]);
+        },
+
+        formatScheduleLineCount: function (iCount) {
+            return this._text("detailScheduleLineCount", [this._countCollection(iCount)]);
+        },
+
+        formatAssignmentCount: function (iCount) {
+            return this._text("detailAssignmentCount", [this._countCollection(iCount)]);
+        },
+
+        formatItemTextCount: function (iCount) {
+            return this._text("detailItemTextCount", [this._countCollection(iCount)]);
         },
 
         _countCollection: function (aItems) {
@@ -337,11 +384,11 @@ sap.ui.define([
         _applyItemAdditionalFieldFilterOptions: function (aRows) {
             this._uiModel().setProperty(
                 "/itemAdditionalFieldFilters/itemOptions",
-                this._buildDistinctAdditionalFieldOptions(aRows, "item", "All items")
+                this._buildDistinctAdditionalFieldOptions(aRows, "item", this._text("detailAllItems"))
             );
             this._uiModel().setProperty(
                 "/itemAdditionalFieldFilters/fieldOptions",
-                this._buildDistinctAdditionalFieldOptions(aRows, "property", "All fields", "label")
+                this._buildDistinctAdditionalFieldOptions(aRows, "property", this._text("detailAllFields"), "label")
             );
         },
 
@@ -498,11 +545,11 @@ sap.ui.define([
                     that._applyItemFilter();
 
                     if (!oResolvedPurchaseOrder.PurchaseOrder) {
-                        that._setMessage("Information", "No purchase-order details were returned for this number.", true);
+                        that._setMessage("Information", that._text("detailNoPurchaseOrderDetails"), true);
                     }
                 })
                 .catch(function (oError) {
-                    that._setMessage("Error", oError.message || "Could not load the purchase-order details.", true);
+                    that._setMessage("Error", oError.message || that._text("detailLoadError"), true);
                 })
                 .finally(function () {
                     that._uiModel().setProperty("/busy", false);
@@ -532,10 +579,6 @@ sap.ui.define([
 
         onDetailSectionChange: function (oEvent) {
             this._uiModel().setProperty("/activeSectionKey", oEvent.getSource().getSelectedKey() || "header");
-        },
-
-        onToggleTheme: function () {
-            this.getOwnerComponent().toggleThemeMode();
         },
 
         onNavBack: function () {

@@ -93,6 +93,42 @@ sap.ui.require([
         assert.strictEqual(oRow.x_order_quantity, false);
     });
 
+    QUnit.test("Overdelivery tolerance keeps the API field name with InPct", function (assert) {
+        var oRow = itemRow({
+            overdeliv_tolrtd_lmt_ratio_in_pct: "5"
+        }, {
+            overdeliv_tolrtd_lmt_ratio_in_pct: "0"
+        });
+
+        assert.strictEqual(oRow.overdeliv_tolrtd_lmt_ratio_in_pct, "5");
+        assert.strictEqual(oRow.overdeliv_tolrtd_lmt_ratio_pct, undefined);
+        assert.strictEqual(oRow.x_overdeliv_ratio_pct, true);
+    });
+
+    QUnit.test("Underdelivery tolerance keeps the API field name with InPct", function (assert) {
+        var oRow = itemRow({
+            underdlv_tolrtd_lmt_ratio_pct: "5"
+        }, {
+            underdeliv_tolrtd_lmt_ratio_in_pct: "0"
+        });
+
+        assert.strictEqual(oRow.underdeliv_tolrtd_lmt_ratio_in_pct, "5");
+        assert.strictEqual(oRow.underdlv_tolrtd_lmt_ratio_pct, undefined);
+        assert.strictEqual(oRow.x_underdlv_ratio_pct, true);
+    });
+
+    QUnit.test("Down payment percentage keeps the full API field name", function (assert) {
+        var oRow = itemRow({
+            down_payment_pct_of_tot_amt: "10.00"
+        }, {
+            down_payment_percentage_of_tot_amt: "0.00"
+        });
+
+        assert.strictEqual(oRow.down_payment_percentage_of_tot_amt, "10.00");
+        assert.strictEqual(oRow.down_payment_pct_of_tot_amt, undefined);
+        assert.strictEqual(oRow.x_down_payment_pct_of_tot_amt, true);
+    });
+
     QUnit.test("Expected example marks quantity and UoM changed but net price unchanged", function (assert) {
         var oRow = UploadService.addItemChangeFlags({
             purchase_order: "4500000795",

@@ -11,15 +11,8 @@
             <Bar>
                 <contentLeft>
                     <Button icon="sap-icon://nav-back" type="Transparent" press=".onNavBack" />
-                    <Title text="Purchase Order Details" />
+                    <Title text="{i18n>detailTitle}" />
                 </contentLeft>
-                <contentRight>
-                    <Button
-                        text="{ui>/themeButtonText}"
-                        type="Transparent"
-                        tooltip="{ui>/themeButtonTooltip}"
-                        press=".onToggleTheme" />
-                </contentRight>
             </Bar>
         </customHeader>
 
@@ -40,7 +33,7 @@
 
                 <VBox visible="{= !${purchaseOrderDetail>/busy} }">
                     <VBox class="uploadShellCard sapUiMediumMarginBottom">
-                        <Title text="Purchase Order Details" level="H2" class="sapUiSmallMarginBottom" />
+                        <Title text="{i18n>detailTitle}" level="H2" class="sapUiSmallMarginBottom" />
                         <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrder}" class="uploadPageSub sapUiSmallMarginBottom" />
                         <HBox wrap="Wrap" class="historyStatusRow">
                             <ObjectStatus text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrderType}" state="Information" icon="sap-icon://document" class="sapUiTinyMarginEnd" />
@@ -48,7 +41,7 @@
                             <ObjectStatus text="{purchaseOrderDetail>/purchaseOrder/PurchasingOrganization}" state="Information" icon="sap-icon://building" />
                         </HBox>
                         <HBox wrap="Wrap" alignItems="Center" class="sapUiSmallMarginTop">
-                            <Label text="Section" labelFor="detailSectionSelect" class="sapUiTinyMarginEnd" />
+                            <Label text="{i18n>colSection}" labelFor="detailSectionSelect" class="sapUiTinyMarginEnd" />
                             <Select
                                 id="detailSectionSelect"
                                 selectedKey="{purchaseOrderDetail>/activeSectionKey}"
@@ -65,52 +58,52 @@
                     <!-- Header cards show raw header/commercial fields plus controller-derived counts and totals. -->
                     <HBox wrap="Wrap" class="purchaseOrderDetailGrid" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'header' }">
                         <VBox class="uploadShellCard purchaseOrderDetailCard">
-                            <Title text="Header Overview" level="H5" class="sapUiSmallMarginBottom" />
+                            <Title text="{i18n>detailHeaderOverview}" level="H5" class="sapUiSmallMarginBottom" />
                             <f:SimpleForm editable="false" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" adjustLabelSpan="false" emptySpanXL="0" emptySpanL="0" emptySpanM="0" emptySpanS="0" columnsXL="1" columnsL="1" columnsM="1">
                                 <f:content>
-                                    <Label text="PO Number" />
+                                    <Label text="{i18n>colPoNumber}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrder}" />
-                                    <Label text="PO Type" />
+                                    <Label text="{i18n>colPoType}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrderType}" />
-                                    <Label text="PO Date" />
+                                    <Label text="{i18n>colPoDate}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/PurchaseOrderDate}" />
-                                    <Label text="Creation Date" />
+                                    <Label text="{i18n>colCreationDate}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/CreationDate}" />
-                                    <Label text="Last Changed" />
+                                    <Label text="{i18n>colLastChanged}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/LastChangeDateTime}" />
-                                    <Label text="Created By" />
+                                    <Label text="{i18n>colCreatedBy}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/CreatedByUser}" />
-                                    <Label text="Company Code" />
+                                    <Label text="{i18n>colCompanyCode}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/CompanyCode}" />
-                                    <Label text="Purchasing Organization" />
+                                    <Label text="{i18n>colPurchasingOrganization}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/PurchasingOrganization}" />
-                                    <Label text="Purchasing Group" />
+                                    <Label text="{i18n>colPurchasingGroup}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/PurchasingGroup}" />
-                                    <Label text="Payment Terms" />
+                                    <Label text="{i18n>colPaymentTerms}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/PaymentTerms}" />
-                                    <Label text="Document Currency" />
+                                    <Label text="{i18n>colDocumentCurrency}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/DocumentCurrency}" />
                                 </f:content>
                             </f:SimpleForm>
                         </VBox>
 
                         <VBox class="uploadShellCard purchaseOrderDetailCard">
-                            <Title text="Commercial Details" level="H5" class="sapUiSmallMarginBottom" />
+                            <Title text="{i18n>detailCommercialDetails}" level="H5" class="sapUiSmallMarginBottom" />
                             <f:SimpleForm editable="false" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" adjustLabelSpan="false" emptySpanXL="0" emptySpanL="0" emptySpanM="0" emptySpanS="0" columnsXL="1" columnsL="1" columnsM="1">
                                 <f:content>
-                                    <Label text="Supplier" />
+                                    <Label text="{i18n>colSupplier}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/Supplier}" />
-                                    <Label text="Phone" />
+                                    <Label text="{i18n>colPhone}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/SupplierPhoneNumber}" />
-                                    <Label text="Sales Person" />
+                                    <Label text="{i18n>colSalesPerson}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/SupplierRespSalesPersonName}" />
-                                    <Label text="Incoterms" />
+                                    <Label text="{i18n>colIncoterms}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/IncotermsClassification}" />
-                                    <Label text="Location 1" />
+                                    <Label text="{i18n>colLocation1}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/IncotermsLocation1}" />
-                                    <Label text="Location 2" />
+                                    <Label text="{i18n>colLocation2}" />
                                     <Text text="{purchaseOrderDetail>/purchaseOrder/IncotermsLocation2}" />
-                                    <Label text="Address" />
+                                    <Label text="{i18n>colAddress}" />
                                     <Text text="{purchaseOrderDetail>/supplierAddressDisplay}" wrapping="true" />
                                 </f:content>
                             </f:SimpleForm>
@@ -120,9 +113,9 @@
                     <HBox wrap="Wrap" class="purchaseOrderDetailGrid" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'header' || ${purchaseOrderDetail>/activeSectionKey} === 'items' }">
                         <VBox class="uploadShellCard purchaseOrderDetailCard" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'header' }">
                             <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
-                                <Title text="Filled Header Fields" level="H5" />
+                                <Title text="{i18n>detailFilledHeaderFields}" level="H5" />
                                 <ObjectStatus
-                                    text="{= ${purchaseOrderDetail>/headerAdditionalFields}.length + ' filled' }"
+                                    text="{ path: 'purchaseOrderDetail>/headerAdditionalFields', formatter: '.formatFilledCount' }"
                                     state="Information"
                                     icon="sap-icon://complete" />
                             </HBox>
@@ -130,7 +123,7 @@
                                 items="{purchaseOrderDetail>/headerAdditionalFields}"
                                 growing="true"
                                 growingThreshold="12"
-                                noDataText="No additional header fields returned."
+                                noDataText="{i18n>detailNoAdditionalHeaderFields}"
                                 class="historyTable purchaseOrderFilledFieldList">
                                 <items>
                                     <CustomListItem>
@@ -151,26 +144,26 @@
 
                         <VBox class="uploadShellCard purchaseOrderDetailCard" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'items' }">
                             <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
-                                <Title text="Filled Item Fields" level="H5" />
+                                <Title text="{i18n>detailFilledItemFields}" level="H5" />
                                 <ObjectStatus
-                                    text="{= ${purchaseOrderDetail>/itemAdditionalFields}.length === ${purchaseOrderDetail>/allItemAdditionalFields}.length ? ${purchaseOrderDetail>/allItemAdditionalFields}.length + ' filled' : ${purchaseOrderDetail>/itemAdditionalFields}.length + ' of ' + ${purchaseOrderDetail>/allItemAdditionalFields}.length + ' filled' }"
+                                    text="{ parts: [{ path: 'purchaseOrderDetail>/itemAdditionalFields' }, { path: 'purchaseOrderDetail>/allItemAdditionalFields' }], formatter: '.formatFilteredFilledCount' }"
                                     state="Information"
                                     icon="sap-icon://complete" />
                             </HBox>
                             <VBox class="purchaseOrderItemFilterPanel sapUiSmallMarginBottom">
                                 <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="End" class="purchaseOrderFilterToolbar">
                                     <VBox class="purchaseOrderSearchBox">
-                                        <Label text="Search" labelFor="filledItemFieldSearch" />
+                                        <Label text="{i18n>filterSearch}" labelFor="filledItemFieldSearch" />
                                         <SearchField
                                             id="filledItemFieldSearch"
                                             width="100%"
                                             value="{purchaseOrderDetail>/itemAdditionalFieldSearch}"
                                             liveChange=".onItemAdditionalFieldSearch"
                                             search=".onItemAdditionalFieldSearch"
-                                            placeholder="Field, property, value..." />
+                                            placeholder="{i18n>detailFieldSearchPlaceholder}" />
                                     </VBox>
                                     <VBox class="purchaseOrderItemFilterBox">
-                                        <Label text="Item" labelFor="filledItemFieldItemFilter" />
+                                        <Label text="{i18n>colItem}" labelFor="filledItemFieldItemFilter" />
                                         <Select
                                             id="filledItemFieldItemFilter"
                                             width="100%"
@@ -183,7 +176,7 @@
                                         </Select>
                                     </VBox>
                                     <VBox class="purchaseOrderItemFilterBox">
-                                        <Label text="Field" labelFor="filledItemFieldPropertyFilter" />
+                                        <Label text="{i18n>colField}" labelFor="filledItemFieldPropertyFilter" />
                                         <Select
                                             id="filledItemFieldPropertyFilter"
                                             width="100%"
@@ -197,7 +190,7 @@
                                     </VBox>
                                     <HBox wrap="Wrap" class="historyStatusRow">
                                         <Button
-                                            text="Clear"
+                                            text="{i18n>actionClear}"
                                             type="Transparent"
                                             press=".onClearItemAdditionalFieldFilters"
                                             enabled="{= !!${purchaseOrderDetail>/itemAdditionalFieldSearch} || !!${purchaseOrderDetail>/itemAdditionalFieldFilters/item} || !!${purchaseOrderDetail>/itemAdditionalFieldFilters/field} }" />
@@ -208,14 +201,14 @@
                                 items="{purchaseOrderDetail>/itemAdditionalFields}"
                                 growing="true"
                                 growingThreshold="12"
-                                noDataText="No filled item fields match the current filters."
+                                noDataText="{i18n>detailNoFilledItemFields}"
                                 class="historyTable purchaseOrderFilledFieldList">
                                 <items>
                                     <CustomListItem>
                                         <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" width="100%" class="purchaseOrderFilledFieldRow">
                                             <VBox class="sapUiTinyMarginEnd">
                                                 <HBox wrap="Wrap" alignItems="Center" class="sapUiTinyMarginBottom">
-                                                    <ObjectStatus text="{= 'Item ' + ${purchaseOrderDetail>item} }" state="Information" class="sapUiTinyMarginEnd" />
+                                                    <ObjectStatus text="{ path: 'purchaseOrderDetail>item', formatter: '.formatItemStatusText' }" state="Information" class="sapUiTinyMarginEnd" />
                                                     <Text text="{purchaseOrderDetail>label}" class="purchaseOrderFilledFieldLabel" />
                                                 </HBox>
                                                 <Text text="{purchaseOrderDetail>property}" class="uploadFileMeta" />
@@ -235,48 +228,48 @@
                     <VBox class="uploadShellCard sapUiMediumMarginBottom" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'items' }">
                         <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
                             <VBox>
-                                <Title text="Items" level="H5" />
+                                <Title text="{i18n>detailItems}" level="H5" />
                                 <Text
-                                    text="{= ${purchaseOrderDetail>/filteredItemCount} === ${purchaseOrderDetail>/itemCount} ? ${purchaseOrderDetail>/itemCount} + ' items' : ${purchaseOrderDetail>/filteredItemCount} + ' of ' + ${purchaseOrderDetail>/itemCount} + ' items' }"
+                                    text="{ parts: [{ path: 'purchaseOrderDetail>/filteredItemCount' }, { path: 'purchaseOrderDetail>/itemCount' }], formatter: '.formatItemCount' }"
                                     class="sapUiTinyMarginTop" />
                             </VBox>
                             <SearchField
                                 width="18rem"
                                 value="{purchaseOrderDetail>/itemSearch}"
                                 liveChange=".onItemSearch"
-                                placeholder="Search item, material, plant..." />
+                                placeholder="{i18n>detailItemSearchPlaceholder}" />
                         </HBox>
                         <Table
                             items="{purchaseOrderDetail>/items}"
                             growing="true"
                             growingScrollToLoad="true"
                             growingThreshold="20"
-                            noDataText="No items found for this purchase order."
+                            noDataText="{i18n>detailNoItems}"
                             class="historyTable">
                             <columns>
                                 <Column width="6rem">
-                                    <Text text="Item" />
+                                    <Text text="{i18n>colItem}" />
                                 </Column>
                                 <Column minScreenWidth="Tablet" demandPopin="true">
-                                    <Text text="Description" />
+                                    <Text text="{i18n>colDescription}" />
                                 </Column>
                                 <Column minScreenWidth="Tablet" demandPopin="true">
-                                    <Text text="Material" />
+                                    <Text text="{i18n>colMaterial}" />
                                 </Column>
                                 <Column width="8rem" minScreenWidth="Tablet" demandPopin="true">
-                                    <Text text="Quantity" />
+                                    <Text text="{i18n>colQuantity}" />
                                 </Column>
                                 <Column width="9rem" minScreenWidth="Tablet" demandPopin="true">
-                                    <Text text="Net Price" />
+                                    <Text text="{i18n>colNetPrice}" />
                                 </Column>
                                 <Column minScreenWidth="Desktop" demandPopin="true">
-                                    <Text text="Plant" />
+                                    <Text text="{i18n>colPlant}" />
                                 </Column>
                                 <Column minScreenWidth="Desktop" demandPopin="true">
-                                    <Text text="Material Group" />
+                                    <Text text="{i18n>colMaterialGroup}" />
                                 </Column>
                                 <Column width="8rem" minScreenWidth="Desktop" demandPopin="true">
-                                    <Text text="Price Unit" />
+                                    <Text text="{i18n>colPriceUnit}" />
                                 </Column>
                             </columns>
                             <items>
@@ -298,9 +291,9 @@
 
                     <VBox class="uploadShellCard sapUiMediumMarginBottom" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'scheduleLines' }">
                         <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
-                            <Title text="Schedule Lines" level="H5" />
+                            <Title text="{i18n>detailScheduleLines}" level="H5" />
                             <ObjectStatus
-                                text="{= ${purchaseOrderDetail>/scheduleLines}.length + ' schedule lines' }"
+                                text="{ path: 'purchaseOrderDetail>/scheduleLines', formatter: '.formatScheduleLineCount' }"
                                 state="Information"
                                 icon="sap-icon://calendar" />
                         </HBox>
@@ -308,26 +301,26 @@
                             items="{purchaseOrderDetail>/scheduleLines}"
                             growing="true"
                             growingThreshold="20"
-                            noDataText="No schedule lines found for this purchase order."
+                            noDataText="{i18n>detailNoScheduleLines}"
                             class="historyTable">
                             <columns>
                                 <Column width="6rem">
-                                    <Text text="Item" />
+                                    <Text text="{i18n>colItem}" />
                                 </Column>
                                 <Column width="7rem">
-                                    <Text text="Line" />
+                                    <Text text="{i18n>colLine}" />
                                 </Column>
                                 <Column minScreenWidth="Tablet" demandPopin="true">
-                                    <Text text="Delivery Date" />
+                                    <Text text="{i18n>colDeliveryDate}" />
                                 </Column>
                                 <Column minScreenWidth="Tablet" demandPopin="true">
-                                    <Text text="Quantity" />
+                                    <Text text="{i18n>colQuantity}" />
                                 </Column>
                                 <Column minScreenWidth="Desktop" demandPopin="true">
-                                    <Text text="Unit" />
+                                    <Text text="{i18n>colUnit}" />
                                 </Column>
                                 <Column minScreenWidth="Desktop" demandPopin="true">
-                                    <Text text="Batch" />
+                                    <Text text="{i18n>colBatch}" />
                                 </Column>
                             </columns>
                             <items>
@@ -347,9 +340,9 @@
 
                     <VBox class="uploadShellCard sapUiMediumMarginBottom" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'accountAssignments' }">
                         <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
-                            <Title text="Account Assignments" level="H5" />
+                            <Title text="{i18n>detailAccountAssignments}" level="H5" />
                             <ObjectStatus
-                                text="{= ${purchaseOrderDetail>/accountAssignments}.length + ' assignments' }"
+                                text="{ path: 'purchaseOrderDetail>/accountAssignments', formatter: '.formatAssignmentCount' }"
                                 state="Information"
                                 icon="sap-icon://account" />
                         </HBox>
@@ -357,26 +350,26 @@
                             items="{purchaseOrderDetail>/accountAssignments}"
                             growing="true"
                             growingThreshold="20"
-                            noDataText="No account assignments found for this purchase order."
+                            noDataText="{i18n>detailNoAccountAssignments}"
                             class="historyTable">
                             <columns>
                                 <Column width="6rem">
-                                    <Text text="Item" />
+                                    <Text text="{i18n>colItem}" />
                                 </Column>
                                 <Column width="7rem">
-                                    <Text text="Assign." />
+                                    <Text text="{i18n>colAssignment}" />
                                 </Column>
                                 <Column minScreenWidth="Tablet" demandPopin="true">
-                                    <Text text="Cost Center" />
+                                    <Text text="{i18n>colCostCenter}" />
                                 </Column>
                                 <Column minScreenWidth="Tablet" demandPopin="true">
-                                    <Text text="G/L Account" />
+                                    <Text text="{i18n>colGlAccount}" />
                                 </Column>
                                 <Column minScreenWidth="Desktop" demandPopin="true">
-                                    <Text text="Quantity" />
+                                    <Text text="{i18n>colQuantity}" />
                                 </Column>
                                 <Column minScreenWidth="Desktop" demandPopin="true">
-                                    <Text text="Net Amount" />
+                                    <Text text="{i18n>colNetAmount}" />
                                 </Column>
                             </columns>
                             <items>
@@ -396,9 +389,9 @@
 
                     <VBox class="uploadShellCard sapUiMediumMarginBottom" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'itemNotes' }">
                         <HBox justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiSmallMarginBottom">
-                            <Title text="Item Texts" level="H5" />
+                            <Title text="{i18n>detailItemTexts}" level="H5" />
                             <ObjectStatus
-                                text="{= ${purchaseOrderDetail>/itemNotes}.length + ' item texts' }"
+                                text="{ path: 'purchaseOrderDetail>/itemNotes', formatter: '.formatItemTextCount' }"
                                 state="Information"
                                 icon="sap-icon://notes" />
                         </HBox>
@@ -406,20 +399,20 @@
                             items="{purchaseOrderDetail>/itemNotes}"
                             growing="true"
                             growingThreshold="20"
-                            noDataText="No item texts found for this purchase order."
+                            noDataText="{i18n>detailNoItemTexts}"
                             class="historyTable">
                             <columns>
                                 <Column width="6rem">
-                                    <Text text="Item" />
+                                    <Text text="{i18n>colItem}" />
                                 </Column>
                                 <Column width="7rem">
-                                    <Text text="Text ID" />
+                                    <Text text="{i18n>colTextId}" />
                                 </Column>
                                 <Column width="7rem">
-                                    <Text text="Language" />
+                                    <Text text="{i18n>colLanguage}" />
                                 </Column>
                                 <Column>
-                                    <Text text="Text" />
+                                    <Text text="{i18n>colText}" />
                                 </Column>
                             </columns>
                             <items>
@@ -438,22 +431,22 @@
                     <!-- Partner and note tables display the remaining expanded child collections. -->
                     <HBox wrap="Wrap" class="purchaseOrderDetailGrid" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'header' || ${purchaseOrderDetail>/activeSectionKey} === 'poNotes' }">
                         <VBox class="uploadShellCard purchaseOrderDetailCard" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'header' }">
-                            <Title text="Partners" level="H5" class="sapUiSmallMarginBottom" />
+                            <Title text="{i18n>detailPartners}" level="H5" class="sapUiSmallMarginBottom" />
                             <Table
                                 items="{purchaseOrderDetail>/purchaseOrder/_PurchaseOrderPartner}"
                                 growing="true"
                                 growingThreshold="10"
-                                noDataText="No partner records found."
+                                noDataText="{i18n>detailNoPartners}"
                                 class="historyTable">
                                 <columns>
                                     <Column>
-                                        <Text text="Role" />
+                                        <Text text="{i18n>colRole}" />
                                     </Column>
                                     <Column minScreenWidth="Tablet" demandPopin="true">
-                                        <Text text="Partner" />
+                                        <Text text="{i18n>colPartner}" />
                                     </Column>
                                     <Column minScreenWidth="Desktop" demandPopin="true">
-                                        <Text text="Supplier Subrange" />
+                                        <Text text="{i18n>colSupplierSubrange}" />
                                     </Column>
                                 </columns>
                                 <items>
@@ -469,19 +462,19 @@
                         </VBox>
 
                         <VBox class="uploadShellCard purchaseOrderDetailCard" visible="{= ${purchaseOrderDetail>/activeSectionKey} === 'poNotes' }">
-                            <Title text="Header Texts" level="H5" class="sapUiSmallMarginBottom" />
+                            <Title text="{i18n>detailHeaderTexts}" level="H5" class="sapUiSmallMarginBottom" />
                             <Table
                                 items="{purchaseOrderDetail>/purchaseOrder/_PurchaseOrderNote}"
                                 growing="true"
                                 growingThreshold="10"
-                                noDataText="No note records found."
+                                noDataText="{i18n>detailNoNotes}"
                                 class="historyTable">
                                 <columns>
                                     <Column width="7rem">
-                                        <Text text="Language" />
+                                        <Text text="{i18n>colLanguage}" />
                                     </Column>
                                     <Column>
-                                        <Text text="Text" />
+                                        <Text text="{i18n>colText}" />
                                     </Column>
                                 </columns>
                                 <items>

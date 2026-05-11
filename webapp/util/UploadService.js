@@ -18,6 +18,7 @@ sap.ui.define([
         basicAuthPassword: ""
     };
     var TEMPLATE_FILENAME = "PO_UPLOAD_TEMPLATE.xlsx";
+    var TEMPLATE_FR_FILENAME = "PO_UPLOAD_TEMPLATE_FR.xlsx";
     var TEMPLATE_PATH = "assets/Template/PO_UPLOAD_TEMPLATE.xlsx";
     var CUSTOM_FIELD_MIN_COLUMN_WIDTH = 26;
     var CUSTOM_FIELD_MAX_COLUMN_WIDTH = 42;
@@ -102,8 +103,8 @@ sap.ui.define([
         is_completely_delivered: "x_is_completely_delivered",
         is_finally_invoiced: "x_is_finally_invoiced",
         is_order_ackn_rqd: "x_is_order_ackn_rqd",
-        overdeliv_tolrtd_lmt_ratio_pct: "x_overdeliv_ratio_pct",
-        underdlv_tolrtd_lmt_ratio_pct: "x_underdlv_ratio_pct",
+        overdeliv_tolrtd_lmt_ratio_in_pct: "x_overdeliv_ratio_pct",
+        underdeliv_tolrtd_lmt_ratio_in_pct: "x_underdlv_ratio_pct",
         account_assignment_category: "x_account_assignment_category",
         multi_acct_assgmt_distribution: "x_multi_acct_distribution",
         profit_center: "x_profit_center",
@@ -121,7 +122,7 @@ sap.ui.define([
         is_returns_item: "x_is_returns_item",
         purch_item_is_free_of_charge: "x_purch_item_is_free_of_charge",
         down_payment_type: "x_down_payment_type",
-        down_payment_pct_of_tot_amt: "x_down_payment_pct_of_tot_amt",
+        down_payment_percentage_of_tot_amt: "x_down_payment_pct_of_tot_amt",
         down_payment_amount: "x_down_payment_amount",
         down_payment_due_date: "x_down_payment_due_date"
     };
@@ -138,10 +139,12 @@ sap.ui.define([
         vatregistration_country: "vat_registration_country",
         purchasing_document_deletion_code: "purch_doc_deletion_code",
         purchasing_item_is_free_of_charge: "purch_item_is_free_of_charge",
-        down_payment_percentage_of_tot_amt: "down_payment_pct_of_tot_amt",
-        overdeliv_tolrtd_lmt_ratio_in_pct: "overdeliv_tolrtd_lmt_ratio_pct",
-        underdeliv_tolrtd_lmt_ratio_in_pct: "underdlv_tolrtd_lmt_ratio_pct",
-        underdlv_tolrtd_lmt_ratio_in_pct: "underdlv_tolrtd_lmt_ratio_pct",
+        down_payment_pct_of_tot_amt: "down_payment_percentage_of_tot_amt",
+        overdeliv_tolrtd_lmt_ratio_pct: "overdeliv_tolrtd_lmt_ratio_in_pct",
+        overdlv_tolrtd_lmt_ratio_pct: "overdeliv_tolrtd_lmt_ratio_in_pct",
+        underdeliv_tolrtd_lmt_ratio_pct: "underdeliv_tolrtd_lmt_ratio_in_pct",
+        underdlv_tolrtd_lmt_ratio_pct: "underdeliv_tolrtd_lmt_ratio_in_pct",
+        underdlv_tolrtd_lmt_ratio_in_pct: "underdeliv_tolrtd_lmt_ratio_in_pct",
         multiple_acct_assgmt_distribution: "multi_acct_assgmt_distribution"
     };
     var NUMERIC_CHANGE_FIELDS = [
@@ -154,14 +157,32 @@ sap.ui.define([
         "order_quantity",
         "net_price_amount",
         "net_price_quantity",
-        "overdeliv_tolrtd_lmt_ratio_pct",
-        "underdlv_tolrtd_lmt_ratio_pct",
-        "down_payment_pct_of_tot_amt",
+        "overdeliv_tolrtd_lmt_ratio_in_pct",
+        "underdeliv_tolrtd_lmt_ratio_in_pct",
+        "down_payment_percentage_of_tot_amt",
         "down_payment_amount"
     ].reduce(function (oMap, sFieldName) {
         oMap[sFieldName] = true;
         return oMap;
     }, Object.create(null));
+    var ITEM_ONLY_PAYLOAD_FIELDS = {
+        overdeliv_tolrtd_lmt_ratio_in_pct: true,
+        underdeliv_tolrtd_lmt_ratio_in_pct: true
+    };
+    var ITEM_SAP_ODATA_PROPERTY_BY_PAYLOAD_KEY = {
+        purchase_order_item: "PurchaseOrderItem",
+        order_quantity: "OrderQuantity",
+        purchase_order_quantity_unit: "PurchaseOrderQuantityUnit",
+        net_price_amount: "NetPriceAmount",
+        net_price_quantity: "NetPriceQuantity",
+        order_price_unit: "OrderPriceUnit",
+        down_payment_percentage_of_tot_amt: "DownPaymentPercentageOfTotAmt",
+        down_payment_amount: "DownPaymentAmount",
+        down_payment_due_date: "DownPaymentDueDate",
+        down_payment_type: "DownPaymentType",
+        overdeliv_tolrtd_lmt_ratio_in_pct: "OverdelivTolrtdLmtRatioInPct",
+        underdeliv_tolrtd_lmt_ratio_in_pct: "UnderdelivTolrtdLmtRatioInPct"
+    };
 
     /**
      * @typedef {"HEADER" | "ITEM"} CustomFieldEntity
@@ -239,6 +260,29 @@ sap.ui.define([
         return oMap;
     }, {});
 
+    var TEMPLATE_FR_SHEET_NAMES = {
+        "\ud83d\udccb Instructions": "\ud83d\udccb Instructions",
+        "1 - PurchaseOrder": "1 - CommandeAchat",
+        "2 - PurchaseOrderItem": "2 - PosteCommande",
+        "3 - ScheduleLine": "3 - Echeance",
+        "4 - AccountAssignment": "4 - Imputation",
+        "5 - PONote": "5 - TexteEntete",
+        "6 - ItemNote": "6 - TextePoste",
+        "7 - SupplierAddress": "7 - AdresseFournisseur"
+    };
+
+    Object.keys(TEMPLATE_FR_SHEET_NAMES).forEach(function (sEnglishSheetName) {
+        var sFrenchSheetName = TEMPLATE_FR_SHEET_NAMES[sEnglishSheetName];
+        var sCanonicalSheetName = SHEET_CONFIG[sEnglishSheetName] ? sEnglishSheetName : "";
+
+        if (!sCanonicalSheetName) {
+            return;
+        }
+
+        SHEET_NAME_BY_TEMPLATE_NAME[sFrenchSheetName] = sCanonicalSheetName;
+        SHEET_NAME_BY_TEMPLATE_NAME[sFrenchSheetName.replace(/^\d+\s*-\s*/, "")] = sCanonicalSheetName;
+    });
+
     var FRIENDLY_FIELD_LABELS = {
         ID: "ID",
         PurchaseOrder: "Purchase Order",
@@ -275,6 +319,301 @@ sap.ui.define([
         TextObjectType: "Text Object Type",
         Language: "Language",
         PlainLongText: "Long Text"
+    };
+
+    var TEMPLATE_FR_EXACT_TEXTS = {
+        "UniversAP \u2014 Purchase Order Mass Upload Template": "UniversAP - Modele de chargement en masse des commandes d'achat",
+        "SAP API_PURCHASEORDER_2  \u00b7  S/4HANA  \u00b7  OData V4  \u00b7  Fill only business input fields": "SAP API_PURCHASEORDER_2  -  S/4HANA  -  OData V4  -  Renseignez uniquement les champs metier",
+        "How to use": "Mode d'emploi",
+        "1.  Fill one row per record. The \ud83d\udd11 key columns link rows across sheets \u2014 always fill them.": "1.  Renseignez une ligne par enregistrement. Les colonnes cles relient les lignes entre les feuilles; renseignez-les toujours.",
+        "2.  Fields marked * are REQUIRED. SAP will reject records missing these values.": "2.  Les champs marques * sont obligatoires. SAP rejettera les enregistrements sans ces valeurs.",
+        "3.  All SAP auto-computed fields have been removed \u2014 only fields you can provide are shown.": "3.  Les champs calcules automatiquement par SAP ont ete retires; seuls les champs saisissables sont affiches.",
+        "4.  In every sheet, fill ID in the FIRST column for NEW purchase orders. Use the same ID on all related rows across sheets (example: A, B, C).": "4.  Dans chaque feuille, renseignez l'ID dans la PREMIERE colonne pour les nouvelles commandes d'achat. Utilisez le meme ID sur toutes les lignes liees entre les feuilles (exemple : A, B, C).",
+        "5.  For existing PO updates, always fill the real Purchase Order number on all related rows across sheets. ID may also be filled for clarity.": "5.  Pour mettre a jour des commandes existantes, renseignez toujours le vrai numero de commande d'achat sur toutes les lignes liees. L'ID peut aussi etre renseigne pour plus de clarte.",
+        "6.  ID tells the app which item/schedule/account/note rows belong to the same NEW PO when Purchase Order is blank (CREATE).": "6.  L'ID indique a l'application quelles lignes de poste, echeance, imputation ou note appartiennent a la meme NOUVELLE commande quand la commande d'achat est vide (CREATE).",
+        "7.  Keep item numbers unique inside each PO (00010, 00020, 00030, ...).": "7.  Gardez les numeros de poste uniques dans chaque commande d'achat (00010, 00020, 00030, ...).",
+        "8.  For one NEW PO, use one header row and one or many item rows; all those rows must share the same ID.": "8.  Pour une NOUVELLE commande, utilisez une ligne d'en-tete et une ou plusieurs lignes de poste; toutes ces lignes doivent partager le meme ID.",
+        "Sheet Index": "Index des feuilles",
+        "1 - PurchaseOrder": "1 - CommandeAchat",
+        "2 - PurchaseOrderItem": "2 - PosteCommande",
+        "3 - ScheduleLine": "3 - Echeance",
+        "4 - AccountAssignment": "4 - Imputation",
+        "5 - PONote": "5 - TexteEntete",
+        "6 - ItemNote": "6 - TextePoste",
+        "7 - SupplierAddress": "7 - AdresseFournisseur",
+        "Core header: organization, supplier, payment terms, incoterms, tax": "En-tete principal : organisation, fournisseur, conditions de paiement, incoterms, taxes",
+        "Line items: material, quantity, price, delivery flags, tax": "Postes : article, quantite, prix, indicateurs de livraison, taxes",
+        "Delivery schedule per item: dates, quantities, batch": "Echeancier de livraison par poste : dates, quantites, lot",
+        "Cost center, G/L account, WBS element, fund per item": "Centre de couts, compte general, element OTP et fonds par poste",
+        "Free-text notes at PO header level": "Notes en texte libre au niveau de l'en-tete de commande",
+        "Free-text notes at line item level": "Notes en texte libre au niveau du poste",
+        "Manual supplier address override per PO": "Adresse fournisseur manuelle de remplacement par commande",
+        "TextObjectType (ex: F01 = Header Note) \u00b7 Language (ex: EN) \u00b7 PlainLongText": "TextObjectType (ex. : F01 = Note d'en-tete) - Language (ex. : EN) - PlainLongText",
+        "TextObjectType (ex: F02 = Item Note) \u00b7 Language \u00b7 PlainLongText": "TextObjectType (ex. : F02 = Note de poste) - Language - PlainLongText",
+        "Legend:   \ud83d\udd11 Blue = Key field (repeat on every row)    * Amber = Required    White = Optional input": "Legende :   \ud83d\udd11 Bleu = Champ cle (a repeter sur chaque ligne)    * Ambre = Obligatoire    Blanc = Saisie optionnelle",
+        "Purchase Order Header": "En-tete commande d'achat",
+        "Purchase Order Item": "Poste commande d'achat",
+        "Schedule Line": "Echeance",
+        "Account Assignment": "Imputation",
+        "PO Header Note": "Texte d'en-tete commande",
+        "PO Item Note": "Texte de poste commande",
+        "Supplier Address": "Adresse fournisseur",
+        "Purchase Order": "Commande d'achat",
+        "Item Number": "Numero de poste",
+        "PO Type": "Type commande",
+        "Company Code": "Societe",
+        "Purchasing Org": "Organisation d'achat",
+        "Purchasing Group": "Groupe acheteurs",
+        "Vendor": "Fournisseur",
+        "Currency": "Devise",
+        "Document Date": "Date document",
+        "Payment Terms": "Conditions paiement",
+        "Tax Code": "Code taxe",
+        "Material": "Article",
+        "Short Text": "Designation courte",
+        "Plant": "Division",
+        "Storage Location": "Magasin",
+        "Quantity": "Quantite",
+        "UoM": "Unite",
+        "Net Price": "Prix net",
+        "Price Unit": "Unite prix",
+        "Order Price Unit": "Unite prix commande",
+        "Delivery Date": "Date livraison",
+        "Schedule Line": "Echeance",
+        "Schedule Quantity": "Quantite planifiee",
+        "Account Assignment": "Imputation",
+        "Account Assignment Number": "Numero d'imputation",
+        "Cost Center": "Centre de couts",
+        "GL Account": "Compte general",
+        "Text Object Type": "Type de texte",
+        "Language": "Langue",
+        "Long Text": "Texte long",
+        "\ud83d\udd11 ID": "\ud83d\udd11 ID",
+        "\ud83d\udd11 Purchase Order": "\ud83d\udd11 Commande d'achat",
+        "\ud83d\udd11 Item No.": "\ud83d\udd11 Numero poste",
+        "\ud83d\udd11 Purchase Order Item": "\ud83d\udd11 Poste commande",
+        "\ud83d\udd11 Schedule Line": "\ud83d\udd11 Echeance",
+        "\ud83d\udd11 Acct Assgmt No.": "\ud83d\udd11 Numero imputation",
+        "\ud83d\udd11 Text ID": "\ud83d\udd11 ID texte",
+        "\ud83d\udd11 Language Key": "\ud83d\udd11 Cle langue",
+        "Blue = Key field (fill on every row)": "Bleu = Champ cle (a renseigner sur chaque ligne)",
+        "* Amber = Required": "* Ambre = Obligatoire",
+        "White = Optional": "Blanc = Optionnel",
+        "Dates: YYYY-MM-DD": "Dates : YYYY-MM-DD",
+        "Booleans: true / false": "Booleens : true / false"
+    };
+
+    var TEMPLATE_FR_FIELD_LABELS = {
+        "Acct Assignment Cat.": "Categorie d'imputation",
+        "Acct Assgmt No.": "Numero d'imputation",
+        "Acknowledgment Reqd.": "Accuse requis",
+        "Activity Type": "Type d'activite",
+        "Address Number": "Numero d'adresse",
+        "Agreement Item": "Poste de contrat",
+        "Asset": "Immobilisation",
+        "Base Unit of Measure": "Unite de base",
+        "Batch": "Lot",
+        "Budget Period": "Periode budgetaire",
+        "Business Area": "Domaine d'activite",
+        "Business Process": "Processus metier",
+        "CD Percentage 1": "Pourcentage escompte 1",
+        "CD Percentage 2": "Pourcentage escompte 2",
+        "Characteristic 1": "Caracteristique 1",
+        "Characteristic 2": "Caracteristique 2",
+        "Characteristic 3": "Caracteristique 3",
+        "City": "Ville",
+        "Collection": "Collection",
+        "Collective Number": "Numero collectif",
+        "Commodity Code": "Code marchandise",
+        "Confirmation Control": "Controle confirmation",
+        "Consumption": "Consommation",
+        "Contract for Limit": "Contrat pour limite",
+        "Control Indicator": "Indicateur de controle",
+        "Controlling Area": "Perimetre analytique",
+        "Cost Object": "Objet de cout",
+        "Country": "Pays",
+        "Country/Region Key": "Cle pays/region",
+        "Customer": "Client",
+        "Dangerous Goods Sts": "Statut marchandises dangereuses",
+        "Days 1": "Jours 1",
+        "Days 2": "Jours 2",
+        "Days Net": "Jours net",
+        "Del. Type f. Returns": "Type livraison pour retours",
+        "Deletion Indicator": "Indicateur de suppression",
+        "Deliv. Date Category": "Categorie date livraison",
+        "Delivery Completed": "Livraison terminee",
+        "Delivery Time": "Heure de livraison",
+        "DiscountInKindEligibility": "Eligibilite remise en nature",
+        "Distribut. Indicator": "Indicateur de repartition",
+        "Distribution (%)": "Repartition (%)",
+        "Diversion Status": "Statut diversion",
+        "Doc. Condition No.": "Numero condition document",
+        "Down Payment": "Acompte",
+        "Down Payment %": "Acompte %",
+        "Down Payment Amount": "Montant acompte",
+        "Down Payment Type": "Type d'acompte",
+        "Due Date for DP": "Date echeance acompte",
+        "EAN/UPC": "EAN/UPC",
+        "Earmarked Funds": "Fonds reserves",
+        "Email Address": "Adresse e-mail",
+        "End Date": "Date fin",
+        "Estimated Price": "Prix estime",
+        "Eval. Receipt Sett.": "Reglement entree evalue",
+        "Exchange Rate": "Taux de change",
+        "Expected Value": "Valeur attendue",
+        "Final Invoice": "Facture finale",
+        "Fixed Exchange Rate": "Taux de change fixe",
+        "Free of Charge": "Gratuit",
+        "Functional Area": "Domaine fonctionnel",
+        "Fund": "Fonds",
+        "Funds Center": "Centre financier",
+        "G/L Account": "Compte general",
+        "GR Non-Valuated": "Entree march. non valorisee",
+        "GR Processing Time": "Delai traitement EM",
+        "GR-Based Inv. Verif.": "Verification facture sur EM",
+        "Goods Issue Date": "Date sortie marchandises",
+        "Goods Receipt": "Entree marchandises",
+        "Goods Recipient": "Destinataire marchandises",
+        "Goods Supplier": "Fournisseur marchandises",
+        "Grant": "Subvention",
+        "Gross Weight": "Poids brut",
+        "HSN/SAC Code": "Code HSN/SAC",
+        "Higher-Level Item": "Poste superieur",
+        "House Number": "Numero rue",
+        "In-House Production": "Production interne",
+        "Incoterms (Part 2)": "Incoterms (partie 2)",
+        "Incoterms Location 1": "Lieu Incoterms 1",
+        "Incoterms Location 2": "Lieu Incoterms 2",
+        "Incoterms Version": "Version Incoterms",
+        "Info Record Update": "Maj fiche info",
+        "Intrastat Exclusion": "Exclusion Intrastat",
+        "Intrastat Relevance": "Pertinence Intrastat",
+        "Intrastat Srvc. Code": "Code service Intrastat",
+        "Invoice Receipt": "Reception facture",
+        "Invoicing Party": "Partie facturante",
+        "Issuing Storage Loc.": "Magasin emetteur",
+        "Item Category": "Categorie poste",
+        "Item of Requisition": "Poste demande d'achat",
+        "Language Key": "Cle langue",
+        "Latest GR Date": "Derniere date EM",
+        "Loading Date": "Date chargement",
+        "Manual Address Number": "Numero adresse manuel",
+        "Manufacturer": "Fabricant",
+        "Manufacturer Material": "Article fabricant",
+        "Material Avail. Date": "Date dispo article",
+        "Material Freight Grp": "Groupe fret article",
+        "Material Group": "Groupe articles",
+        "Material Origin": "Origine article",
+        "Material Type": "Type article",
+        "Material Usage": "Utilisation article",
+        "Matl. CFOP Category": "Categorie CFOP article",
+        "Message on GR Requested": "Message sur EM demande",
+        "Mfr. Part Number": "Reference fabricant",
+        "NCM Code": "Code NCM",
+        "Name": "Nom",
+        "Net Order Price": "Prix net commande",
+        "Net Order Value": "Valeur nette commande",
+        "Net Weight": "Poids net",
+        "Network": "Reseau",
+        "Non-deductible": "Non deductible",
+        "Open PO Quantity": "Quantite commande ouverte",
+        "Oper./Act.": "Operation/activite",
+        "Order": "Ordre",
+        "Order Acknowledgment": "Accuse commande",
+        "Order Quantity": "Quantite commande",
+        "Order Unit": "Unite commande",
+        "Origin Acceptance": "Acceptation origine",
+        "Our Reference": "Notre reference",
+        "Outline Agreement": "Contrat cadre",
+        "Overall Limit": "Limite globale",
+        "Overdeliv. Tolerance": "Tolerance surlivraison",
+        "PO Date": "Date commande",
+        "PSST Group": "Groupe PSST",
+        "PSST Grouping Rule": "Regle regroupement PSST",
+        "Package Number": "Numero package",
+        "Partial Deliv./Item": "Livraison partielle/poste",
+        "Partial Invoice": "Facture partielle",
+        "Planned Deliv. Time": "Delai livraison planifie",
+        "Postal Code": "Code postal",
+        "Pricing Date Control": "Controle date prix",
+        "Print Price": "Imprimer prix",
+        "Prior Supplier": "Fournisseur precedent",
+        "Procedure": "Procedure",
+        "Process Indicator": "Indicateur processus",
+        "Prod. Marketability Sts": "Statut commercialisation produit",
+        "Product Type Group": "Groupe type produit",
+        "Profit Center": "Centre de profit",
+        "PurCon Item for Limit": "Poste contrat pour limite",
+        "Purch. Doc. Category": "Categorie document achat",
+        "Purch. Organization": "Organisation d'achat",
+        "Purchasing Doc. Type": "Type document achat",
+        "Purchase Order Date": "Date commande d'achat",
+        "Purchase Requisition": "Demande d'achat",
+        "Qual. Free Goods Dis.": "Remise gratuite qualifiee",
+        "Quotation": "Offre",
+        "Quotation Date": "Date offre",
+        "RFQ": "Appel d'offres",
+        "RFQ Item": "Poste appel d'offres",
+        "Reason for Ordering": "Motif commande",
+        "Reference Action": "Action reference",
+        "Reference Document": "Document reference",
+        "Reference Item": "Poste reference",
+        "Region": "Region",
+        "Rejection Indicator": "Indicateur rejet",
+        "Reporting C/R": "Pays/region declaration",
+        "Req. Tracking Number": "Numero suivi demande",
+        "Requisitioner": "Demandeur",
+        "Returns Item": "Poste retour",
+        "Revision Level": "Niveau revision",
+        "Route Schedule": "Programme itineraire",
+        "SD Document": "Document SD",
+        "Safety Data Sheet Sts": "Statut fiche securite",
+        "Salesperson": "Commercial",
+        "Scheduled Quantity": "Quantite planifiee",
+        "Season": "Saison",
+        "Season Comp. Ind": "Ind. completude saison",
+        "Season Year": "Annee saison",
+        "Service Performer": "Prestataire",
+        "Shipping Block": "Blocage expedition",
+        "Shipping Instruction": "Instruction expedition",
+        "Special Stock": "Stock special",
+        "Srv.-Based Inv. Ver.": "Verification facture sur service",
+        "Start Date": "Date debut",
+        "Stat.-Rel. Del. Date": "Date liv. stat.",
+        "Statistical": "Statistique",
+        "Status": "Statut",
+        "Stock Segment": "Segment stock",
+        "Stock Type": "Type stock",
+        "Street": "Rue",
+        "Subitem Category": "Categorie sous-poste",
+        "Subitem Interval": "Intervalle sous-poste",
+        "Subnumber": "Sous-numero",
+        "Supplier Batch": "Lot fournisseur",
+        "Supplier Check Sts": "Statut controle fournisseur",
+        "Supplier Mat. No.": "Numero article fournisseur",
+        "Supplier Phone": "Telephone fournisseur",
+        "Supplier Subrange": "Sous-gamme fournisseur",
+        "Supplying Plant": "Division livrante",
+        "Tax Ctry/Reg.": "Pays/region taxe",
+        "Tax Date": "Date taxe",
+        "Tax Jurisdiction": "Juridiction fiscale",
+        "Text ID": "ID texte",
+        "Theme": "Theme",
+        "Transptn Planning Date": "Date planification transport",
+        "Underdel. Tolerance": "Tolerance sous-livraison",
+        "Unloading Point": "Point de dechargement",
+        "Unltd Overdelivery": "Surlivraison illimitee",
+        "VAS Parent Item": "Poste parent VAS",
+        "VAS Relevant": "Pertinent VAS",
+        "VAT Registration Country": "Pays immatriculation TVA",
+        "Validity Per. Start": "Debut periode validite",
+        "Validity Period End": "Fin periode validite",
+        "Valuation Category": "Categorie valorisation",
+        "Valuation Type": "Type valorisation",
+        "Volume": "Volume",
+        "WBS Element": "Element OTP",
+        "WBS Internal ID": "ID interne OTP",
+        "Your Reference": "Votre reference"
     };
 
     var HEADER_ALIASES = {
@@ -974,16 +1313,44 @@ sap.ui.define([
     }
 
     function _extractBackendMessage(oParsedBody, sRawText) {
+        var oFirstFailedResult;
+        var sParsedSapMessage;
+        var sCandidateMessage;
+
         if (oParsedBody && typeof oParsedBody === "object") {
-            return _toTrimmedString(
+            if (Array.isArray(oParsedBody.results) && oParsedBody.results.length) {
+                oFirstFailedResult = oParsedBody.results.find(function (oResult) {
+                    return oResult && oResult.success === false;
+                }) || oParsedBody.results[0];
+
+                return _getReadableHistoryMessage(oFirstFailedResult);
+            }
+
+            sParsedSapMessage = _extractSapMessageFromParsedBody(oParsedBody);
+
+            if (sParsedSapMessage) {
+                return sParsedSapMessage;
+            }
+
+            sCandidateMessage = _toTrimmedString(
                 oParsedBody.error ||
                 oParsedBody.message ||
                 oParsedBody.userMessage ||
                 oParsedBody.user_message
             );
+
+            if (sCandidateMessage) {
+                return sCandidateMessage;
+            }
         }
 
-        return _toTrimmedString(sRawText);
+        sParsedSapMessage = _extractSapMessageFromParsedBody(_parseJsonObjectFromText(sRawText));
+
+        if (sParsedSapMessage) {
+            return sParsedSapMessage;
+        }
+
+        return _cleanHistoryMessage(sRawText);
     }
 
     function withQueryParam(sUrl, sKey, sValue) {
@@ -1184,6 +1551,9 @@ sap.ui.define([
         var sSourceSheet = oResult.sourceSheet || oResult.source_sheet || oInclude.sourceSheet || oInclude.source_sheet || "";
         var sSourceLine = oResult.sourceLine || oResult.source_line || oInclude.sourceLine || oInclude.source_line || "";
         var sSourceItem = oResult.sourceItem || oResult.source_item || oInclude.sourceItem || oInclude.source_item || "";
+        var sReadableMessage = oResult.success ?
+            (oResult.userMessage || oResult.user_message || oResult.message || "") :
+            _getReadableHistoryMessage(oResult);
 
         return {
             id: oResult.id || "",
@@ -1191,7 +1561,7 @@ sap.ui.define([
             action: oResult.action || "PROCESS",
             poInput: oResult.purchaseOrderInput || "",
             poCreated: oResult.purchaseOrderCreated || "",
-            userMessage: oResult.userMessage || oResult.user_message || "",
+            userMessage: sReadableMessage,
             message: oResult.message || "",
             technicalMessage: oResult.message || "",
             fixHint: _buildFixHint(oResult),
@@ -1247,6 +1617,25 @@ sap.ui.define([
         }
     }
 
+    function _extractSapMessageFromParsedBody(oParsed) {
+        var oError = oParsed && oParsed.error;
+
+        if (!oError) {
+            return "";
+        }
+
+        if (typeof oError === "string") {
+            return _cleanHistoryMessage(oError);
+        }
+
+        return _cleanHistoryMessage(
+            oError.message ||
+            (oError.details && oError.details[0] && oError.details[0].message) ||
+            oParsed.message ||
+            ""
+        );
+    }
+
     function _cleanHistoryMessage(sMessage) {
         return String(sMessage || "")
             .replace(/\s*\[SAP code:[^\]]+\]/gi, "")
@@ -1259,17 +1648,7 @@ sap.ui.define([
         var sDirect = oRow.userMessage || oRow.user_message || "";
         var sRaw = oRow.message || oRow.technicalMessage || "";
         var oParsed = _parseJsonObjectFromText(sRaw);
-        var sParsedMessage = (
-            oParsed &&
-            oParsed.error &&
-            oParsed.error.message
-        ) || (
-            oParsed &&
-            oParsed.error &&
-            oParsed.error.details &&
-            oParsed.error.details[0] &&
-            oParsed.error.details[0].message
-        ) || "";
+        var sParsedMessage = _extractSapMessageFromParsedBody(oParsed);
 
         if (sDirect && sParsedMessage && /faulty account assignments|\[SAP code:|\[Target:|History persistence warning:/i.test(sDirect)) {
             return sParsedMessage;
@@ -1627,9 +2006,12 @@ sap.ui.define([
         return oNextValidation;
     }
 
-    function _mergeAdditionalPayloadFields(oBasePayload, oRow, oCustomFieldLookup) {
+    function _mergeAdditionalPayloadFields(oBasePayload, oRow, oCustomFieldLookup, oOptions) {
+        var oDeniedFields = oOptions && oOptions.denyFields || {};
+
         Object.keys(oRow || {}).forEach(function (sKey) {
             var sPayloadKey;
+            var sCanonicalPayloadKey;
             var vValue;
 
             if (sKey.indexOf("__") === 0) {
@@ -1641,7 +2023,12 @@ sap.ui.define([
             }
 
             sPayloadKey = _toSnakeCaseKey(sKey);
+            sCanonicalPayloadKey = ITEM_CANONICAL_FIELD_ALIASES[sPayloadKey] || sPayloadKey;
             vValue = sKey.indexOf("Date") > -1 ? _formatDate(oRow[sKey]) : _toTrimmedString(oRow[sKey]);
+
+            if (oDeniedFields[sCanonicalPayloadKey]) {
+                return;
+            }
 
             if (sPayloadKey === "incoterms" && oBasePayload.incoterms_classification) {
                 return;
@@ -1651,11 +2038,11 @@ sap.ui.define([
                 vValue = _normalizeTaxCode(vValue);
             }
 
-            if (!sPayloadKey || !vValue || Object.prototype.hasOwnProperty.call(oBasePayload, sPayloadKey)) {
+            if (!sCanonicalPayloadKey || !vValue || Object.prototype.hasOwnProperty.call(oBasePayload, sCanonicalPayloadKey)) {
                 return;
             }
 
-            oBasePayload[sPayloadKey] = vValue;
+            oBasePayload[sCanonicalPayloadKey] = vValue;
         });
 
         return oBasePayload;
@@ -1851,7 +2238,9 @@ sap.ui.define([
             source_sheet: oRow.__source.sourceSheet,
             source_line: oRow.__source.sourceLine,
             source_item: oRow.__source.sourceItem
-        }, oRow, oCustomFieldLookup), oRow, _payloadFieldsToKeep(["purchase_order", "source_sheet", "source_line", "source_item"], HEADER_CHANGE_FLAG_MAP));
+        }, oRow, oCustomFieldLookup, {
+            denyFields: ITEM_ONLY_PAYLOAD_FIELDS
+        }), oRow, _payloadFieldsToKeep(["purchase_order", "source_sheet", "source_line", "source_item"], HEADER_CHANGE_FLAG_MAP));
     }
 
     function _mapItemRow(oRow, oCustomFieldLookup) {
@@ -1868,6 +2257,8 @@ sap.ui.define([
             net_price_amount: _toTrimmedString(oRow["Net Price"]),
             net_price_quantity: _toTrimmedString(oRow["Price Unit"]),
             order_price_unit: _toTrimmedString(oRow["Order Price Unit"]),
+            overdeliv_tolrtd_lmt_ratio_in_pct: _firstTrimmedRowValue(oRow, ["OverdelivTolrtdLmtRatioInPct", "Overdelivery Tolerance", "Overdelivery Tolerance %", "overdeliv_tolrtd_lmt_ratio_in_pct", "overdeliv_tolrtd_lmt_ratio_pct"]),
+            underdeliv_tolrtd_lmt_ratio_in_pct: _firstTrimmedRowValue(oRow, ["UnderdelivTolrtdLmtRatioInPct", "Underdelivery Tolerance", "Underdelivery Tolerance %", "underdeliv_tolrtd_lmt_ratio_in_pct", "underdeliv_tolrtd_lmt_ratio_pct", "underdlv_tolrtd_lmt_ratio_pct"]),
             account_assignment_category: _toTrimmedString(oRow["Account Assignment"]),
             storage_location: _toTrimmedString(oRow["Storage Location"]),
             tax_code: _normalizeTaxCode(_firstTrimmedRowValue(oRow, ["TaxCode", "Tax Code", "tax_code"])),
@@ -2012,6 +2403,27 @@ sap.ui.define([
         });
 
         return oRequestBody;
+    }
+
+    function _sapODataItemPayloadPreview(oItem) {
+        return Object.keys(oItem || {}).reduce(function (oPayload, sKey) {
+            var sODataKey = ITEM_SAP_ODATA_PROPERTY_BY_PAYLOAD_KEY[sKey];
+
+            if (sODataKey) {
+                oPayload[sODataKey] = oItem[sKey];
+            }
+
+            return oPayload;
+        }, {});
+    }
+
+    function _logSapItemPayloadKeys(oItems) {
+        var aKeyGroups = (oItems || []).map(function (oItem) {
+            return Object.keys(_sapODataItemPayloadPreview(oItem));
+        });
+
+        window.__lastSapItemPayloadKeys = aKeyGroups;
+        console.log("SAP OData item payload keys", aKeyGroups);
     }
 
     function _deepClone(oValue) {
@@ -2321,6 +2733,7 @@ sap.ui.define([
         }
 
         window.__lastUploadRequestBody = oRequestBody;
+        _logSapItemPayloadKeys(oRequestBody.items);
         console.log("UPLOAD REQUEST BODY", JSON.stringify(oRequestBody, null, 2));
 
         return performJsonRequest(buildServiceUrl(""), {
@@ -2992,6 +3405,256 @@ sap.ui.define([
         });
     }
 
+    function _normalizeTemplateLanguage(sLanguage) {
+        return _toTrimmedString(sLanguage).toLowerCase().split(/[-_]/)[0];
+    }
+
+    function _templateFileNameForLanguage(sLanguage) {
+        return _normalizeTemplateLanguage(sLanguage) === "fr" ? TEMPLATE_FR_FILENAME : TEMPLATE_FILENAME;
+    }
+
+    function _templateFrenchTypeText(sText) {
+        return sText
+            .replace(/\bString\b/g, "Texte")
+            .replace(/\bDecimal\b/g, "Nombre")
+            .replace(/\bBoolean\b/g, "Booleen")
+            .replace(/\bTimeOfDay\b/g, "Heure")
+            .replace(/\bmax\b/g, "max");
+    }
+
+    function _templateFrenchHintText(sText) {
+        return sText
+            .replace(/^Text  \(same identifier across sheets, e\.g\. A or B\)$/g, "Texte  (meme identifiant entre les feuilles, ex. A ou B)")
+            .replace(/^Text  \(max ([0-9]+) characters\)$/g, "Texte  (max $1 caracteres)")
+            .replace(/^Text$/g, "Texte")
+            .replace(/^Number  \(use \. for decimals\)$/g, "Nombre  (utilisez . pour les decimales)")
+            .replace(/^Date  \(YYYY-MM-DD\)$/g, "Date  (YYYY-MM-DD)")
+            .replace(/^Time  \(HH:MM:SS\)$/g, "Heure  (HH:MM:SS)")
+            .replace(/^true  or  false$/g, "true  ou  false");
+    }
+
+    function _templateFrenchText(sText) {
+        var sValue = _toTrimmedString(sText);
+        var sMapped = TEMPLATE_FR_EXACT_TEXTS[sValue];
+        var sPrefix = "";
+        var sBase = sValue;
+
+        if (sMapped) {
+            return sMapped;
+        }
+
+        if (sValue.indexOf("\ud83d\udd11 ") === 0) {
+            sPrefix = "\ud83d\udd11 ";
+            sBase = sValue.slice(3);
+        } else if (sValue.indexOf("* ") === 0) {
+            sPrefix = "* ";
+            sBase = sValue.slice(2);
+        }
+
+        if (TEMPLATE_FR_FIELD_LABELS[sBase]) {
+            return sPrefix + TEMPLATE_FR_FIELD_LABELS[sBase];
+        }
+
+        if (sPrefix && TEMPLATE_FR_EXACT_TEXTS[sBase]) {
+            return sPrefix + TEMPLATE_FR_EXACT_TEXTS[sBase];
+        }
+
+        if (/^\d+\s+fields$/.test(sValue)) {
+            return sValue.replace("fields", "champs");
+        }
+
+        if (sValue.indexOf("UniversAP") === 0) {
+            return sValue
+                .replace("Purchase Order Header", "En-tete commande d'achat")
+                .replace("Purchase Order Item", "Poste commande d'achat")
+                .replace("Schedule Line", "Echeance")
+                .replace("Account Assignment", "Imputation")
+                .replace("PO Header Note", "Texte d'en-tete commande")
+                .replace("PO Item Note", "Texte de poste commande")
+                .replace("Supplier Address", "Adresse fournisseur")
+                .replace("fields", "champs")
+                .replace(/\s+\u00b7\s+/g, "  -  ");
+        }
+
+        if (sValue.indexOf("\ud83d\udd11 Blue = Key field") === 0) {
+            return "\ud83d\udd11 Bleu = Champ cle (a renseigner sur chaque ligne)   * Ambre = Obligatoire   Blanc = Optionnel   Dates : YYYY-MM-DD   Booleens : true / false";
+        }
+
+        if (/^(String|Decimal|Boolean|Date|TimeOfDay)/.test(sValue)) {
+            return _templateFrenchTypeText(sValue);
+        }
+
+        return _templateFrenchHintText(sValue);
+    }
+
+    function _templateTextForLanguage(sText, sLanguage) {
+        var sValue = sText === undefined || sText === null ? "" : String(sText);
+        var oMatch = /^(\s*)([\s\S]*?)(\s*)$/.exec(sValue);
+        var sLeading = oMatch ? oMatch[1] : "";
+        var sCore = oMatch ? oMatch[2] : sValue;
+        var sTrailing = oMatch ? oMatch[3] : "";
+        var sTranslated;
+
+        if (_normalizeTemplateLanguage(sLanguage) !== "fr" || !sCore) {
+            return sValue;
+        }
+
+        sTranslated = _templateFrenchText(sCore);
+        return sTranslated && sTranslated !== sCore ? sLeading + sTranslated + sTrailing : sValue;
+    }
+
+    function _setSharedStringText(oXml, oSi, sValue) {
+        var aChildren = Array.prototype.slice.call(oSi.childNodes);
+        var oText = oXml.createElementNS(oSi.namespaceURI, "t");
+
+        aChildren.forEach(function (oChild) {
+            oSi.removeChild(oChild);
+        });
+        oText.textContent = sValue;
+        oSi.appendChild(oText);
+    }
+
+    function _localizeSharedStringsXml(sXml, sLanguage) {
+        var oXml;
+        var bChanged = false;
+
+        if (_normalizeTemplateLanguage(sLanguage) !== "fr" || !sXml) {
+            return sXml;
+        }
+
+        oXml = _parseXml(sXml);
+        Array.prototype.forEach.call(oXml.getElementsByTagNameNS("*", "si"), function (oSi) {
+            var sCurrent = Array.prototype.map.call(oSi.getElementsByTagNameNS("*", "t"), function (oText) {
+                return oText.textContent || "";
+            }).join("");
+            var sNext = _templateTextForLanguage(sCurrent, sLanguage);
+
+            if (sNext && sNext !== sCurrent) {
+                _setSharedStringText(oXml, oSi, sNext);
+                bChanged = true;
+            }
+        });
+
+        return bChanged ? _serializeXml(oXml) : sXml;
+    }
+
+    function _localizeWorksheetStringsXml(sXml, sLanguage) {
+        var oXml;
+        var bChanged = false;
+
+        if (_normalizeTemplateLanguage(sLanguage) !== "fr" || !sXml) {
+            return sXml;
+        }
+
+        oXml = _parseXml(sXml);
+        Array.prototype.forEach.call(oXml.getElementsByTagNameNS("*", "c"), function (oCell) {
+            var sType = oCell.getAttribute("t");
+            var oTextNode;
+            var sCurrent;
+            var sNext;
+
+            if (sType === "inlineStr") {
+                oTextNode = oCell.getElementsByTagNameNS("*", "t")[0];
+            } else if (sType === "str") {
+                oTextNode = oCell.getElementsByTagNameNS("*", "v")[0];
+            }
+
+            if (!oTextNode) {
+                return;
+            }
+
+            sCurrent = oTextNode.textContent || "";
+            sNext = _templateTextForLanguage(sCurrent, sLanguage);
+
+            if (sNext && sNext !== sCurrent) {
+                oTextNode.textContent = sNext;
+                bChanged = true;
+            }
+        });
+
+        return bChanged ? _serializeXml(oXml) : sXml;
+    }
+
+    function _localizeWorkbookSheetNamesXml(sXml, sLanguage) {
+        var oXml;
+        var bChanged = false;
+
+        if (_normalizeTemplateLanguage(sLanguage) !== "fr" || !sXml) {
+            return sXml;
+        }
+
+        oXml = _parseXml(sXml);
+        Array.prototype.forEach.call(oXml.getElementsByTagNameNS("*", "sheet"), function (oSheet) {
+            var sName = oSheet.getAttribute("name");
+            var sTranslated = TEMPLATE_FR_SHEET_NAMES[sName];
+
+            if (sTranslated && sTranslated !== sName) {
+                oSheet.setAttribute("name", sTranslated);
+                bChanged = true;
+            }
+        });
+
+        return bChanged ? _serializeXml(oXml) : sXml;
+    }
+
+    function _localizeTemplateZip(JSZip, oBuffer, sLanguage) {
+        if (_normalizeTemplateLanguage(sLanguage) !== "fr") {
+            return Promise.resolve(oBuffer);
+        }
+
+        return JSZip.loadAsync(oBuffer).then(function (oZip) {
+            var oSharedStringsFile = oZip.file("xl/sharedStrings.xml");
+            var oWorkbookFile = oZip.file("xl/workbook.xml");
+            var oWorkbookRelsFile = oZip.file("xl/_rels/workbook.xml.rels");
+            var aUpdates = [];
+
+            if (oSharedStringsFile) {
+                aUpdates.push(oSharedStringsFile.async("string").then(function (sXml) {
+                    oZip.file("xl/sharedStrings.xml", _localizeSharedStringsXml(sXml, sLanguage));
+                }));
+            }
+
+            if (oWorkbookFile) {
+                aUpdates.push(oWorkbookFile.async("string").then(function (sXml) {
+                    oZip.file("xl/workbook.xml", _localizeWorkbookSheetNamesXml(sXml, sLanguage));
+                }));
+            }
+
+            if (oWorkbookFile && oWorkbookRelsFile) {
+                aUpdates.push(Promise.all([
+                    oWorkbookFile.async("string"),
+                    oWorkbookRelsFile.async("string")
+                ]).then(function (aXmlParts) {
+                    var oSheetPathsByName = _worksheetPathsBySheetName(aXmlParts[0], aXmlParts[1]);
+
+                    return Promise.all(Object.keys(oSheetPathsByName).map(function (sSheetName) {
+                        var sPath = oSheetPathsByName[sSheetName];
+                        var oSheetFile = sPath && oZip.file(sPath);
+
+                        if (!oSheetFile) {
+                            return Promise.resolve();
+                        }
+
+                        return oSheetFile.async("string").then(function (sXml) {
+                            oZip.file(sPath, _localizeWorksheetStringsXml(sXml, sLanguage));
+                        });
+                    }));
+                }));
+            }
+
+            if (!aUpdates.length) {
+                return oBuffer;
+            }
+
+            return Promise.all(aUpdates).then(function () {
+                return oZip.generateAsync({
+                    type: "arraybuffer",
+                    mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                });
+            });
+        });
+    }
+
     function _cellText(oCell, aSharedStrings) {
         var sType = oCell && oCell.getAttribute("t");
         var oValue;
@@ -3203,13 +3866,13 @@ sap.ui.define([
         _normalizeWorksheetFillRows(oXml, iMaxColumnIndex);
     }
 
-    function _customFieldLabel(oField) {
+    function _customFieldLabel(oField, sLanguage) {
         var sLabel = oField.label || oField.odataName;
 
-        return sLabel;
+        return _templateTextForLanguage(sLabel, sLanguage);
     }
 
-    function _customFieldTypeSummary(oField) {
+    function _customFieldTypeSummary(oField, sLanguage) {
         var sType = oField.valueType || "STRING";
         var aParts = [sType.charAt(0) + sType.slice(1).toLowerCase()];
 
@@ -3221,10 +3884,10 @@ sap.ui.define([
             aParts.push(oField.edmType);
         }
 
-        return aParts.join("  ");
+        return _templateTextForLanguage(aParts.join("  "), sLanguage);
     }
 
-    function _customFieldInputHint(oField) {
+    function _customFieldInputHint(oField, sLanguage) {
         var sType = oField.valueType || "STRING";
         var aParts;
 
@@ -3238,15 +3901,15 @@ sap.ui.define([
             aParts = [oField.maxLength ? "Text  (max " + oField.maxLength + " characters)" : "Text"];
         }
 
-        return aParts.join("  -  ");
+        return _templateTextForLanguage(aParts.join("  -  "), sLanguage);
     }
 
-    function _customFieldColumnWidth(oField) {
+    function _customFieldColumnWidth(oField, sLanguage) {
         var iLongestText = [
             oField.odataName,
-            _customFieldLabel(oField),
-            _customFieldTypeSummary(oField),
-            _customFieldInputHint(oField)
+            _customFieldLabel(oField, sLanguage),
+            _customFieldTypeSummary(oField, sLanguage),
+            _customFieldInputHint(oField, sLanguage)
         ].reduce(function (iLongest, sText) {
             return Math.max(iLongest, _toTrimmedString(sText).length);
         }, 0);
@@ -3357,7 +4020,7 @@ sap.ui.define([
         }
     }
 
-    function _appendCustomFieldColumnsToWorksheetXml(sSheetXml, aFields, aSharedStrings) {
+    function _appendCustomFieldColumnsToWorksheetXml(sSheetXml, aFields, aSharedStrings, sLanguage) {
         var oXml = _parseXml(sSheetXml);
         var iOriginalMaxColumn = _worksheetMaxColumnIndex(oXml);
         var oApiHeaderRow = _ensureWorksheetRow(oXml, 4);
@@ -3396,10 +4059,10 @@ sap.ui.define([
             }
 
             _appendInlineStringCell(oXml, oApiHeaderRow, iNextColumn, 4, oField.odataName, sApiHeaderStyle);
-            _appendInlineStringCell(oXml, oLabelHeaderRow, iNextColumn, 5, _customFieldLabel(oField), _labelRowStyle(oLabelHeaderRow, aSharedStrings, oField.nullable));
-            _appendInlineStringCell(oXml, oTypeRow, iNextColumn, 6, _customFieldTypeSummary(oField), sTypeStyle);
-            _appendInlineStringCell(oXml, oHintRow, iNextColumn, 7, _customFieldInputHint(oField), sHintStyle);
-            _setWorksheetColumnWidth(oXml, iNextColumn, _customFieldColumnWidth(oField));
+            _appendInlineStringCell(oXml, oLabelHeaderRow, iNextColumn, 5, _customFieldLabel(oField, sLanguage), _labelRowStyle(oLabelHeaderRow, aSharedStrings, oField.nullable));
+            _appendInlineStringCell(oXml, oTypeRow, iNextColumn, 6, _customFieldTypeSummary(oField, sLanguage), sTypeStyle);
+            _appendInlineStringCell(oXml, oHintRow, iNextColumn, 7, _customFieldInputHint(oField, sLanguage), sHintStyle);
+            _setWorksheetColumnWidth(oXml, iNextColumn, _customFieldColumnWidth(oField, sLanguage));
             oExistingHeaders[oField.odataName] = true;
             iNextColumn++;
             iAdded++;
@@ -3532,7 +4195,7 @@ sap.ui.define([
         });
     }
 
-    function _appendCustomFieldColumnsToSheet(XLSX, oSheet, aFields) {
+    function _appendCustomFieldColumnsToSheet(XLSX, oSheet, aFields, sLanguage) {
         var oRange;
         var iHeaderRow = 3;
         var iLabelRow = 4;
@@ -3598,9 +4261,9 @@ sap.ui.define([
             vPreviousTypeStyle = _sheetCellStyleBefore(XLSX, oSheet, iTypeRow, iNextColumn);
             vPreviousHintStyle = _sheetCellStyleBefore(XLSX, oSheet, iHintRow, iNextColumn);
             aCommentParts = [
-                oField.label || oField.odataName,
-                "Type: " + (oField.valueType || "STRING"),
-                oField.maxLength ? "Max length: " + oField.maxLength : ""
+                _customFieldLabel(oField, sLanguage) || oField.odataName,
+                _templateTextForLanguage("Type: " + (oField.valueType || "STRING"), sLanguage),
+                oField.maxLength ? _templateTextForLanguage("Max length: " + oField.maxLength, sLanguage) : ""
             ].filter(Boolean);
 
             oSheet[sHeaderAddress] = {
@@ -3616,26 +4279,26 @@ sap.ui.define([
             }
             oSheet[sLabelAddress] = {
                 t: "s",
-                v: _customFieldLabel(oField)
+                v: _customFieldLabel(oField, sLanguage)
             };
             if (vPreviousLabelStyle) {
                 oSheet[sLabelAddress].s = vPreviousLabelStyle;
             }
             oSheet[sTypeAddress] = {
                 t: "s",
-                v: _customFieldTypeSummary(oField)
+                v: _customFieldTypeSummary(oField, sLanguage)
             };
             if (vPreviousTypeStyle) {
                 oSheet[sTypeAddress].s = vPreviousTypeStyle;
             }
             oSheet[sHintAddress] = {
                 t: "s",
-                v: _customFieldInputHint(oField)
+                v: _customFieldInputHint(oField, sLanguage)
             };
             if (vPreviousHintStyle) {
                 oSheet[sHintAddress].s = vPreviousHintStyle;
             }
-            _setSheetColumnWidth(oSheet, iNextColumn, _customFieldColumnWidth(oField));
+            _setSheetColumnWidth(oSheet, iNextColumn, _customFieldColumnWidth(oField, sLanguage));
             oExistingHeaders[oField.odataName] = true;
             oRange.e.c = Math.max(oRange.e.c, iNextColumn);
             iNextColumn++;
@@ -3647,7 +4310,7 @@ sap.ui.define([
         return iAddedColumns;
     }
 
-    function _appendCustomFieldsToTemplateWorkbook(XLSX, oWorkbook, aAvailableCustomFields) {
+    function _appendCustomFieldsToTemplateWorkbook(XLSX, oWorkbook, aAvailableCustomFields, sLanguage) {
         var oFieldsBySheet = (aAvailableCustomFields || []).reduce(function (oMap, oField) {
             var sWorkbookSheetName = _findWorkbookSheetName(oWorkbook, oField.templateSheet);
 
@@ -3664,13 +4327,13 @@ sap.ui.define([
 
         return oWorkbook.SheetNames.reduce(function (iTotal, sSheetName) {
             var oSheet = oWorkbook.Sheets[sSheetName];
-            var iAdded = _appendCustomFieldColumnsToSheet(XLSX, oSheet, oFieldsBySheet[sSheetName] || []);
+            var iAdded = _appendCustomFieldColumnsToSheet(XLSX, oSheet, oFieldsBySheet[sSheetName] || [], sLanguage);
 
             return iTotal + iAdded;
         }, 0);
     }
 
-    function _appendCustomFieldsToTemplateZip(JSZip, oBuffer, aAvailableCustomFields) {
+    function _appendCustomFieldsToTemplateZip(JSZip, oBuffer, aAvailableCustomFields, sLanguage) {
         return JSZip.loadAsync(oBuffer).then(function (oZip) {
             return Promise.all([
                 oZip.file("xl/workbook.xml").async("string"),
@@ -3681,7 +4344,12 @@ sap.ui.define([
                 var aSharedStrings = _sharedStringsFromXml(aXmlParts[2]);
                 var oFieldsByPath = (aAvailableCustomFields || []).reduce(function (oMap, oField) {
                     var sWorkbookSheetName = Object.keys(oSheetPathsByName).find(function (sSheetName) {
-                        return sSheetName === oField.templateSheet ||
+                        var sCanonicalSheetName = SHEET_NAME_BY_TEMPLATE_NAME[sSheetName] ||
+                            SHEET_NAME_BY_TEMPLATE_NAME[sSheetName.replace(/^\d+\s*-\s*/, "")] ||
+                            sSheetName;
+
+                        return sCanonicalSheetName === oField.templateSheet ||
+                            sSheetName === oField.templateSheet ||
                             sSheetName.replace(/^\d+\s*-\s*/, "") === oField.templateSheet;
                     });
                     var sPath = sWorkbookSheetName && oSheetPathsByName[sWorkbookSheetName];
@@ -3708,7 +4376,7 @@ sap.ui.define([
 
                 return Promise.all(aWorksheetPaths.map(function (sPath) {
                     return oZip.file(sPath).async("string").then(function (sSheetXml) {
-                        var oResult = _appendCustomFieldColumnsToWorksheetXml(sSheetXml, oFieldsByPath[sPath] || [], aSharedStrings);
+                        var oResult = _appendCustomFieldColumnsToWorksheetXml(sSheetXml, oFieldsByPath[sPath] || [], aSharedStrings, sLanguage);
 
                         oZip.file(sPath, oResult.xml);
                         return oResult.added;
@@ -3732,11 +4400,11 @@ sap.ui.define([
         });
     }
 
-    function _downloadStaticTemplateLink(sUrl) {
+    function _downloadStaticTemplateLink(sUrl, sFileName) {
         var oLink = document.createElement("a");
 
         oLink.href = sUrl;
-        oLink.download = TEMPLATE_FILENAME;
+        oLink.download = sFileName || TEMPLATE_FILENAME;
         oLink.target = "_blank";
         oLink.style.display = "none";
         document.body.appendChild(oLink);
@@ -3746,8 +4414,9 @@ sap.ui.define([
         }, 100);
     }
 
-    function downloadTemplate() {
+    function downloadTemplate(sLanguage) {
         var sUrl = _templateAssetUrl();
+        var sFileName = _templateFileNameForLanguage(sLanguage);
         var aAvailableCustomFields = [];
         var sWarning = "";
 
@@ -3778,12 +4447,16 @@ sap.ui.define([
 
                 return oResponse.blob().then(function (oBlob) {
                     return _arrayBufferFromBlob(oBlob).then(function (oBuffer) {
-                        return _appendCustomFieldsToTemplateZip(JSZip, oBuffer, aAvailableCustomFields).then(function (oResult) {
-                            _downloadBlob(oResult.blob, TEMPLATE_FILENAME);
+                        return _localizeTemplateZip(JSZip, oBuffer, sLanguage).then(function (oLocalizedBuffer) {
+                            return _appendCustomFieldsToTemplateZip(JSZip, oLocalizedBuffer, aAvailableCustomFields, sLanguage);
+                        }).then(function (oResult) {
+                            _downloadBlob(oResult.blob, sFileName);
 
                             return {
                                 customFieldCount: oResult.customFieldCount,
                                 availableCustomFieldCount: aAvailableCustomFields.length,
+                                language: _normalizeTemplateLanguage(sLanguage) || "en",
+                                fileName: sFileName,
                                 warning: sWarning
                             };
                         });
@@ -3791,10 +4464,12 @@ sap.ui.define([
                 });
             })
             .catch(function (oError) {
-                _downloadStaticTemplateLink(sUrl);
+                _downloadStaticTemplateLink(sUrl, sFileName);
                 return {
                     customFieldCount: 0,
                     availableCustomFieldCount: 0,
+                    language: _normalizeTemplateLanguage(sLanguage) || "en",
+                    fileName: sFileName,
                     warning: sWarning || "Could not add SAP custom field columns. Standard template downloaded."
                 };
             });
