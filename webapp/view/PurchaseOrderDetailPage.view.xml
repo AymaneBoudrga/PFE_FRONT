@@ -141,7 +141,6 @@
                                         <HBox wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" width="100%" class="purchaseOrderFilledFieldRow">
                                             <VBox class="sapUiTinyMarginEnd">
                                                 <Text text="{purchaseOrderDetail>label}" class="purchaseOrderFilledFieldLabel" />
-                                                <Text text="{purchaseOrderDetail>property}" class="uploadFileMeta" />
                                             </VBox>
                                             <ObjectStatus
                                                 text="{purchaseOrderDetail>value}"
@@ -222,7 +221,6 @@
                                                     <ObjectStatus text="{ path: 'purchaseOrderDetail>item', formatter: '.formatItemStatusText' }" state="Information" class="sapUiTinyMarginEnd" />
                                                     <Text text="{purchaseOrderDetail>label}" class="purchaseOrderFilledFieldLabel" />
                                                 </HBox>
-                                                <Text text="{purchaseOrderDetail>property}" class="uploadFileMeta" />
                                             </VBox>
                                             <ObjectStatus
                                                 text="{purchaseOrderDetail>value}"

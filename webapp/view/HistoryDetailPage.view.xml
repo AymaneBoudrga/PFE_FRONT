@@ -69,9 +69,9 @@
 
                         <Title text="{i18n>historySummary}" level="H5" class="sapUiSmallMarginBottom" />
                         <HBox wrap="Wrap" class="historyStatusRow sapUiMediumMarginBottom">
-                            <ObjectNumber number="{history>/selectedSession/totalProcessed}" unit="Processed" />
-                            <ObjectNumber number="{history>/selectedSession/totalSuccess}" unit="Successful" state="Success" />
-                            <ObjectNumber number="{history>/selectedSession/totalErrors}" unit="Errors" state="{= ${history>/selectedSession/totalErrors} ? 'Error' : 'None' }" />
+                            <ObjectNumber number="{history>/selectedSession/totalProcessed}" unit="{i18n>colProcessed}" />
+                            <ObjectNumber number="{history>/selectedSession/totalSuccess}" unit="{i18n>colSuccess}" state="Success" />
+                            <ObjectNumber number="{history>/selectedSession/totalErrors}" unit="{i18n>colErrors}" state="{= ${history>/selectedSession/totalErrors} ? 'Error' : 'None' }" />
                         </HBox>
 
                         <Title text="{i18n>historyReference}" level="H5" class="sapUiSmallMarginBottom" />

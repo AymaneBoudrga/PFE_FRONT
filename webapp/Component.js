@@ -1,8 +1,9 @@
 sap.ui.define([
     "sap/ui/core/UIComponent",
     "sap/ui/model/json/JSONModel",
-    "sap/base/i18n/Localization"
-], function (UIComponent, JSONModel, Localization) {
+    "sap/base/i18n/Localization",
+    "com/universap/po/purchaseorderpfe/util/LanguageHeaders"
+], function (UIComponent, JSONModel, Localization, LanguageHeaders) {
     "use strict";
 
     // Component-level state is kept in named JSON models so every page can share
@@ -78,6 +79,7 @@ sap.ui.define([
             var sLanguage = this._applySystemLanguage();
 
             UIComponent.prototype.init.apply(this, arguments);
+            this._applyODataLanguageHeaders();
             this.setModel(new JSONModel(this.getUploadInitialState()), "upload");
             this.setModel(new JSONModel(this._getHistoryInitialState()), "history");
             this.setModel(new JSONModel(Object.assign({}, UI_INITIAL_STATE, {
@@ -179,11 +181,21 @@ sap.ui.define([
                 var sLanguage = that._applySystemLanguage();
                 var oUiModel = that.getModel("ui");
 
+                that._applyODataLanguageHeaders();
+
                 if (oUiModel) {
                     oUiModel.setProperty("/language", sLanguage);
                 }
             };
             window.addEventListener("languagechange", this._systemLanguageChangeHandler);
+        },
+
+        _applyODataLanguageHeaders: function () {
+            var oModel = this.getModel();
+
+            if (oModel && oModel.changeHttpHeaders) {
+                oModel.changeHttpHeaders(LanguageHeaders.getCurrentLanguageHeaders());
+            }
         },
 
         _attachSystemThemeListener: function () {

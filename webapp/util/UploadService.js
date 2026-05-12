@@ -1341,6 +1341,45 @@ sap.ui.define([
         }
     }
 
+    function _isFrenchUiLanguage() {
+        return String(LanguageHeaders.getCurrentLanguage && LanguageHeaders.getCurrentLanguage() || "en").toLowerCase().indexOf("fr") === 0;
+    }
+
+    function _formatText(sText) {
+        var aArgs = Array.prototype.slice.call(arguments, 1);
+
+        return String(sText || "").replace(/\{(\d+)\}/g, function (sMatch, sIndex) {
+            return aArgs[Number(sIndex)] !== undefined ? aArgs[Number(sIndex)] : sMatch;
+        });
+    }
+
+    function _uiText(sKey) {
+        var oEnglish = {
+            customFieldsSummary: " Custom fields: {0} blocking issues, {1} warnings.",
+            validationSummary: "{0} CREATE groups by ID, {1} UPDATE groups by Purchase Order, {2} blocking issues, {3} warnings.",
+            ready: "Ready",
+            errorPrefix: "Error: ",
+            warningPrefix: "Warning: ",
+            missing: "(missing)",
+            supported: "Supported",
+            customFieldTargetUpdate: "UPDATE - PO {0}",
+            customFieldTargetCreate: "CREATE - ID {0}"
+        };
+        var oFrench = {
+            customFieldsSummary: " Champs personnalis\u00e9s : {0} probl\u00e8mes bloquants, {1} avertissements.",
+            validationSummary: "{0} groupes CREATE par ID, {1} groupes UPDATE par commande d'achat, {2} probl\u00e8mes bloquants, {3} avertissements.",
+            ready: "Pr\u00eat",
+            errorPrefix: "Erreur : ",
+            warningPrefix: "Avertissement : ",
+            missing: "(manquant)",
+            supported: "Pris en charge",
+            customFieldTargetUpdate: "UPDATE - commande {0}",
+            customFieldTargetCreate: "CREATE - ID {0}"
+        };
+
+        return (_isFrenchUiLanguage() ? oFrench : oEnglish)[sKey] || oEnglish[sKey] || sKey;
+    }
+
     function _getConfiguredServiceBaseUrl() {
         return _toTrimmedString(SERVICE_CONFIG.baseUrl) || DEFAULT_SERVICE_BASE_URL;
     }
@@ -1691,7 +1730,10 @@ sap.ui.define([
         var oParsed = _parseJsonObjectFromText(sRaw);
         var sParsedMessage = _extractSapMessageFromParsedBody(oParsed);
 
-        if (sDirect && sParsedMessage && /faulty account assignments|\[SAP code:|\[Target:|History persistence warning:/i.test(sDirect)) {
+        if (sDirect && sParsedMessage && (
+            /faulty account assignments|\[SAP code:|\[Target:|History persistence warning:/i.test(sDirect) ||
+            /SAP a détecté une erreur sur le champ|SAP detected an error on field/i.test(sDirect)
+        )) {
             return sParsedMessage;
         }
 
@@ -1867,10 +1909,10 @@ sap.ui.define([
 
     function _customFieldTargetText(oField) {
         if (_toTrimmedString(oField.purchaseOrder)) {
-            return "UPDATE - PO " + _toTrimmedString(oField.purchaseOrder);
+            return _formatText(_uiText("customFieldTargetUpdate"), _toTrimmedString(oField.purchaseOrder));
         }
 
-        return "CREATE - ID " + _toTrimmedString(oField.id);
+        return _formatText(_uiText("customFieldTargetCreate"), _toTrimmedString(oField.id));
     }
 
     function _customFieldDuplicateKey(oField) {
@@ -2042,7 +2084,7 @@ sap.ui.define([
         oNextValidation.warningCount = (oNextValidation.warningCount || 0) + iWarningCount;
         oNextValidation.issues = (oNextValidation.issues || []).concat(aIssues);
         oNextValidation.summaryText = (oNextValidation.summaryText || "") +
-            (aIssues.length ? " Custom fields: " + iErrorCount + " blocking issues, " + iWarningCount + " warnings." : "");
+            (aIssues.length ? _formatText(_uiText("customFieldsSummary"), iErrorCount, iWarningCount) : "");
 
         return oNextValidation;
     }
@@ -2257,19 +2299,19 @@ sap.ui.define([
     }
 
     function _decorateRowForPreview(oRow, oValidation) {
-        var sValidationText = "Ready";
+        var sValidationText = _uiText("ready");
 
         if (oValidation.errors.length) {
-            sValidationText = "Error: " + oValidation.errors.join(" ");
+            sValidationText = _uiText("errorPrefix") + oValidation.errors.join(" ");
         } else if (oValidation.warnings.length) {
-            sValidationText = "Warning: " + oValidation.warnings.join(" ");
+            sValidationText = _uiText("warningPrefix") + oValidation.warnings.join(" ");
         }
 
         return Object.assign({}, oRow, {
             Flow: oValidation.flowType,
-            "Group Key": oValidation.groupKey || "(missing)",
+            "Group Key": oValidation.groupKey || _uiText("missing"),
             Validation: sValidationText,
-            "Backend Support": "Supported"
+            "Backend Support": _uiText("supported")
         });
     }
 
@@ -2331,9 +2373,11 @@ sap.ui.define([
             createGroupCount: Object.keys(oSeenCreateGroups).length,
             updateGroupCount: Object.keys(oSeenUpdateGroups).length,
             blocking: false,
-            summaryText: Object.keys(oSeenCreateGroups).length + " CREATE groups by ID, " +
-                Object.keys(oSeenUpdateGroups).length + " UPDATE groups by Purchase Order, " +
-                iErrorCount + " blocking issues, " + iWarningCount + " warnings.",
+            summaryText: _formatText(_uiText("validationSummary"),
+                Object.keys(oSeenCreateGroups).length,
+                Object.keys(oSeenUpdateGroups).length,
+                iErrorCount,
+                iWarningCount),
             previewRows: oPreviewRows,
             issues: aIssues
         };
@@ -2908,6 +2952,20 @@ sap.ui.define([
                 };
             })
             .catch(function (oError) {
+                if (oError.parsedBody && Array.isArray(oError.parsedBody.results) && oError.parsedBody.results.length) {
+                    var aResults = oError.parsedBody.results.map(_normalizeBackendResult);
+
+                    return {
+                        totalProcessed: oError.parsedBody.totalProcessed || aResults.length,
+                        totalSuccess: oError.parsedBody.totalSuccess || 0,
+                        totalErrors: oError.parsedBody.totalErrors || aResults.filter(function (oRow) {
+                            return !oRow.success;
+                        }).length,
+                        results: aResults,
+                        historyPersistenceWarning: _containsHistoryPersistenceWarning(oError.parsedBody)
+                    };
+                }
+
                 if (oError.status === 422 && Array.isArray(oError.details)) {
                     return _buildValidationFailureResult(oError.parsedBody, oError.status);
                 }
@@ -3141,15 +3199,33 @@ sap.ui.define([
         var aKeys = [
             sApiHeader,
             sLabelHeader,
+            _normalizeHeaderName(sApiHeader),
+            _normalizeHeaderName(sLabelHeader),
             _toSnakeCaseKey(sApiHeader),
-            _toSnakeCaseKey(sLabelHeader)
+            _toSnakeCaseKey(sLabelHeader),
+            _toSnakeCaseKey(_normalizeHeaderName(sApiHeader)),
+            _toSnakeCaseKey(_normalizeHeaderName(sLabelHeader))
         ];
         var i;
         var sKey;
+        var sCanonicalKey;
+        var aRowKeys;
 
         for (i = 0; i < aKeys.length; i++) {
             sKey = aKeys[i];
             if (sKey && Object.prototype.hasOwnProperty.call(oRow, sKey)) {
+                return oRow[sKey];
+            }
+        }
+
+        aRowKeys = Object.keys(oRow || {});
+        for (i = 0; i < aKeys.length; i++) {
+            sCanonicalKey = _canonicalizeHeaderKey(aKeys[i]);
+            sKey = aRowKeys.find(function (sRowKey) {
+                return sCanonicalKey && _canonicalizeHeaderKey(sRowKey) === sCanonicalKey;
+            });
+
+            if (sKey) {
                 return oRow[sKey];
             }
         }
@@ -3484,17 +3560,22 @@ sap.ui.define([
             ]).then(function (aXmlParts) {
                 var oSheetPathsByName = _worksheetPathsBySheetName(aXmlParts[0], aXmlParts[1]);
                 var aSharedStrings = _sharedStringsFromXml(aXmlParts[2]);
+                var aTemplateSheets = Object.keys(oSheetPathsByName).map(function (sWorkbookSheetName) {
+                    var sCanonicalSheetName = Object.keys(SHEET_CONFIG).find(function (sSheetName) {
+                        return _templateSheetMatches(sWorkbookSheetName, sSheetName);
+                    });
 
-                return Promise.all(Object.keys(SHEET_CONFIG).map(function (sSheetName) {
-                    var sPath = oSheetPathsByName[sSheetName];
-                    var sKey = SHEET_CONFIG[sSheetName].key;
+                    return {
+                        path: oSheetPathsByName[sWorkbookSheetName],
+                        config: sCanonicalSheetName && SHEET_CONFIG[sCanonicalSheetName]
+                    };
+                }).filter(function (oSheet) {
+                    return oSheet.path && oSheet.config && oZip.file(oSheet.path);
+                });
 
-                    if (!sPath || !oZip.file(sPath)) {
-                        return Promise.resolve();
-                    }
-
-                    return oZip.file(sPath).async("string").then(function (sSheetXml) {
-                        oZip.file(sPath, _writePayloadRowsToTemplateWorksheetXml(sSheetXml, oPayload[sKey] || [], aSharedStrings));
+                return Promise.all(aTemplateSheets.map(function (oSheet) {
+                    return oZip.file(oSheet.path).async("string").then(function (sSheetXml) {
+                        oZip.file(oSheet.path, _writePayloadRowsToTemplateWorksheetXml(sSheetXml, oPayload[oSheet.config.key] || [], aSharedStrings));
                     });
                 })).then(function () {
                     return oZip.generateAsync({

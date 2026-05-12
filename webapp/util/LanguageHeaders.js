@@ -31,14 +31,21 @@ sap.ui.define([], function () {
         return _firstTextValue(sLanguageTag, sLanguage, sBrowserLanguage, "en") || "en";
     }
 
+    function getSapLanguageCode() {
+        return getCurrentLanguage().toLowerCase().indexOf("fr") === 0 ? "FR" : "EN";
+    }
+
     function getCurrentLanguageHeaders() {
         var sLanguage = getCurrentLanguage();
+        var sSapLanguage = getSapLanguageCode();
 
         // Propagate the UI language to ABAP Cloud so backend messages and
         // downstream SAP S/4HANA OData messages can be localized consistently.
         return {
             "Accept-Language": sLanguage,
-            "X-User-Language": sLanguage
+            "X-User-Language": sLanguage,
+            "SAP-Language": sSapLanguage,
+            "X-SAP-Language": sSapLanguage
         };
     }
 
@@ -48,6 +55,7 @@ sap.ui.define([], function () {
 
     return {
         getCurrentLanguage: getCurrentLanguage,
+        getSapLanguageCode: getSapLanguageCode,
         getCurrentLanguageHeaders: getCurrentLanguageHeaders,
         mergeWithCurrentLanguageHeaders: mergeWithCurrentLanguageHeaders
     };

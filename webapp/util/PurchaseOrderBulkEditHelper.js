@@ -56,6 +56,22 @@ sap.ui.define([
             summaryFields: ["PurchaseOrderItem", "TextObjectType", "Language"]
         }
     ];
+
+    function _currentLanguage() {
+        var oConfig = typeof sap !== "undefined" && sap.ui && sap.ui.getCore && sap.ui.getCore().getConfiguration &&
+            sap.ui.getCore().getConfiguration();
+
+        return String(
+            (oConfig && oConfig.getLanguageTag && oConfig.getLanguageTag()) ||
+            (oConfig && oConfig.getLanguage && oConfig.getLanguage()) ||
+            (typeof navigator !== "undefined" && (navigator.language || navigator.userLanguage)) ||
+            "en"
+        ).toLowerCase();
+    }
+
+    function _text(sEnglish, sFrench) {
+        return _currentLanguage().indexOf("fr") === 0 ? sFrench : sEnglish;
+    }
     var ENTITY_CONFIG_MAP = ENTITY_EDIT_CONFIGS.reduce(function (oMap, oConfig) {
         oMap[oConfig.sectionKey] = oConfig;
         oMap[oConfig.entityType] = oConfig;
@@ -358,11 +374,11 @@ sap.ui.define([
 
     function formatFieldValueForUser(vValue, sType) {
         if (vValue === undefined || vValue === null || vValue === "") {
-            return "Blank";
+            return _text("Blank", "Vide");
         }
 
         if (sType === "boolean") {
-            return vValue ? "Yes" : "No";
+            return vValue ? _text("Yes", "Oui") : _text("No", "Non");
         }
 
         return String(vValue);

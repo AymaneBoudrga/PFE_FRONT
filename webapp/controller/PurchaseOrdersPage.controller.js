@@ -53,17 +53,7 @@ sap.ui.define([
                         "PurchaseOrderType",
                         "CreatedByUser"
                     ],
-                    activeFilters: [
-                        { key: "PurchaseOrder", property: "PurchaseOrder", label: "Purchase Order", type: "text", edmType: "Edm.String", value: "" },
-                        { key: "Supplier", property: "Supplier", label: "Supplier", type: "text", edmType: "Edm.String", value: "" },
-                        { key: "CompanyCode", property: "CompanyCode", label: "Company Code", type: "text", edmType: "Edm.String", value: "" },
-                        { key: "PurchasingGroup", property: "PurchasingGroup", label: "Purchasing Group", type: "text", edmType: "Edm.String", value: "" },
-                        { key: "Plant", property: "Plant", label: "Plant", type: "text", edmType: "Edm.String", value: "" },
-                        { key: "PurchaseOrderDate", property: "PurchaseOrderDate", label: "Purchase Order Date", type: "date", edmType: "Edm.Date", value: "" },
-                        { key: "PurchasingOrganization", property: "PurchasingOrganization", label: "Purchasing Organization", type: "text", edmType: "Edm.String", value: "" },
-                        { key: "PurchaseOrderType", property: "PurchaseOrderType", label: "Purchase Order Type", type: "text", edmType: "Edm.String", value: "" },
-                        { key: "CreatedByUser", property: "CreatedByUser", label: "Created By", type: "text", edmType: "Edm.String", value: "" }
-                    ],
+                    activeFilters: this._initialActiveFilters(),
                     fixed: {
                         editingStatus: "",
                         supplier: "",
@@ -167,6 +157,114 @@ sap.ui.define([
             return oKeys[sSectionKey] ? this._text(oKeys[sSectionKey]) : sFallbackTitle;
         },
 
+        _fieldLabel: function (sProperty, sFallbackLabel) {
+            var oKeys = {
+                PurchaseOrder: "filterFieldPurchaseOrder",
+                Supplier: "colSupplier",
+                CompanyCode: "colCompanyCode",
+                PurchasingGroup: "colPurchasingGroup",
+                Plant: "colPlant",
+                PurchaseOrderDate: "colPoDate",
+                PurchasingOrganization: "colPurchasingOrganization",
+                PurchaseOrderType: "colPoType",
+                CreatedByUser: "colCreatedBy",
+                PaymentTerms: "colPaymentTerms",
+                IncotermsClassification: "colIncoterms",
+                IncotermsLocation1: "colIncotermsLocation1",
+                IncotermsLocation2: "colIncotermsLocation2",
+                DocumentCurrency: "colDocumentCurrency",
+                Material: "colMaterial",
+                MaterialGroup: "colMaterialGroup",
+                CreationDate: "colCreationDate",
+                LastChangeDateTime: "colLastChanged"
+            };
+            var oFrenchLabels = {
+                CashDiscount1Days: "Jours escompte 1",
+                CashDiscount1Percent: "Pourcentage escompte 1",
+                CashDiscount2Days: "Jours escompte 2",
+                CashDiscount2Percent: "Pourcentage escompte 2",
+                CorrespncExternalReference: "Référence externe de correspondance",
+                CorrespncInternalReference: "Référence interne de correspondance",
+                CreatedByUser: "Créé par",
+                Customer: "Client",
+                DownPaymentAmount: "Montant de l'acompte",
+                DownPaymentDueDate: "Date d'échéance de l'acompte",
+                DownPaymentPercentageOfTotAmt: "Pourcentage d'acompte",
+                DownPaymentType: "Type d'acompte",
+                ExchangeRate: "Taux de change",
+                ExchangeRateIsFixed: "Taux de change fixe",
+                IncotermsTransferLocation: "Lieu de transfert Incoterms",
+                IncotermsVersion: "Version Incoterms",
+                InvoicingParty: "Partie facturante",
+                IsIntrastatReportingExcluded: "Exclu de la déclaration Intrastat",
+                IsIntrastatReportingRelevant: "Pertinent pour la déclaration Intrastat",
+                ItemNumberIntervalForSubItems: "Intervalle de numérotation des sous-postes",
+                Language: "Langue",
+                ManualSupplierAddressID: "ID adresse fournisseur manuelle",
+                MsgOnGoodsReceiptIsRequested: "Message demandé à la réception marchandises",
+                NetPaymentDays: "Jours net",
+                PricingDocument: "Document de détermination du prix",
+                PricingProcedure: "Procédure de prix",
+                PurchaseContract: "Contrat d'achat",
+                PurchaseOrderDeletionCode: "Code de suppression de commande",
+                PurchaseOrderSubtype: "Sous-type de commande",
+                PurchasingCollectiveNumber: "Numéro collectif d'achat",
+                PurchasingCompletenessStatus: "Statut de complétude achat",
+                PurchasingDocumentOrigin: "Origine du document d'achat",
+                PurchasingDocumentProcessCode: "Code processus du document d'achat",
+                PurchasingProcessingStatus: "Statut de traitement achat",
+                PurchasingReleaseStrategy: "Stratégie de lancement achat",
+                PurgAggrgdProdCmplncSuplrSts: "Statut fournisseur conformité produit agrégé",
+                PurgAggrgdProdMarketabilitySts: "Statut commercialisation produit agrégé",
+                PurgAggrgdSftyDataSheetStatus: "Statut fiche de sécurité agrégé",
+                PurgProdCmplncTotDngrsGoodsSts: "Statut marchandises dangereuses conformité produit",
+                PurgReasonForDocCancellation: "Motif d'annulation du document d'achat",
+                PurgReleaseSequenceStatus: "Statut de séquence de lancement achat",
+                QuotationSubmissionDate: "Date de soumission de l'offre",
+                ReleaseCode: "Code de lancement",
+                ReleaseIsNotCompleted: "Lancement non terminé",
+                SupplierAddressID: "ID adresse fournisseur",
+                SupplierPhoneNumber: "Téléphone fournisseur",
+                SupplierQuotationExternalID: "ID externe de l'offre fournisseur",
+                SupplierRespSalesPersonName: "Commercial responsable fournisseur",
+                SupplyingPlant: "Division livrante",
+                SupplyingSupplier: "Fournisseur livreur",
+                TaxReturnCountry: "Pays de déclaration fiscale",
+                ValidityEndDate: "Date de fin de validité",
+                ValidityStartDate: "Date de début de validité",
+                VATRegistrationCountry: "Pays d'immatriculation TVA"
+            };
+            var sLanguage = String(sap.ui.getCore().getConfiguration().getLanguage && sap.ui.getCore().getConfiguration().getLanguage() || "").toLowerCase();
+
+            if (oKeys[sProperty]) {
+                return this._text(oKeys[sProperty]);
+            }
+
+            if (sLanguage.indexOf("fr") === 0 && oFrenchLabels[sProperty]) {
+                return oFrenchLabels[sProperty];
+            }
+
+            return sFallbackLabel || sProperty;
+        },
+
+        _initialActiveFilters: function () {
+            return [
+                { key: "PurchaseOrder", property: "PurchaseOrder", type: "text", edmType: "Edm.String", value: "" },
+                { key: "Supplier", property: "Supplier", type: "text", edmType: "Edm.String", value: "" },
+                { key: "CompanyCode", property: "CompanyCode", type: "text", edmType: "Edm.String", value: "" },
+                { key: "PurchasingGroup", property: "PurchasingGroup", type: "text", edmType: "Edm.String", value: "" },
+                { key: "Plant", property: "Plant", type: "text", edmType: "Edm.String", value: "" },
+                { key: "PurchaseOrderDate", property: "PurchaseOrderDate", type: "date", edmType: "Edm.Date", value: "" },
+                { key: "PurchasingOrganization", property: "PurchasingOrganization", type: "text", edmType: "Edm.String", value: "" },
+                { key: "PurchaseOrderType", property: "PurchaseOrderType", type: "text", edmType: "Edm.String", value: "" },
+                { key: "CreatedByUser", property: "CreatedByUser", type: "text", edmType: "Edm.String", value: "" }
+            ].map(function (oFilter) {
+                return Object.assign({}, oFilter, {
+                    label: this._fieldLabel(oFilter.property)
+                });
+            }.bind(this));
+        },
+
         // Build the table filter chooser from the generated PO header catalog.
         // PurchaseOrder itself is a key, so it is added manually before catalog
         // fields such as Supplier, CompanyCode, PaymentTerms, dates, and flags.
@@ -175,19 +273,19 @@ sap.ui.define([
             var oSeen = {
                 PurchaseOrder: true
             };
-           var aFields = [{
-    key: "PurchaseOrder",
-    property: "PurchaseOrder",
-    label: "Purchase Order",
-    type: "text",
-    edmType: "Edm.String"
-}, {
-    key: "Plant",
-    property: "Plant",
-    label: "Plant",
-    type: "text",
-    edmType: "Edm.String"
-}];
+            var aFields = [{
+                key: "PurchaseOrder",
+                property: "PurchaseOrder",
+                label: this._fieldLabel("PurchaseOrder"),
+                type: "text",
+                edmType: "Edm.String"
+            }, {
+                key: "Plant",
+                property: "Plant",
+                label: this._fieldLabel("Plant"),
+                type: "text",
+                edmType: "Edm.String"
+            }];
 
             aHeaderFields.forEach(function (oField) {
                 if (!oField || !oField.property || oSeen[oField.property]) {
@@ -198,11 +296,11 @@ sap.ui.define([
                 aFields.push({
                     key: oField.property,
                     property: oField.property,
-                    label: oField.label || oField.property,
+                    label: this._fieldLabel(oField.property, oField.label || oField.property),
                     type: oField.type || "text",
                     edmType: oField.edmType || "Edm.String"
                 });
-            });
+            }.bind(this));
 
             return aFields.sort(function (oLeft, oRight) {
                 if (oLeft.key === "PurchaseOrder") {
@@ -437,7 +535,7 @@ sap.ui.define([
                     });
 
                     if (!bHasFields) {
-                        throw new Error("No fields are available for editing.");
+                        throw new Error(this._text("bulkEditNoFieldsAvailable"));
                     }
 
                     this._uiModel().setProperty("/bulkEdit/fieldCatalogByType", oCatalogByType);
@@ -901,11 +999,11 @@ sap.ui.define([
 
         _formatDraftValueForDisplay: function (vValue, sType) {
             if (vValue === undefined || vValue === null || vValue === "") {
-                return "Blank";
+                return this._text("bulkEditBlankValue");
             }
 
             if (sType === "boolean") {
-                return vValue ? "True" : "False";
+                return this._text(vValue ? "booleanTrue" : "booleanFalse");
             }
 
             return String(vValue);
@@ -916,13 +1014,13 @@ sap.ui.define([
                 if (sap.ushell && sap.ushell.Container && sap.ushell.Container.getUser) {
                     return sap.ushell.Container.getUser().getFullName() ||
                         sap.ushell.Container.getUser().getId() ||
-                        "Current user";
+                        this._text("currentUser");
                 }
             } catch (oError) {
                 // Fall through to browser/user-agent fallback below.
             }
 
-            return "Current user";
+            return this._text("currentUser");
         },
 
         _recordIdFromUpdate: function (oUpdate) {

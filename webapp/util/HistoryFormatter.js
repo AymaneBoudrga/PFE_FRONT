@@ -205,6 +205,51 @@ sap.ui.define([], function () {
         return _isBlankValue(vValue) ? "(blank)" : _toText(vValue);
     }
 
+    function _currentLanguage() {
+        var oConfig = typeof sap !== "undefined" && sap.ui && sap.ui.getCore && sap.ui.getCore().getConfiguration &&
+            sap.ui.getCore().getConfiguration();
+
+        return String(
+            (oConfig && oConfig.getLanguageTag && oConfig.getLanguageTag()) ||
+            (oConfig && oConfig.getLanguage && oConfig.getLanguage()) ||
+            (typeof navigator !== "undefined" && (navigator.language || navigator.userLanguage)) ||
+            "en"
+        ).toLowerCase();
+    }
+
+    function _isFrench() {
+        return _currentLanguage().indexOf("fr") === 0;
+    }
+
+    function _formatText(sText) {
+        var aArgs = Array.prototype.slice.call(arguments, 1);
+
+        return String(sText || "").replace(/\{(\d+)\}/g, function (sMatch, sIndex) {
+            return aArgs[Number(sIndex)] !== undefined ? aArgs[Number(sIndex)] : sMatch;
+        });
+    }
+
+    function _text(sKey) {
+        var oEnglish = {
+            success: "Success",
+            error: "Error",
+            fieldChangesCaptured: "{0} field changes captured",
+            noFieldChangesCaptured: "No field-level changes captured"
+        };
+        var oFrench = {
+            success: "Réussi",
+            error: "Erreur",
+            fieldChangesCaptured: "{0} changements de champs capturés",
+            noFieldChangesCaptured: "Aucun changement de champ capturé"
+        };
+
+        return (_isFrench() ? oFrench : oEnglish)[sKey] || oEnglish[sKey] || sKey;
+    }
+
+    function _changeSummary(iCount) {
+        return iCount ? _formatText(_text("fieldChangesCaptured"), iCount) : _text("noFieldChangesCaptured");
+    }
+
     function _buildLocationText(sEntity, sItem, sSourceItem) {
         var aParts = [];
         var sEntityLabel = _toText(sEntity).trim();
@@ -563,13 +608,11 @@ sap.ui.define([], function () {
             purchaseOrderResult: _valueOrEmpty(_getValueByVariants(oRecord, ["purchaseOrderResult", "purchaseorderresult", "purchase_order_result"])),
             action: _valueOrEmpty(_getValueByVariants(oRecord, ["action"])),
             success: bSuccess,
-            statusText: bSuccess ? "Success" : "Error",
+            statusText: bSuccess ? _text("success") : _text("error"),
             message: _valueOrEmpty(_getValueByVariants(oRecord, ["userMessage", "usermessage", "user_message", "message"])),
             changeEntries: aChangeEntries,
             changeCount: aChangeEntries.length,
-            changeSummary: aChangeEntries.length
-                ? aChangeEntries.length + " field changes captured"
-                : "No field-level changes captured"
+            changeSummary: _changeSummary(aChangeEntries.length)
         };
     }
 
@@ -628,9 +671,7 @@ sap.ui.define([], function () {
         return Object.assign({}, oPrimaryRow, {
             changeEntries: aMergedEntries,
             changeCount: aMergedEntries.length,
-            changeSummary: aMergedEntries.length
-                ? aMergedEntries.length + " field changes captured"
-                : "No field-level changes captured"
+            changeSummary: _changeSummary(aMergedEntries.length)
         });
     }
 

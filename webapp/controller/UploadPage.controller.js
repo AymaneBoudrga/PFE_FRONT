@@ -165,7 +165,7 @@ sap.ui.define([
                             flow: "UPDATE",
                             id: "",
                             purchaseOrder: sPurchaseOrder,
-                            text: "UPDATE - PO " + sPurchaseOrder
+                            text: this._text("uploadCustomFieldTargetUpdate", [sPurchaseOrder])
                         });
                     }
                 } else if (sId) {
@@ -177,13 +177,13 @@ sap.ui.define([
                             flow: "CREATE",
                             id: sId,
                             purchaseOrder: "",
-                            text: "CREATE - ID " + sId
+                            text: this._text("uploadCustomFieldTargetCreate", [sId])
                         });
                     }
                 }
 
                 return aOptions;
-            }, []);
+            }.bind(this), []);
         },
 
         _getTargetOption: function (sKey) {
@@ -210,9 +210,9 @@ sap.ui.define([
                 return {
                     key: sItem,
                     purchaseOrderItem: sItem,
-                    text: "Item " + sItem + (sMaterial ? " - " + sMaterial : "")
+                    text: this._text("uploadCustomFieldItemTarget", [sItem, sMaterial ? " - " + sMaterial : ""])
                 };
-            });
+            }.bind(this));
         },
 
         _getSelectedFieldMetadata: function (oFieldRow) {
@@ -265,7 +265,9 @@ sap.ui.define([
                 }, oField, {
                     selectedTargetKey: sTargetKey,
                     targetKey: sTargetKey,
-                    targetLabel: oField.purchaseOrder ? "UPDATE - PO " + oField.purchaseOrder : (oField.id ? "CREATE - ID " + oField.id : ""),
+                    targetLabel: oField.purchaseOrder ?
+                        this._text("uploadCustomFieldTargetUpdate", [oField.purchaseOrder]) :
+                        (oField.id ? this._text("uploadCustomFieldTargetCreate", [oField.id]) : ""),
                     label: oMetadata.label || oField.label || oField.odataName,
                     edmType: oMetadata.edmType || oField.edmType || "",
                     nullable: oMetadata.nullable !== undefined ? !!oMetadata.nullable : !!oField.nullable,
@@ -343,7 +345,7 @@ sap.ui.define([
             ) || "";
 
             if (sDirect) {
-                if (sParsedMessage && this._isTechnicalWrapperMessage(sDirect)) {
+                if (sParsedMessage && (this._isTechnicalWrapperMessage(sDirect) || this._isGenericSapFieldMessage(sDirect))) {
                     return sParsedMessage;
                 }
 
@@ -371,6 +373,10 @@ sap.ui.define([
 
         _isTechnicalWrapperMessage: function (sMessage) {
             return /faulty account assignments|\[SAP code:|\[Target:|History persistence warning:/i.test(String(sMessage || ""));
+        },
+
+        _isGenericSapFieldMessage: function (sMessage) {
+            return /SAP a détecté une erreur sur le champ|SAP detected an error on field/i.test(String(sMessage || ""));
         },
 
         _parseSapErrorPayload: function (sText) {
@@ -1391,8 +1397,8 @@ sap.ui.define([
 
                 UploadService.exportFailedRowsAsTemplate(this._selectedFile, oPayload, aExportableFailed, this._selectedFile.name)
                     .then(function () {
-                        MessageToast.show("Failed rows template download started.");
-                    })
+                        MessageToast.show(this._text("uploadFailedRowsTemplateStarted"));
+                    }.bind(this))
                     .catch(function () {
                         this._setStatus("Warning", this._text("uploadFailedRowsTemplateError"), true);
                         this._downloadFailedRowsCsv(aExportableFailed);

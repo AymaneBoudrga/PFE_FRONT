@@ -51,6 +51,41 @@ sap.ui.define([
         "@odata.etag": true,
         "@odata.metadataEtag": true
     };
+    var ADDITIONAL_FIELD_LABEL_KEYS = {
+        BaseUnit: "detailFieldBaseUnit",
+        CashDiscount1Days: "detailFieldCashDiscount1Days",
+        CashDiscount1Percent: "detailFieldCashDiscount1Percent",
+        CashDiscount2Days: "detailFieldCashDiscount2Days",
+        CashDiscount2Percent: "detailFieldCashDiscount2Percent",
+        CompanyCode: "colCompanyCode",
+        DocumentCurrency: "colDocumentCurrency",
+        ExchangeRate: "detailFieldExchangeRate",
+        ExchangeRateIsFixed: "detailFieldExchangeRateIsFixed",
+        EffectiveAmount: "detailFieldEffectiveAmount",
+        GoodsReceiptIsExpected: "detailFieldGoodsReceiptIsExpected",
+        GrossAmount: "detailFieldGrossAmount",
+        IncotermsTransferLocation: "detailFieldIncotermsTransferLocation",
+        ItemNumberIntervalForSubItems: "detailFieldItemNumberIntervalForSubItems",
+        Language: "colLanguage",
+        InvoiceIsExpected: "detailFieldInvoiceIsExpected",
+        ManufacturerMaterial: "detailFieldManufacturerMaterial",
+        MaterialType: "detailFieldMaterialType",
+        NetAmount: "detailFieldNetAmount",
+        PricingDocument: "detailFieldPricingDocument",
+        PricingProcedure: "detailFieldPricingProcedure",
+        PurchasingDocumentOrigin: "detailFieldPurchasingDocumentOrigin",
+        PurchasingProcessingStatus: "detailFieldPurchasingProcessingStatus",
+        PurchaseOrderQuantityUnit: "colUnit",
+        StorageLocation: "colStorageLocation",
+        TaxCode: "colTaxCode",
+        Batch: "colBatch",
+        PurchasingItemIsFreeOfCharge: "detailFieldFreeOfCharge",
+        GoodsReceiptIsNonValuated: "detailFieldGoodsReceiptIsNonValuated",
+        InvoiceIsGoodsReceiptBased: "detailFieldInvoiceIsGoodsReceiptBased",
+        IsCompletelyDelivered: "detailFieldCompletelyDelivered",
+        IsFinallyInvoiced: "detailFieldFinallyInvoiced",
+        IsReturnsItem: "detailFieldReturnsItem"
+    };
 
     // Detail controller for a single purchase order. It loads one PO by route
     // parameter, derives display metrics, and keeps a filtered/sorted item list
@@ -271,9 +306,14 @@ sap.ui.define([
 
         _labelForAdditionalField: function (sEntity, sProperty, oCustomLabels) {
             var sCustomLabel = oCustomLabels[sEntity + "::" + sProperty];
+            var sLabelKey = ADDITIONAL_FIELD_LABEL_KEYS[sProperty];
 
             if (sCustomLabel) {
                 return sCustomLabel;
+            }
+
+            if (sLabelKey) {
+                return this._text(sLabelKey);
             }
 
             return String(sProperty || "")
@@ -285,7 +325,7 @@ sap.ui.define([
 
         _formatAdditionalValue: function (vValue) {
             if (typeof vValue === "boolean") {
-                return vValue ? "true" : "false";
+                return this._text(vValue ? "booleanTrue" : "booleanFalse");
             }
 
             return String(vValue);
