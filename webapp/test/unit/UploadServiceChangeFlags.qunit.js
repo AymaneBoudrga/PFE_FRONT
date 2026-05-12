@@ -3,6 +3,9 @@ sap.ui.require([
 ], function (UploadService) {
     "use strict";
 
+    // Unit coverage for update change flags. These tests guard the upload
+    // payload contract where only edited fields should set their matching x_*
+    // flag and SAP field aliases must canonicalize to the backend API names.
     QUnit.module("UploadService change flags");
 
     function itemRow(mCurrent, mOriginal) {

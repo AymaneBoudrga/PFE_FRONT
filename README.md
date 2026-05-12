@@ -33,9 +33,44 @@ The root view [webapp/view/App.view.xml](webapp/view/App.view.xml) contains only
 | default unnamed model | `manifest.json` | OData V4 model for `/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/`. Used by PO list, detail, value help, and direct PATCH updates. |
 | `upload` | `Component.js` | Stores selected file, parse state, preview tabs, validation issues, custom-field rows, backend results, and failed/success rows. |
 | `history` | `Component.js` | Stores normalized history sessions, raw session rows, selected detail session, counters, and status messages. |
-| `ui` | `Component.js` | Stores theme mode and header button text/tooltip used across pages. |
+| `ui` | `Component.js` | Stores the system-derived language and theme mode used across pages. |
 
-`Component.applyThemeMode()` applies `sap_horizon` or `sap_horizon_dark`, toggles body CSS classes, and persists the selected mode in `localStorage`.
+`Component.js` prioritizes the browser/OS language (`en` or `fr`, falling back to `en`) before the i18n bundle is created. `Component.applyThemeMode()` follows the OS color scheme, applies `sap_horizon` or `sap_horizon_dark`, and toggles the matching body CSS classes.
+
+## Code Organization
+
+The codebase follows a UI5 pattern where XML views describe layout, controllers manage interaction state, and utility modules hold reusable business logic.
+
+| Layer | Main files | Responsibility |
+| --- | --- | --- |
+| Bootstrap | `webapp/index.html`, `webapp/manifest.json`, `webapp/Component.js` | Load UI5, configure services/routes/models, apply system language/theme, and create shared app state. |
+| Views | `webapp/view/*.view.xml` | Declare SAPUI5 controls, bindings, actions, and page structure. Views should stay declarative and avoid business rules. |
+| Controllers | `webapp/controller/*.controller.js` | Handle route events, user actions, JSON-model updates, busy/error states, navigation, and calls into utility modules. |
+| Upload utilities | `UploadService.js`, `PreviewModelBuilder.js` | Parse files, validate rows, build previews, call upload/history endpoints, normalize results, and export templates/failed rows. |
+| Bulk-edit utilities | `PurchaseOrderBulkEditHelper.js`, `PurchaseOrderUpdateService.js`, `PurchaseOrderBulkEditFieldCatalog.js` | Describe editable sections/fields, build editor rows, prepare update payloads, call OData PATCH endpoints, and decorate save results. |
+| History utilities | `HistoryFormatter.js` | Normalize backend/local history records and rebuild field-level change details for the history pages. |
+| Tests | `webapp/test/**` | QUnit and OPA entry points for service logic and UI smoke journeys. |
+
+### Controller Responsibilities
+
+Controllers intentionally keep page-specific state close to the page model:
+
+- `UploadPage.controller.js` owns the file lifecycle: selection, drag/drop, parsing, preview search, custom-field rows, import, result display, and failed-row export.
+- `HistoryPage.controller.js` owns the history list lifecycle: load, filter, counters, empty/error messages, and detail navigation.
+- `HistoryDetailPage.controller.js` owns one selected history session: rebuild related change rows and route back/open affected POs.
+- `PurchaseOrdersPage.controller.js` owns the PO workbench: table filters, sorting, row selection, bulk-edit drafts, target records, save orchestration, and export.
+- `PurchaseOrderDetailPage.controller.js` owns the read-only detail display: expanded PO load, derived counters, supplier address, child arrays, item search, and section switching.
+
+### Utility Responsibilities
+
+Utility modules are where business rules live:
+
+- `UploadService.js` is the upload boundary. Keep file parsing, template mapping, custom fields, backend upload calls, history fetches, local history fallback, and Excel/CSV export behavior there.
+- `PreviewModelBuilder.js` is preview-only. It selects dynamic columns, escapes user-supplied cell values, filters preview rows, and produces HTML table fragments for the upload page.
+- `HistoryFormatter.js` is history-only. It accepts inconsistent backend/local record shapes and returns normalized session rows and change entries.
+- `PurchaseOrderBulkEditHelper.js` is the bulk-edit rules engine. It decides editable sections, field options, editor rows, dependent values, and user-friendly update results.
+- `PurchaseOrderUpdateService.js` is the OData boundary. It owns service-root URLs, CSRF token fetches, entity-key formatting, value-help reads, expanded PO loads, and PATCH calls.
+- `PurchaseOrderBulkEditFieldCatalog.js` is generated metadata. Regenerate or update the catalog when service metadata changes instead of hard-coding new field lists in controllers.
 
 ## Runtime Services
 
@@ -76,7 +111,7 @@ Controller: [webapp/controller/HistoryPage.controller.js](webapp/controller/Hist
 3. The `history` model stores both `rawSessions` and displayed `sessions`.
 4. Search filters the displayed table by timestamp, user, file name, PO input/result, action, change summary, and message.
 5. Opening a row stores `selectedSession` and navigates to `history/session/{sessionKey}`.
-6. Header actions can navigate to purchase orders or toggle theme.
+6. Header actions can navigate to purchase orders.
 
 ### History Detail Page
 
@@ -122,7 +157,7 @@ Controller: [webapp/controller/PurchaseOrderDetailPage.controller.js](webapp/con
 4. Controller computes supplier address display text, counters, total quantity, flattened child collections, and additional custom-field display rows.
 5. Item search filters only the view model `/items` array so the loaded PO object is not mutated.
 6. Section tabs switch between header, items, schedule lines, account assignments, header notes, item notes, partners, and additional fields.
-7. Header actions can return to the PO list or toggle theme.
+7. Header actions can return to the PO list.
 
 ## Upload Data Treatment
 
@@ -254,8 +289,8 @@ Treatment:
 
 | File | Treatment |
 | --- | --- |
-| [webapp/controller/UploadPage.controller.js](webapp/controller/UploadPage.controller.js) | Handles file selection, drag/drop, preview generation, custom-field rows, import gating, upload execution, result normalization into the model, failed-row export, page navigation, and theme toggling. |
-| [webapp/controller/HistoryPage.controller.js](webapp/controller/HistoryPage.controller.js) | Fetches normalized history, stores raw/display sessions, filters the history table, opens detail route, and handles navigation/theme actions. |
+| [webapp/controller/UploadPage.controller.js](webapp/controller/UploadPage.controller.js) | Handles file selection, drag/drop, preview generation, custom-field rows, import gating, upload execution, result normalization into the model, failed-row export, and page navigation. |
+| [webapp/controller/HistoryPage.controller.js](webapp/controller/HistoryPage.controller.js) | Fetches normalized history, stores raw/display sessions, filters the history table, opens detail route, and handles navigation actions. |
 | [webapp/controller/HistoryDetailPage.controller.js](webapp/controller/HistoryDetailPage.controller.js) | Rebuilds a selected history session from raw rows, displays session details, opens the affected PO, and handles back navigation. |
 | [webapp/controller/PurchaseOrdersPage.controller.js](webapp/controller/PurchaseOrdersPage.controller.js) | Owns PO list state, adaptive filters, date filter treatment, sorting, selection persistence, select-filtered-rows behavior, bulk-edit metadata loading, target record selection, draft queue, save orchestration, result decoration, and bulk-edit history append. |
 | [webapp/controller/PurchaseOrderDetailPage.controller.js](webapp/controller/PurchaseOrderDetailPage.controller.js) | Loads one expanded PO, prepares summary metrics, flattens child collections, builds supplier address text, applies item search, maps additional custom fields, and handles section/navigation actions. |
@@ -270,6 +305,14 @@ Treatment:
 | [webapp/util/PurchaseOrderBulkEditFieldCatalog.js](webapp/util/PurchaseOrderBulkEditFieldCatalog.js) | Generated editable field catalog by entity type. Stores property name, label, UI input type, EDM type, max length, and nullable flag. |
 | [webapp/util/PurchaseOrderBulkEditHelper.js](webapp/util/PurchaseOrderBulkEditHelper.js) | Defines editable bulk sections, filters metadata fields, injects editable note key fields, builds editor rows/records, formats field values, resolves selected section fields, decorates update results, and validates/augments dependent changes. |
 | [webapp/util/PurchaseOrderUpdateService.js](webapp/util/PurchaseOrderUpdateService.js) | Handles OData-specific operations: CSRF token fetch, key formatting, expanded PO loads, distinct value-help reads, entity path construction, grouped sequential PATCH updates, and friendly update result shaping. |
+
+### Localization Files
+
+| File | Treatment |
+| --- | --- |
+| [webapp/i18n/i18n.properties](webapp/i18n/i18n.properties) | Base English text bundle and default fallback. |
+| [webapp/i18n/i18n_en.properties](webapp/i18n/i18n_en.properties) | Explicit English bundle for tooling/runtime locale resolution. |
+| [webapp/i18n/i18n_fr.properties](webapp/i18n/i18n_fr.properties) | French text bundle used when the browser/OS language resolves to French. |
 
 ### Tests and Generated Output
 
@@ -383,6 +426,8 @@ The controller then prepares view-only arrays and counters instead of mutating t
 
 - `dist/` is generated build output.
 - The app uses UI5 XML views plus controller-owned JSON state.
+- Keep comments focused on business rules, integration boundaries, data-shape conversions, and non-obvious SAP/UI5 behavior.
+- Do not add comments that only restate a variable assignment or control property.
 - Keep OData-specific URL/key logic in `PurchaseOrderUpdateService`.
 - Keep upload parsing/export/backend normalization in `UploadService`.
 - Keep bulk-edit record shaping and dependency logic in `PurchaseOrderBulkEditHelper`.
@@ -390,6 +435,11 @@ The controller then prepares view-only arrays and counters instead of mutating t
 - Prefer adding fields to the generated field catalog rather than hard-coding UI fields in controllers.
 - Run `npm run build` before handing off changes.
 
-## Current Build Note
+## Localization and Theme Notes
 
-The project currently has [webapp/i18n/i18n.properties](webapp/i18n/i18n.properties) but no `webapp/i18n/i18n_en.properties`. UI5 may warn about the missing English fallback bundle in some tooling configurations; the app uses the base bundle.
+- Supported UI languages are `en` and `fr`.
+- `Component.js` reads `navigator.languages` first, then falls back to individual browser language fields.
+- Unsupported languages fall back to English.
+- The selected language is applied through `sap/base/i18n/Localization.setLanguage()` before the component models are initialized.
+- The selected language is also mirrored to the `<html lang="...">` attribute and the `ui>/language` model property.
+- Theme follows the OS/browser `prefers-color-scheme` setting and updates when that media query changes.

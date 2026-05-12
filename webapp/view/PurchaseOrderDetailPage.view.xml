@@ -5,6 +5,9 @@
     xmlns:core="sap.ui.core"
     xmlns:f="sap.ui.layout.form"
     displayBlock="true">
+    <!-- Purchase order detail page. Presents one expanded PO with header
+         summary, item search, child collections, notes, partners, and
+         additional/custom fields prepared by the controller. -->
 
     <Page id="purchaseOrderDetailPage" showNavButton="false">
         <customHeader>

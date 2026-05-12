@@ -648,6 +648,8 @@ sap.ui.define([
             }) || null;
         },
 
+        // Header/item text edits still use the upload endpoint because that
+        // endpoint already understands text-object keys and change-flag payloads.
         _recordUpdatesForUploadBackedSection: function (oPurchaseOrder, sSectionKey, aDraftedChanges, aSelectedRecordIds, oCatalogByType, oFieldOptionsByKey) {
             var oEditorRow = PurchaseOrderBulkEditHelper.buildEditorRow(oPurchaseOrder, oCatalogByType, oFieldOptionsByKey);
             var aTargetRecords = this._uniqueRecordsById(this._targetRecordsForDraftSection(oEditorRow, sSectionKey));
@@ -777,6 +779,8 @@ sap.ui.define([
             });
         },
 
+        // Converts one loaded PO plus queued draft changes into record-level
+        // updates for the currently selected bulk-edit section.
         _recordUpdatesForSection: function (oPurchaseOrder, sSectionKey, aDraftedChanges, aSelectedRecordIds) {
             // Converts one selected PO into record-level PATCH plans. A plan can
             // contain multiple queued values for the same entity record.
@@ -1180,6 +1184,8 @@ sap.ui.define([
             }
         },
 
+        // Converts upload-backed bulk-edit updates into the flat section arrays
+        // expected by UploadService.uploadPurchaseOrders().
         _uploadBulkEditUpdates: function (aUpdates) {
             var oPayload = {
                 headers: [],
@@ -1245,6 +1251,8 @@ sap.ui.define([
             });
         },
 
+        // Dispatches bulk-edit updates to the correct backend: OData PATCH for
+        // normal entities and the upload endpoint for text sections.
         _saveBulkEditUpdates: function (aUpdates) {
             var aPatchUpdates = (aUpdates || []).filter(function (oUpdate) {
                 return !oUpdate.useUploadService;
@@ -1532,6 +1540,8 @@ sap.ui.define([
             }).filter(Boolean));
         },
 
+        // Growing tables only render part of the result set. Bulk "select
+        // filtered" asks the binding for all currently filtered contexts.
         _requestAllFilteredRows: function () {
             var oBinding = this._tableBinding();
             var iPageSize = 100;
@@ -1700,6 +1710,9 @@ sap.ui.define([
             this.onRefresh();
         },
 
+        // Builds server-side OData filters from quick search, fixed filters,
+        // and adaptive filter chips. DateTimeOffset values are expanded to a
+        // full UTC day range so date pickers behave as users expect.
         _buildFilters: function () {
             var aFilters = [];
             var sSearchQuery = String(this._uiModel().getProperty("/filters/searchQuery") || "").trim();
@@ -2325,6 +2338,9 @@ sap.ui.define([
             });
         },
 
+        // Main save orchestrator for bulk edit: validate drafts, load selected
+        // POs, build update plans, add dependencies, save, decorate results,
+        // append history, and decide whether drafts can be cleared.
         onApplyBulkEdit: function () {
             // Save sequence:
             // 1. validate selection, section, target records, and queued fields

@@ -317,6 +317,10 @@ sap.ui.define([], function () {
         });
     }
 
+    /**
+     * Loads one purchase order with all child collections required to build
+     * bulk-edit target rows and dependent field values.
+     */
     function loadPurchaseOrderForBulkEdit(oComponent, sPurchaseOrderId) {
         // Loads one PO with all child collections required by the bulk editor:
         // notes, items, schedule lines, account assignments, and item notes.
@@ -332,6 +336,10 @@ sap.ui.define([], function () {
         });
     }
 
+    /**
+     * Sends record-level PATCH updates for headers and child entities. Updates
+     * are grouped by purchase order to avoid concurrent writes to the same PO.
+     */
     function updateRecords(oComponent, aRecordUpdates) {
         // Record-level updater used by current bulk edit. Each update includes
         // entitySet + full keys + change object, so header and child sections can

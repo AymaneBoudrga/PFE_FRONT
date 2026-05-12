@@ -183,6 +183,8 @@ sap.ui.define([
             });
         },
 
+        // Converts nested item navigation collections into flat arrays for the
+        // section tables while preserving the parent item number for context.
         _flattenItemChildCollection: function (aItems, sNavigationName, aSortFields) {
             var aRows = [];
 
@@ -448,6 +450,8 @@ sap.ui.define([
             this._uiModel().setProperty("/filteredItemCount", aFilteredItems.length);
         },
 
+        // Splits non-standard/custom fields into header and item display rows so
+        // the detail page can show extension data without changing the XML view.
         _applyAdditionalFields: function (oPurchaseOrder, aCustomFields) {
             var aItems = this._normalizePurchaseOrderItems(oPurchaseOrder && oPurchaseOrder._PurchaseOrderItem);
             var oCustomLabels = this._customFieldLabelsByEntity(aCustomFields);
@@ -477,6 +481,8 @@ sap.ui.define([
             return String(fTotal);
         },
 
+        // Derives all counters and display-only arrays after one expanded PO has
+        // loaded. Search/filter operations then work against the JSON model.
         _applySummaryMetrics: function (oPurchaseOrder) {
             var aItems = this._normalizePurchaseOrderItems(oPurchaseOrder && oPurchaseOrder._PurchaseOrderItem);
             var aPartners = oPurchaseOrder && oPurchaseOrder._PurchaseOrderPartner;
@@ -495,6 +501,8 @@ sap.ui.define([
             this._uiModel().setProperty("/totalOrderQuantity", this._sumOrderQuantity(aItems));
         },
 
+        // Route entry point for purchase-order detail. Loads the expanded OData
+        // record and custom-field metadata in parallel, then prepares view state.
         _onRouteMatched: function (oEvent) {
             // Route argument is the PO key. The expand mirrors the visible tabs:
             // items, notes, partners, and supplier address.

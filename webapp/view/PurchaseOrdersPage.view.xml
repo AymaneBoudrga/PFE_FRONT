@@ -4,6 +4,8 @@
     xmlns="sap.m"
     xmlns:core="sap.ui.core"
     displayBlock="true">
+    <!-- Purchase order workbench. Combines server-side filters, sorting, export
+         selection, table selection, and the complete bulk-edit editor surface. -->
 
     <Page id="purchaseOrdersPage" showNavButton="false">
         <customHeader>

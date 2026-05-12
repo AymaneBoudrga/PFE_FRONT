@@ -845,6 +845,11 @@ sap.ui.define([
         return sValue;
     }
 
+    /**
+     * Normalizes values before comparing current rows with original rows. Dates,
+     * numbers, blank values, and SAP field aliases need stable comparison rules
+     * so change flags do not fire from formatting differences alone.
+     */
     function normalizeValue(vValue, sFieldName) {
         if (!sFieldName || NUMERIC_CHANGE_FIELDS[sFieldName]) {
             return _normalizeNumericValue(vValue);
@@ -888,6 +893,10 @@ sap.ui.define([
         return !!bValue;
     }
 
+    /**
+     * Adds x_* boolean flags for fields whose normalized current value differs
+     * from the original value captured during parsing or bulk-edit loading.
+     */
     function addChangeFlags(oRow, oOriginalRow, oFieldMap, mOptions) {
         var bUseAbapBooleans = !!(mOptions && mOptions.abapBooleans);
         var oAliases = (mOptions && mOptions.aliases) || {};
@@ -1506,6 +1515,10 @@ sap.ui.define([
 
     /**
      * @returns {Promise<AvailableCustomField[]>}
+     */
+    /**
+     * Reads custom-field metadata from the upload endpoint. The upload page uses
+     * this to let users add extension fields without hard-coded field lists.
      */
     function fetchAvailableCustomFields() {
         return fetch(buildResourceUrl("custom-fields"), {
@@ -2611,6 +2624,10 @@ sap.ui.define([
      * @param {SelectedCustomField[]} aCustomFields
      * @returns {object}
      */
+    /**
+     * Merges manually entered custom fields into a parsed upload payload. Header
+     * and item custom fields are attached to the row they target before import.
+     */
     function buildPayloadWithCustomFields(oPayload, aCustomFields) {
         var oNextPayload = _clonePayload(oPayload);
 
@@ -2647,6 +2664,10 @@ sap.ui.define([
         return oNextRow;
     }
 
+    /**
+     * Produces a copy of the parsed payload with update change flags applied to
+     * headers and items while preserving create rows and untouched sections.
+     */
     function buildPayloadWithChangeFlags(oPayload, mOptions) {
         var oNextPayload = _clonePayload(oPayload);
         var oOriginalRowsByKey = oNextPayload.__originalRowsByKey || {};
@@ -2730,6 +2751,11 @@ sap.ui.define([
         });
     }
 
+    /**
+     * Entry point for upload preview. It validates the extension, reads the
+     * selected file, detects template versus generic format, validates
+     * relationships, and returns payload plus preview model data.
+     */
     function parseFile(oFile) {
         // Public parse entry point used by UploadPage. It returns the backend
         // payload and the preview model from the same normalized row set.
@@ -2805,6 +2831,10 @@ sap.ui.define([
         });
     }
 
+    /**
+     * Sends a normalized payload to the ABAP upload endpoint and returns
+     * UI-ready success/error rows with totals and original row references.
+     */
     function uploadPurchaseOrders(oPayload, sFileName) {
         // Public upload entry point. It posts the already-previewed payload and
         // normalizes backend row results for display/export/navigation.
@@ -3534,6 +3564,10 @@ sap.ui.define([
         });
     }
 
+    /**
+     * Rebuilds the user's source file shape with only failed rows. Template
+     * uploads stay workbook-shaped; generic uploads fall back to CSV export.
+     */
     function exportFailedRowsAsTemplate(oFile, oPayload, aFailedRows, sOriginalFileName) {
         // Prefer the uploaded workbook so user-entered values and custom columns
         // remain exactly as imported; fall back to the static template if needed.
@@ -3807,6 +3841,10 @@ sap.ui.define([
         });
     }
 
+    /**
+     * Exports selected purchase orders into the official upload workbook shape,
+     * using the active UI language for template labels where available.
+     */
     function exportPurchaseOrdersAsTemplate(aPurchaseOrders, sFileName, sLanguage) {
         var oPayload = _templatePayloadFromPurchaseOrders(aPurchaseOrders || []);
 
@@ -4916,6 +4954,10 @@ sap.ui.define([
         }, 100);
     }
 
+    /**
+     * Downloads the official empty upload template, selecting the localized
+     * workbook variant when the active system language supports one.
+     */
     function downloadTemplate(sLanguage) {
         var sUrl = _templateAssetUrl();
         var sFileName = _templateFileNameForLanguage(sLanguage);
@@ -4991,6 +5033,10 @@ sap.ui.define([
         return Array.isArray(aRecords) ? aRecords : [];
     }
 
+    /**
+     * Stores bulk-edit history locally so the History page can show recent
+     * changes even when the backend history endpoint has no matching rows yet.
+     */
     function appendBulkEditHistory(oRecord) {
         var aRecords = readLocalBulkEditHistory();
 
@@ -5008,6 +5054,10 @@ sap.ui.define([
         }
     }
 
+    /**
+     * Stores upload fallback history locally. Backend history wins later when a
+     * row with the same identity is available.
+     */
     function appendUploadHistory(oUploadResult, sFileName) {
         var aRecords = readLocalBulkEditHistory();
         var sSessionId = (oUploadResult && oUploadResult.localHistorySessionId) || "local-upload-" + Date.now();
@@ -5222,6 +5272,10 @@ sap.ui.define([
         }));
     }
 
+    /**
+     * Loads history from the backend, merges local fallback rows, and returns
+     * normalized session summaries with success/error counters.
+     */
     function fetchHistory() {
         return performJsonRequest(buildServiceUrl(), {
             method: "GET"

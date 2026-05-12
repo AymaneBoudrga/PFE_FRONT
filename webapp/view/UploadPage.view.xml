@@ -4,6 +4,9 @@
     xmlns="sap.m"
     xmlns:core="sap.ui.core"
     displayBlock="true">
+    <!-- Upload workspace. Contains file selection/drop handling, custom-field
+         inputs, preview tabs, validation details, import actions, result tables,
+         and failed-row export controls. -->
 
     <Page id="uploadPage" showNavButton="false">
         <customHeader>

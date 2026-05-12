@@ -528,6 +528,10 @@ sap.ui.define([], function () {
         ));
     }
 
+    /**
+     * Converts one backend/local history row into the stable shape consumed by
+     * the history list and detail pages.
+     */
     function normalizeHistoryRecord(oRecord) {
         // Produce the stable row shape used by both history views, independent
         // of backend casing/naming variants.
@@ -569,6 +573,10 @@ sap.ui.define([], function () {
         };
     }
 
+    /**
+     * Filters raw history rows to the selected backend session/result and keeps
+     * only rows that carry field-level change entries.
+     */
     function normalizeHistoryRecordsForSession(aRecords, sCurrentSessionId, sCurrentResultNo) {
         return (Array.isArray(aRecords) ? aRecords : [])
             .map(normalizeHistoryRecord)
@@ -593,6 +601,10 @@ sap.ui.define([], function () {
             });
     }
 
+    /**
+     * Merges all matching history rows for the detail page so one session shows
+     * every captured change once.
+     */
     function buildSessionHistory(aRecords, sCurrentSessionId, sCurrentResultNo) {
         // A detail page combines rows that share the same backend session/result
         // identifiers so all changes from one import are visible together.

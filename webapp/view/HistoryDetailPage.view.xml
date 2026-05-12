@@ -3,6 +3,8 @@
     xmlns:mvc="sap.ui.core.mvc"
     xmlns="sap.m"
     displayBlock="true">
+    <!-- Session detail page. Displays one normalized upload/bulk-edit history
+         session, its PO references, message, and captured field changes. -->
 
     <Page
         id="historyDetailPage"

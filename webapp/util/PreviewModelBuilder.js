@@ -118,6 +118,10 @@ sap.ui.define([], function () {
         };
     }
 
+    /**
+     * Rebuilds one preview tab after the user changes search text or the active
+     * preview column. The source rows remain untouched so filters are reversible.
+     */
     function refreshTab(oTab) {
         var aColumns = oTab.columns || [];
         var aSourceRows = oTab.sourceRows || [];
@@ -137,6 +141,10 @@ sap.ui.define([], function () {
         });
     }
 
+    /**
+     * Creates the preview model for ad-hoc CSV/XLSX uploads that are not based
+     * on the official template workbook.
+     */
     function buildGenericPreview(sLabel, aRows, oValidation) {
         return {
             mode: "generic",
@@ -154,6 +162,10 @@ sap.ui.define([], function () {
         };
     }
 
+    /**
+     * Creates the preview model for official template uploads. Each populated
+     * workbook sheet becomes one tab that mirrors the target payload section.
+     */
     function buildTemplatePreview(oPayload, oSheetMap, oValidation) {
         // Template previews keep one tab per non-empty workbook sheet. Notes make
         // the CREATE/UPDATE grouping rules visible before import.

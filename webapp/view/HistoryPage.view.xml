@@ -3,6 +3,8 @@
     xmlns:mvc="sap.ui.core.mvc"
     xmlns="sap.m"
     displayBlock="true">
+    <!-- History list page. Shows normalized upload and bulk-edit sessions with
+         search, counters, status messaging, and row-to-detail navigation. -->
 
     <Page
         id="historyPage"

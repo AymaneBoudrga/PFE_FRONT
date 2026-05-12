@@ -146,6 +146,8 @@ sap.ui.define([
             });
         },
 
+        // Builds the target picker for manual custom fields from the parsed
+        // payload so users attach extension values to a header or specific item.
         _buildCustomFieldTargetOptions: function (oPayload) {
             var oSeen = Object.create(null);
 
@@ -610,6 +612,9 @@ sap.ui.define([
             }, 50);
         },
 
+        // Main file-selection pipeline. It resets stale result state, parses the
+        // file through UploadService, loads custom-field metadata, and prepares
+        // the preview tabs shown before import.
         _handleSelectedFile: function (oFile) {
             // Parse first, upload later. The preview and validation data are kept
             // in private fields so Import sends exactly what the preview showed.
@@ -739,6 +744,8 @@ sap.ui.define([
             }.bind(this));
         },
 
+        // Maps normalized backend results into the upload model used by the
+        // success and failed-row tabs.
         _showResults: function (oResult) {
             // Split rows into success/failed buckets for tabs, counters, failed
             // row export, and optional navigation to created/updated POs.
@@ -881,6 +888,8 @@ sap.ui.define([
             this.getOwnerComponent().getRouter().navTo("purchaseOrders");
         },
 
+        // Keeps preview search/filter interactions local to one tab while
+        // preserving the original parsed source rows.
         _refreshPreviewTabAtPath: function (sTabPath) {
             var oModel = this._model();
             var oTab = oModel.getProperty(sTabPath);
@@ -1184,6 +1193,9 @@ sap.ui.define([
             return sValue;
         },
 
+        // Validates manually added custom fields before merging them into the
+        // parsed payload. Required target/field/value checks happen here so the
+        // upload service receives only complete extension-field rows.
         _validateCustomFields: function () {
             var aFields = (this._model().getProperty("/selectedCustomFields") || []).slice();
             var oSeen = Object.create(null);
@@ -1268,6 +1280,9 @@ sap.ui.define([
             }.bind(this));
         },
 
+        // Import action. Blocks invalid previews/custom fields, merges extension
+        // values, calls the backend, stores history, and normalizes errors into
+        // result rows when the request itself fails.
         onImportFile: function () {
             // Import is intentionally blocked until parseFile has produced a
             // preview payload; this prevents uploading a file the user has not
@@ -1352,6 +1367,8 @@ sap.ui.define([
             MessageToast.show(this._text("uploadSelectionCleared"));
         },
 
+        // Exports failed backend rows back into the user's source format when
+        // possible so corrections can be made in the original workbook shape.
         onExportFailedRows: function () {
             var aFailed = this._model().getProperty("/failedRows") || [];
             var aExportableFailed = aFailed.filter(function (oRow) {

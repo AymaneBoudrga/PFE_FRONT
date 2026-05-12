@@ -636,6 +636,10 @@ sap.ui.define([
         return oLookup;
     }
 
+    /**
+     * Adds dependent field values that SAP requires together with certain edits
+     * when those values are already available on the loaded editor rows.
+     */
     function augmentDependentChanges(aUpdates, aEditorRows) {
         // Some SAP fields cannot be patched alone. Add dependent values already
         // present on the loaded record when that prevents a backend rejection.
@@ -678,6 +682,10 @@ sap.ui.define([
         });
     }
 
+    /**
+     * Detects edits that would fail because a required dependent value is
+     * missing from both the draft changes and the loaded source record.
+     */
     function findDependentChangeIssues(aUpdates, aEditorRows) {
         // If a dependent value is missing from both the draft and loaded record,
         // return row-level issues instead of sending PATCHes that will fail.

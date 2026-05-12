@@ -1,7 +1,8 @@
 sap.ui.define([
     "sap/ui/core/UIComponent",
-    "sap/ui/model/json/JSONModel"
-], function (UIComponent, JSONModel) {
+    "sap/ui/model/json/JSONModel",
+    "sap/base/i18n/Localization"
+], function (UIComponent, JSONModel, Localization) {
     "use strict";
 
     // Component-level state is kept in named JSON models so every page can share
@@ -59,8 +60,12 @@ sap.ui.define([
 
     // UI model is intentionally small and stores only shared visual state.
     var UI_INITIAL_STATE = {
+        language: "en",
         themeMode: "light"
     };
+
+    var SUPPORTED_LANGUAGES = ["en", "fr"];
+    var FALLBACK_LANGUAGE = "en";
 
     return UIComponent.extend("com.universap.po.purchaseorderpfe.Component", {
         metadata: {
@@ -70,16 +75,25 @@ sap.ui.define([
         init: function () {
             // Initialize routing and shared models before any page controller is
             // matched, because route handlers immediately read these models.
+            var sLanguage = this._applySystemLanguage();
+
             UIComponent.prototype.init.apply(this, arguments);
             this.setModel(new JSONModel(this.getUploadInitialState()), "upload");
             this.setModel(new JSONModel(this._getHistoryInitialState()), "history");
-            this.setModel(new JSONModel(Object.assign({}, UI_INITIAL_STATE)), "ui");
+            this.setModel(new JSONModel(Object.assign({}, UI_INITIAL_STATE, {
+                language: sLanguage
+            })), "ui");
+            this._attachSystemLanguageListener();
             this._attachSystemThemeListener();
             this.applyThemeMode(this._getSystemThemeMode());
             this.getRouter().initialize();
         },
 
         destroy: function () {
+            if (this._systemLanguageChangeHandler) {
+                window.removeEventListener("languagechange", this._systemLanguageChangeHandler);
+            }
+
             if (this._systemThemeMediaQuery && this._systemThemeChangeHandler) {
                 if (this._systemThemeMediaQuery.removeEventListener) {
                     this._systemThemeMediaQuery.removeEventListener("change", this._systemThemeChangeHandler);
@@ -118,6 +132,60 @@ sap.ui.define([
             return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         },
 
+        // Resolve the user's system/browser language against the bundles the
+        // app ships. URL/bootstrap defaults should not outrank the system.
+        _getSystemLanguage: function () {
+            var aLanguages = (navigator.languages && navigator.languages.length ? navigator.languages : [
+                navigator.language,
+                navigator.userLanguage,
+                navigator.browserLanguage
+            ]).filter(Boolean);
+            var sLanguage;
+
+            aLanguages.some(function (sRawLanguage) {
+                var sNormalizedLanguage = String(sRawLanguage).toLowerCase().split(/[-_]/)[0];
+
+                if (SUPPORTED_LANGUAGES.indexOf(sNormalizedLanguage) !== -1) {
+                    sLanguage = sNormalizedLanguage;
+                    return true;
+                }
+
+                return false;
+            });
+
+            return sLanguage || FALLBACK_LANGUAGE;
+        },
+
+        // Apply the resolved language before ResourceModel text bundles are
+        // consumed, and mirror it to the document for accessibility/tooling.
+        _applySystemLanguage: function () {
+            var sLanguage = this._getSystemLanguage();
+
+            Localization.setLanguage(sLanguage);
+
+            if (document.documentElement) {
+                document.documentElement.setAttribute("lang", sLanguage);
+            }
+
+            return sLanguage;
+        },
+
+        // Keep language behavior consistent with theme behavior when the browser
+        // exposes live OS language changes.
+        _attachSystemLanguageListener: function () {
+            var that = this;
+
+            this._systemLanguageChangeHandler = function () {
+                var sLanguage = that._applySystemLanguage();
+                var oUiModel = that.getModel("ui");
+
+                if (oUiModel) {
+                    oUiModel.setProperty("/language", sLanguage);
+                }
+            };
+            window.addEventListener("languagechange", this._systemLanguageChangeHandler);
+        },
+
         _attachSystemThemeListener: function () {
             var that = this;
 
@@ -153,6 +221,7 @@ sap.ui.define([
             sap.ui.getCore().applyTheme(bDark ? "sap_horizon_dark" : "sap_horizon");
 
             oUiModel.setData({
+                language: oUiModel.getProperty("/language") || this._getSystemLanguage(),
                 themeMode: bDark ? "dark" : "light"
             });
         }
