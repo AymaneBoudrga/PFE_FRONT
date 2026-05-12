@@ -1,4 +1,6 @@
-sap.ui.define([], function () {
+sap.ui.define([
+    "com/universap/po/purchaseorderpfe/util/LanguageHeaders"
+], function (LanguageHeaders) {
     "use strict";
 
     // Low-level OData service used by PurchaseOrdersPage. It owns URLs, CSRF
@@ -38,10 +40,10 @@ sap.ui.define([], function () {
         return fetch(sRoot, {
             method: "GET",
             credentials: "include",
-            headers: {
+            headers: LanguageHeaders.mergeWithCurrentLanguageHeaders({
                 "X-CSRF-Token": "Fetch",
                 "Accept": "application/json"
-            }
+            })
         }).then(function (oResponse) {
             var sToken = oResponse.headers.get("X-CSRF-Token");
 
@@ -99,6 +101,9 @@ sap.ui.define([], function () {
     }
 
     function _requestJson(sUrl, oRequestOptions) {
+        oRequestOptions = oRequestOptions || {};
+        oRequestOptions.headers = LanguageHeaders.mergeWithCurrentLanguageHeaders(oRequestOptions.headers);
+
         return fetch(sUrl, oRequestOptions).then(function (oResponse) {
             return oResponse.text().then(function (sText) {
                 var oData = _safeParseJson(sText);
@@ -168,9 +173,9 @@ sap.ui.define([], function () {
         return fetch(sUrl, {
             method: "GET",
             credentials: "include",
-            headers: {
+            headers: LanguageHeaders.mergeWithCurrentLanguageHeaders({
                 "Accept": "application/json"
-            }
+            })
         }).then(function (oResponse) {
             return oResponse.text().then(function (sText) {
                 var oData = _safeParseJson(sText);
@@ -213,12 +218,12 @@ sap.ui.define([], function () {
                 return fetch(_entityUrl(sRoot, sPurchaseOrderId), {
                     method: "PATCH",
                     credentials: "include",
-                    headers: {
+                    headers: LanguageHeaders.mergeWithCurrentLanguageHeaders({
                         "Content-Type": "application/json",
                         "Accept": "application/json",
                         "If-Match": "*",
                         "X-CSRF-Token": sToken
-                    },
+                    }),
                     body: JSON.stringify(oChanges)
                 }).then(function (oResponse) {
                     return oResponse.text().then(function (sText) {
@@ -270,12 +275,12 @@ sap.ui.define([], function () {
                 return fetch(_entityUrl(sRoot, oRowUpdate.purchaseOrder), {
                     method: "PATCH",
                     credentials: "include",
-                    headers: {
+                    headers: LanguageHeaders.mergeWithCurrentLanguageHeaders({
                         "Content-Type": "application/json",
                         "Accept": "application/json",
                         "If-Match": "*",
                         "X-CSRF-Token": sToken
-                    },
+                    }),
                     body: JSON.stringify(oRowUpdate.changes || {})
                 }).then(function (oResponse) {
                     return oResponse.text().then(function (sText) {
@@ -330,9 +335,9 @@ sap.ui.define([], function () {
         return _requestJson(sUrl, {
             method: "GET",
             credentials: "include",
-            headers: {
+            headers: LanguageHeaders.mergeWithCurrentLanguageHeaders({
                 "Accept": "application/json"
-            }
+            })
         });
     }
 
@@ -355,12 +360,12 @@ sap.ui.define([], function () {
                 return fetch(sUrl, {
                     method: "PATCH",
                     credentials: "include",
-                    headers: {
+                    headers: LanguageHeaders.mergeWithCurrentLanguageHeaders({
                         "Content-Type": "application/json",
                         "Accept": "application/json",
                         "If-Match": "*",
                         "X-CSRF-Token": sToken
-                    },
+                    }),
                     body: JSON.stringify(oRecordUpdate.changes || {})
                 }).then(function (oResponse) {
                     return oResponse.text().then(function (sText) {

@@ -302,6 +302,7 @@ Treatment:
 | [webapp/util/UploadService.js](webapp/util/UploadService.js) | Central upload service: reads files, loads XLSX library, parses CSV/workbooks, validates template relationships, maps template rows to payload fields, normalizes backend results, posts uploads, fetches history, persists local bulk history, fetches custom fields, builds failed-row exports, and generates template downloads. |
 | [webapp/util/PreviewModelBuilder.js](webapp/util/PreviewModelBuilder.js) | Builds upload preview models: chooses visible columns from all rows, creates filter options, filters preview rows, escapes uploaded cell values, and produces HTML table content for preview tabs. |
 | [webapp/util/HistoryFormatter.js](webapp/util/HistoryFormatter.js) | Normalizes raw backend/local history records, derives session keys, formats timestamps/status text, merges session rows, compares old/new values, and creates field-level change summaries. |
+| [webapp/util/LanguageHeaders.js](webapp/util/LanguageHeaders.js) | Detects the active UI5/browser language and adds `Accept-Language` plus `X-User-Language` headers to custom backend requests for ABAP Cloud and SAP OData message localization. |
 | [webapp/util/PurchaseOrderBulkEditFieldCatalog.js](webapp/util/PurchaseOrderBulkEditFieldCatalog.js) | Generated editable field catalog by entity type. Stores property name, label, UI input type, EDM type, max length, and nullable flag. |
 | [webapp/util/PurchaseOrderBulkEditHelper.js](webapp/util/PurchaseOrderBulkEditHelper.js) | Defines editable bulk sections, filters metadata fields, injects editable note key fields, builds editor rows/records, formats field values, resolves selected section fields, decorates update results, and validates/augments dependent changes. |
 | [webapp/util/PurchaseOrderUpdateService.js](webapp/util/PurchaseOrderUpdateService.js) | Handles OData-specific operations: CSRF token fetch, key formatting, expanded PO loads, distinct value-help reads, entity path construction, grouped sequential PATCH updates, and friendly update result shaping. |
@@ -442,4 +443,5 @@ The controller then prepares view-only arrays and counters instead of mutating t
 - Unsupported languages fall back to English.
 - The selected language is applied through `sap/base/i18n/Localization.setLanguage()` before the component models are initialized.
 - The selected language is also mirrored to the `<html lang="...">` attribute and the `ui>/language` model property.
+- Custom backend calls merge `LanguageHeaders.getCurrentLanguageHeaders()` into existing headers so ABAP Cloud receives `Accept-Language` and `X-User-Language`.
 - Theme follows the OS/browser `prefers-color-scheme` setting and updates when that media query changes.

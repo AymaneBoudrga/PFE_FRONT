@@ -1,7 +1,8 @@
 sap.ui.define([
     "com/universap/po/purchaseorderpfe/util/PreviewModelBuilder",
-    "com/universap/po/purchaseorderpfe/util/HistoryFormatter"
-], function (PreviewModelBuilder, HistoryFormatter) {
+    "com/universap/po/purchaseorderpfe/util/HistoryFormatter",
+    "com/universap/po/purchaseorderpfe/util/LanguageHeaders"
+], function (PreviewModelBuilder, HistoryFormatter, LanguageHeaders) {
     "use strict";
 
     // Handles the full upload pipeline: parse CSV/XLSX, normalize template rows,
@@ -285,6 +286,15 @@ sap.ui.define([
         SHEET_NAME_BY_TEMPLATE_NAME[sFrenchSheetName] = sCanonicalSheetName;
         SHEET_NAME_BY_TEMPLATE_NAME[sFrenchSheetName.replace(/^\d+\s*-\s*/, "")] = sCanonicalSheetName;
     });
+
+    function _canonicalTemplateSheetName(sSheetName) {
+        var sTrimmed = _toTrimmedString(sSheetName);
+        var sUnnumbered = sTrimmed.replace(/^\d+\s*-\s*/, "");
+
+        return SHEET_NAME_BY_TEMPLATE_NAME[sTrimmed] ||
+            SHEET_NAME_BY_TEMPLATE_NAME[sUnnumbered] ||
+            (SHEET_CONFIG[sTrimmed] ? sTrimmed : "");
+    }
 
     var FRIENDLY_FIELD_LABELS = {
         ID: "ID",
@@ -675,6 +685,18 @@ sap.ui.define([
         longtext: "Long Text"
     };
 
+    var TEMPLATE_FR_HEADER_ALIASES = Object.keys(TEMPLATE_FR_EXACT_TEXTS)
+        .concat(Object.keys(TEMPLATE_FR_FIELD_LABELS))
+        .reduce(function (oMap, sEnglishText) {
+            var sFrenchText = TEMPLATE_FR_EXACT_TEXTS[sEnglishText] || TEMPLATE_FR_FIELD_LABELS[sEnglishText];
+
+            if (sFrenchText) {
+                oMap[_toTrimmedString(sFrenchText)] = sEnglishText;
+            }
+
+            return oMap;
+        }, Object.create(null));
+
     function _validateExtension(sName) {
         var sExt = (sName || "").split(".").pop().toLowerCase();
 
@@ -1020,9 +1042,10 @@ sap.ui.define([
 
     function _normalizeHeaderName(sHeader) {
         var sTrimmed = _toTrimmedString(sHeader);
-        var sCanonical = _canonicalizeHeaderKey(sTrimmed);
+        var sTranslated = TEMPLATE_FR_HEADER_ALIASES[sTrimmed] || sTrimmed;
+        var sCanonical = _canonicalizeHeaderKey(sTranslated);
 
-        return HEADER_ALIASES[sCanonical] || sTrimmed;
+        return HEADER_ALIASES[sCanonical] || sTranslated;
     }
 
     function _formatDate(vValue) {
@@ -1270,7 +1293,7 @@ sap.ui.define([
                     cellDates: true
                 });
                 var bIsTemplate = oWorkbook.SheetNames.some(function (sName) {
-                    return !!SHEET_CONFIG[sName];
+                    return !!_canonicalTemplateSheetName(sName);
                 });
 
                 if (!bIsTemplate) {
@@ -1291,8 +1314,10 @@ sap.ui.define([
                 return {
                     mode: "template",
                     sheets: Object.keys(SHEET_CONFIG).reduce(function (oResult, sSheetName) {
-                        oResult[SHEET_CONFIG[sSheetName].key] = oWorkbook.Sheets[sSheetName] ?
-                            _readTemplateSheetRows(XLSX, oWorkbook.Sheets[sSheetName], sSheetName) : [];
+                        var sWorkbookSheetName = _findWorkbookSheetName(oWorkbook, sSheetName);
+
+                        oResult[SHEET_CONFIG[sSheetName].key] = sWorkbookSheetName && oWorkbook.Sheets[sWorkbookSheetName] ?
+                            _readTemplateSheetRows(XLSX, oWorkbook.Sheets[sWorkbookSheetName], sWorkbookSheetName) : [];
                         return oResult;
                     }, {})
                 };
@@ -1382,10 +1407,10 @@ sap.ui.define([
     function buildRequestHeaders(oOptions) {
         // X-Filename lets backend logs and history rows refer back to the file
         // displayed in UploadPage.
-        var oHeaders = {
+        var oHeaders = LanguageHeaders.mergeWithCurrentLanguageHeaders({
             "Content-Type": "application/json",
             Accept: "application/json"
-        };
+        });
         var sFileName = oOptions && _toTrimmedString(oOptions.fileName);
         var sUser = _toTrimmedString(SERVICE_CONFIG.basicAuthUser);
         var sPassword = _toTrimmedString(SERVICE_CONFIG.basicAuthPassword);
@@ -1781,7 +1806,7 @@ sap.ui.define([
     }
 
     function _sheetKeyForTemplateSheet(sTemplateSheet) {
-        var sResolvedSheetName = SHEET_NAME_BY_TEMPLATE_NAME[_toTrimmedString(sTemplateSheet)];
+        var sResolvedSheetName = _canonicalTemplateSheetName(sTemplateSheet);
 
         return sResolvedSheetName && SHEET_CONFIG[sResolvedSheetName] ? SHEET_CONFIG[sResolvedSheetName].key : "";
     }
@@ -2907,12 +2932,21 @@ sap.ui.define([
 
     function _templateSheetAliases(sSheetName) {
         var sTrimmed = _toTrimmedString(sSheetName);
-        var sResolved = SHEET_NAME_BY_TEMPLATE_NAME[sTrimmed] || sTrimmed;
+        var sResolved = _canonicalTemplateSheetName(sTrimmed) || sTrimmed;
         var sUnnumbered = sResolved.replace(/^\d+\s*-\s*/, "");
         var aAliases = [sTrimmed, sResolved, sUnnumbered];
 
         return aAliases.filter(function (sAlias, iIndex) {
             return sAlias && aAliases.indexOf(sAlias) === iIndex;
+        });
+    }
+
+    function _templateSheetMatches(sWorkbookSheetName, sTemplateSheet) {
+        var aWorkbookAliases = _templateSheetAliases(sWorkbookSheetName);
+        var aTemplateAliases = _templateSheetAliases(sTemplateSheet);
+
+        return aWorkbookAliases.some(function (sWorkbookAlias) {
+            return aTemplateAliases.indexOf(sWorkbookAlias) > -1;
         });
     }
 
@@ -4619,14 +4653,18 @@ sap.ui.define([
 
     function _findWorkbookSheetName(oWorkbook, sTemplateSheet) {
         var sRequested = _toTrimmedString(sTemplateSheet);
-        var sResolved = SHEET_NAME_BY_TEMPLATE_NAME[sRequested] || sRequested;
+        var sResolved = _canonicalTemplateSheetName(sRequested) || sRequested;
 
         if (oWorkbook.Sheets[sResolved]) {
             return sResolved;
         }
 
         return oWorkbook.SheetNames.find(function (sName) {
-            return sName === sRequested || sName.replace(/^\d+\s*-\s*/, "") === sRequested;
+            var sCanonicalName = _canonicalTemplateSheetName(sName);
+
+            return sName === sRequested ||
+                sName.replace(/^\d+\s*-\s*/, "") === sRequested ||
+                (sCanonicalName && sCanonicalName === sResolved);
         }) || "";
     }
 
@@ -4884,13 +4922,7 @@ sap.ui.define([
                 var aSharedStrings = _sharedStringsFromXml(aXmlParts[2]);
                 var oFieldsByPath = (aAvailableCustomFields || []).reduce(function (oMap, oField) {
                     var sWorkbookSheetName = Object.keys(oSheetPathsByName).find(function (sSheetName) {
-                        var sCanonicalSheetName = SHEET_NAME_BY_TEMPLATE_NAME[sSheetName] ||
-                            SHEET_NAME_BY_TEMPLATE_NAME[sSheetName.replace(/^\d+\s*-\s*/, "")] ||
-                            sSheetName;
-
-                        return sCanonicalSheetName === oField.templateSheet ||
-                            sSheetName === oField.templateSheet ||
-                            sSheetName.replace(/^\d+\s*-\s*/, "") === oField.templateSheet;
+                        return _templateSheetMatches(sSheetName, oField.templateSheet);
                     });
                     var sPath = sWorkbookSheetName && oSheetPathsByName[sWorkbookSheetName];
 
