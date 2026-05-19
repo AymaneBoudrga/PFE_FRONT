@@ -7,21 +7,21 @@
       "target": "/sap/bc/http/sap/zhttps_po_upload$1",
       "destination": "MY_ABAP_SYSTEM",
       "authenticationType": "xsuaa",
-      "csrfProtection": false
+      "csrfProtection": true
     },
     {
       "source": "^/sap/opu/odata4/(.*)$",
       "target": "/sap/opu/odata4/$1",
       "destination": "ZPOS_BACKEND",
       "authenticationType": "xsuaa",
-      "csrfProtection": false
+      "csrfProtection": true
     },
     {
       "source": "^/sap/opu/odata/sap/(.*)$",
       "target": "/sap/opu/odata/sap/$1",
       "destination": "ZPOS_BACKEND",
       "authenticationType": "xsuaa",
-      "csrfProtection": false
+      "csrfProtection": true
     },
     {
       "source": "^(.*)",

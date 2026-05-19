@@ -8,9 +8,9 @@ sap.ui.define([
     // Handles the full upload pipeline: parse CSV/XLSX, normalize template rows,
     // validate CREATE/UPDATE grouping rules, call the ABAP HTTP endpoint, and
     // return UI-ready result/history structures.
-    var PO_UPLOAD_BACKEND_TARGET_URL = "https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap.eu10.hana.ondemand.com/sap/bc/http/sap/zhttps_po_upload?sap-client=100";
     var PO_UPLOAD_SERVICE_URL = "/sap/bc/http/sap/zhttps_po_upload?sap-client=100";
     var DEFAULT_SERVICE_BASE_URL = PO_UPLOAD_SERVICE_URL;
+    var MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024;
     var SERVICE_CONFIG = {
         baseUrl: "",
         sapClient: "100",
@@ -707,6 +707,67 @@ sap.ui.define([
         return sExt;
     }
 
+    function _validateFileSize(oFile) {
+        if (oFile && oFile.size > MAX_UPLOAD_FILE_BYTES) {
+            throw new Error("The selected file is too large. Maximum allowed size is 10 MB.");
+        }
+    }
+
+    function _loadScriptWithFallback(aScripts, sGlobalName, sTimeoutMessage, sFailureMessage) {
+        return new Promise(function (resolve, reject) {
+            if (window[sGlobalName]) {
+                resolve(window[sGlobalName]);
+                return;
+            }
+
+            var bTimedOut = false;
+            var iTimeoutId = setTimeout(function () {
+                bTimedOut = true;
+                reject(new Error(sTimeoutMessage));
+            }, 8000);
+
+            aScripts.reduce(function (oPrev, oScriptInfo) {
+                return oPrev.catch(function () {
+                    return new Promise(function (resolveScript, rejectScript) {
+                        var oScript;
+
+                        if (bTimedOut) {
+                            rejectScript(new Error("Timed out"));
+                            return;
+                        }
+
+                        oScript = document.createElement("script");
+                        oScript.src = oScriptInfo.url;
+                        oScript.async = true;
+                        oScript.crossOrigin = "anonymous";
+                        if (oScriptInfo.integrity) {
+                            oScript.integrity = oScriptInfo.integrity;
+                        }
+                        oScript.onload = function () {
+                            if (window[sGlobalName]) {
+                                resolveScript(window[sGlobalName]);
+                            } else {
+                                rejectScript(new Error("Script did not initialize."));
+                            }
+                        };
+                        oScript.onerror = function () {
+                            rejectScript(new Error("Could not load " + oScriptInfo.url));
+                        };
+                        document.head.appendChild(oScript);
+                    });
+                });
+            }, Promise.reject())
+                .then(function (oLibrary) {
+                    clearTimeout(iTimeoutId);
+                    resolve(oLibrary);
+                })
+                .catch(function () {
+                    clearTimeout(iTimeoutId);
+                    reject(new Error(sFailureMessage));
+                });
+        });
+    }
+
     function _readFileAsText(oFile) {
         return new Promise(function (resolve, reject) {
             var oReader = new FileReader();
@@ -734,111 +795,27 @@ sap.ui.define([
     }
 
     function _loadXlsxLibrary() {
-        // The app loads xlsx only when an Excel file or export requires it,
-        // trying multiple CDNs before failing back to a user-facing error.
-        return new Promise(function (resolve, reject) {
-            if (window.XLSX) {
-                resolve(window.XLSX);
-                return;
-            }
-
-            var bTimedOut = false;
-            var iTimeoutId = setTimeout(function () {
-                bTimedOut = true;
-                reject(new Error("Timeout loading Excel support. Try again or use CSV."));
-            }, 8000);
-
-            [
-                "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",
-                "https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js",
-                "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
-            ].reduce(function (oPrev, sUrl) {
-                return oPrev.catch(function () {
-                    return new Promise(function (resolveScript, rejectScript) {
-                        if (bTimedOut) {
-                            rejectScript(new Error("Timed out"));
-                            return;
-                        }
-
-                        var oScript = document.createElement("script");
-                        oScript.src = sUrl;
-                        oScript.async = true;
-                        oScript.onload = function () {
-                            if (window.XLSX) {
-                                resolveScript(window.XLSX);
-                            } else {
-                                rejectScript(new Error("Excel library did not initialize."));
-                            }
-                        };
-                        oScript.onerror = function () {
-                            rejectScript(new Error("Could not load " + sUrl));
-                        };
-                        document.head.appendChild(oScript);
-                    });
-                });
-            }, Promise.reject())
-                .then(function (XLSX) {
-                    clearTimeout(iTimeoutId);
-                    resolve(XLSX);
-                })
-                .catch(function () {
-                    clearTimeout(iTimeoutId);
-                    reject(new Error("Excel preview is currently unavailable. Please try CSV if the issue continues."));
-                });
-        });
+        return _loadScriptWithFallback([{
+            url: "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+            integrity: "sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT"
+        }], "XLSX", "Timeout loading Excel support. Try again or use CSV.",
+            "Excel preview is currently unavailable. Please try CSV if the issue continues.");
     }
 
     function _loadJsZipLibrary() {
-        return new Promise(function (resolve, reject) {
-            if (window.JSZip) {
-                resolve(window.JSZip);
-                return;
-            }
+        var sIntegrity = "sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG";
 
-            var bTimedOut = false;
-            var iTimeoutId = setTimeout(function () {
-                bTimedOut = true;
-                reject(new Error("Timeout loading workbook packaging support."));
-            }, 8000);
-
-            [
-                "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
-                "https://unpkg.com/jszip@3.10.1/dist/jszip.min.js",
-                "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
-            ].reduce(function (oPrev, sUrl) {
-                return oPrev.catch(function () {
-                    return new Promise(function (resolveScript, rejectScript) {
-                        if (bTimedOut) {
-                            rejectScript(new Error("Timed out"));
-                            return;
-                        }
-
-                        var oScript = document.createElement("script");
-                        oScript.src = sUrl;
-                        oScript.async = true;
-                        oScript.onload = function () {
-                            if (window.JSZip) {
-                                resolveScript(window.JSZip);
-                            } else {
-                                rejectScript(new Error("Workbook packaging library did not initialize."));
-                            }
-                        };
-                        oScript.onerror = function () {
-                            rejectScript(new Error("Could not load " + sUrl));
-                        };
-                        document.head.appendChild(oScript);
-                    });
-                });
-            }, Promise.reject())
-                .then(function (JSZip) {
-                    clearTimeout(iTimeoutId);
-                    resolve(JSZip);
-                })
-                .catch(function () {
-                    clearTimeout(iTimeoutId);
-                    reject(new Error("Workbook packaging support is currently unavailable."));
-                });
-        });
+        return _loadScriptWithFallback([{
+            url: "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+            integrity: sIntegrity
+        }, {
+            url: "https://unpkg.com/jszip@3.10.1/dist/jszip.min.js",
+            integrity: sIntegrity
+        }, {
+            url: "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+            integrity: sIntegrity
+        }], "JSZip", "Timeout loading workbook packaging support.",
+            "Workbook packaging support is currently unavailable.");
     }
 
     function _toTrimmedString(vValue) {
@@ -1497,6 +1474,50 @@ sap.ui.define([
         return oError;
     }
 
+    function _isUnsafeHttpMethod(sMethod) {
+        return ["GET", "HEAD", "OPTIONS"].indexOf(String(sMethod || "GET").toUpperCase()) === -1;
+    }
+
+    function _csrfFetchOptions(sMethod, oHeaders) {
+        var oTokenHeaders = Object.assign({}, oHeaders || {}, {
+            "X-CSRF-Token": "Fetch"
+        });
+
+        delete oTokenHeaders["Content-Type"];
+
+        return {
+            method: sMethod,
+            headers: oTokenHeaders,
+            credentials: "include"
+        };
+    }
+
+    function _readCsrfToken(oResponse) {
+        return oResponse && (oResponse.headers.get("X-CSRF-Token") || oResponse.headers.get("x-csrf-token"));
+    }
+
+    function _fetchCsrfTokenWithGet(sUrl, oHeaders) {
+        return fetch(sUrl, _csrfFetchOptions("GET", oHeaders)).then(function (oGetResponse) {
+            var sToken = _readCsrfToken(oGetResponse);
+
+            if (!sToken) {
+                throw new Error("Could not fetch a CSRF token for the upload service.");
+            }
+
+            return sToken;
+        });
+    }
+
+    function _fetchCsrfToken(sUrl, oHeaders) {
+        return fetch(sUrl, _csrfFetchOptions("HEAD", oHeaders))
+            .then(function (oResponse) {
+                return _readCsrfToken(oResponse) || _fetchCsrfTokenWithGet(sUrl, oHeaders);
+            })
+            .catch(function () {
+                return _fetchCsrfTokenWithGet(sUrl, oHeaders);
+            });
+    }
+
     function performJsonRequest(sUrl, oOptions) {
         var oRequestOptions = oOptions || {};
         var oFetchOptions = {
@@ -1513,21 +1534,34 @@ sap.ui.define([
             oFetchOptions.body = JSON.stringify(oRequestOptions.body);
         }
 
-        return fetch(sUrl, oFetchOptions).then(function (oResponse) {
-            return oResponse.text().then(function (sRawText) {
-                var oParsedBody = _safeParseJson(sRawText);
-
-                if (!oResponse.ok) {
-                    throw handleHttpError(oResponse, oParsedBody, sRawText);
+        return Promise.resolve()
+            .then(function () {
+                if (!_isUnsafeHttpMethod(oFetchOptions.method)) {
+                    return;
                 }
 
-                return {
-                    response: oResponse,
-                    data: oParsedBody,
-                    rawText: sRawText
-                };
+                return _fetchCsrfToken(sUrl, oFetchOptions.headers).then(function (sToken) {
+                    oFetchOptions.headers["X-CSRF-Token"] = sToken;
+                });
+            })
+            .then(function () {
+                return fetch(sUrl, oFetchOptions);
+            })
+            .then(function (oResponse) {
+                return oResponse.text().then(function (sRawText) {
+                    var oParsedBody = _safeParseJson(sRawText);
+
+                    if (!oResponse.ok) {
+                        throw handleHttpError(oResponse, oParsedBody, sRawText);
+                    }
+
+                    return {
+                        response: oResponse,
+                        data: oParsedBody,
+                        rawText: sRawText
+                    };
+                });
             });
-        });
     }
 
     function _firstDefined() {
@@ -2829,6 +2863,8 @@ sap.ui.define([
         // Public parse entry point used by UploadPage. It returns the backend
         // payload and the preview model from the same normalized row set.
         var sExtension = _validateExtension(oFile.name);
+
+        _validateFileSize(oFile);
 
         if (sExtension === "csv") {
             return Promise.all([
