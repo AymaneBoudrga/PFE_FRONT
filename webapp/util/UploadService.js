@@ -5269,7 +5269,14 @@ sap.ui.define([
         return (aSessions || []).map(HistoryFormatter.normalizeHistoryRecord).sort(function (oLeft, oRight) {
             return (oRight.timestampSort || 0) - (oLeft.timestampSort || 0);
         }).map(function (oSession, iIndex) {
-            oSession.sessionKey = String(iIndex);
+            oSession.sessionKey = encodeURIComponent([
+                oSession.sessionId || "session",
+                oSession.resultNo || String(iIndex),
+                oSession.timestampRaw || oSession.timestamp || "",
+                oSession.action || "",
+                oSession.purchaseOrderInput || "",
+                oSession.purchaseOrderResult || ""
+            ].join("|"));
             return oSession;
         });
     }

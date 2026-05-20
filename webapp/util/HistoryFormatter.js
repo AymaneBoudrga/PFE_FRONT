@@ -651,11 +651,12 @@ sap.ui.define([], function () {
     function buildSessionHistory(aRecords, sCurrentSessionId, sCurrentResultNo) {
         // A detail page combines rows that share the same backend session/result
         // identifiers so all changes from one import are visible together.
+        var bHasResultNo = sCurrentResultNo !== undefined && sCurrentResultNo !== null && sCurrentResultNo !== "";
         var aRows = normalizeHistoryRecordsForSession(aRecords, sCurrentSessionId, sCurrentResultNo);
         var oPrimaryRow;
         var aMergedEntries;
 
-        if (!aRows.length && sCurrentSessionId !== undefined && sCurrentSessionId !== null && sCurrentSessionId !== "") {
+        if (!aRows.length && !bHasResultNo && sCurrentSessionId !== undefined && sCurrentSessionId !== null && sCurrentSessionId !== "") {
             aRows = normalizeHistoryRecordsForSession(aRecords, sCurrentSessionId, "");
         }
 
