@@ -1509,13 +1509,17 @@ sap.ui.define([
     }
 
     function _fetchCsrfToken(sUrl, oHeaders) {
-        return fetch(sUrl, _csrfFetchOptions("HEAD", oHeaders))
-            .then(function (oResponse) {
-                return _readCsrfToken(oResponse) || _fetchCsrfTokenWithGet(sUrl, oHeaders);
-            })
-            .catch(function () {
-                return _fetchCsrfTokenWithGet(sUrl, oHeaders);
-            });
+        return _fetchCsrfTokenWithGet(sUrl, oHeaders);
+    }
+
+    function _isCsrfTokenFailure(oResponse, sRawText) {
+        var sRequiredToken = oResponse && _readCsrfToken(oResponse);
+        var sText = String(sRawText || "").toLowerCase();
+
+        return oResponse && oResponse.status === 403 && (
+            String(sRequiredToken || "").toLowerCase() === "required" ||
+            sText.indexOf("csrf") > -1
+        );
     }
 
     function performJsonRequest(sUrl, oOptions) {
@@ -1534,24 +1538,19 @@ sap.ui.define([
             oFetchOptions.body = JSON.stringify(oRequestOptions.body);
         }
 
-        return Promise.resolve()
-            .then(function () {
-                if (!_isUnsafeHttpMethod(oFetchOptions.method)) {
-                    return;
-                }
-
-                return _fetchCsrfToken(sUrl, oFetchOptions.headers).then(function (sToken) {
-                    oFetchOptions.headers["X-CSRF-Token"] = sToken;
-                });
-            })
-            .then(function () {
-                return fetch(sUrl, oFetchOptions);
-            })
-            .then(function (oResponse) {
+        function fnFetchAndRead(bAllowCsrfRetry) {
+            return fetch(sUrl, oFetchOptions).then(function (oResponse) {
                 return oResponse.text().then(function (sRawText) {
                     var oParsedBody = _safeParseJson(sRawText);
 
                     if (!oResponse.ok) {
+                        if (bAllowCsrfRetry && _isUnsafeHttpMethod(oFetchOptions.method) && _isCsrfTokenFailure(oResponse, sRawText)) {
+                            return _fetchCsrfToken(sUrl, oFetchOptions.headers).then(function (sToken) {
+                                oFetchOptions.headers["X-CSRF-Token"] = sToken;
+                                return fnFetchAndRead(false);
+                            });
+                        }
+
                         throw handleHttpError(oResponse, oParsedBody, sRawText);
                     }
 
@@ -1562,6 +1561,9 @@ sap.ui.define([
                     };
                 });
             });
+        }
+
+        return fnFetchAndRead(true);
     }
 
     function _firstDefined() {
