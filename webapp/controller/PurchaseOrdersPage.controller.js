@@ -67,6 +67,18 @@ sap.ui.define([
                     }
                 },
                 sortKey: "changedDesc",
+                pagination: {
+                    rows: [],
+                    pageIndex: 0,
+                    pageNumber: 1,
+                    pageSize: 20,
+                    startRow: 0,
+                    endRow: 0,
+                    totalCount: 0,
+                    hasPrevious: false,
+                    hasNext: false,
+                    loading: false
+                },
                 exportSelection: {
                     enabled: false,
                     exporting: false
@@ -351,17 +363,23 @@ sap.ui.define([
             return this._table().getBinding("items");
         },
 
+        _tableRowContext: function (oItem) {
+            return oItem && (oItem.getBindingContext("purchaseOrders") || oItem.getBindingContext());
+        },
+
+        _tableRowObject: function (oItem) {
+            var oContext = this._tableRowContext(oItem);
+
+            return oContext && oContext.getObject && oContext.getObject();
+        },
+
         _updateVisibleCount: function () {
-            // Prefer the binding length when it is final. The table uses
-            // growing mode, so rendered items can be only the first chunk.
-            var oBinding = this._tableBinding();
+            var iTotalCount = this._uiModel().getProperty("/pagination/totalCount");
             var iRenderedCount = this._table().getItems().length;
-            var iBindingCount = oBinding && oBinding.getLength && oBinding.getLength();
-            var bBindingCountFinal = oBinding && oBinding.isLengthFinal && oBinding.isLengthFinal();
 
             this._uiModel().setProperty(
                 "/bulkEdit/visibleCount",
-                bBindingCountFinal && typeof iBindingCount === "number" ? iBindingCount : iRenderedCount
+                typeof iTotalCount === "number" && iTotalCount > 0 ? iTotalCount : iRenderedCount
             );
         },
 
@@ -1524,11 +1542,7 @@ sap.ui.define([
                 return oSelectedMap;
             }
 
-            aVisibleRows = oTable.getItems().map(function (oItem) {
-                var oContext = oItem.getBindingContext();
-
-                return oContext && oContext.getObject();
-            }).filter(Boolean);
+            aVisibleRows = oTable.getItems().map(this._tableRowObject.bind(this)).filter(Boolean);
 
             aVisibleRows.forEach(function (oRow) {
                 if (!oRow.PurchaseOrder) {
@@ -1568,8 +1582,7 @@ sap.ui.define([
             }
 
             oTable.getItems().forEach(function (oItem) {
-                var oContext = oItem.getBindingContext();
-                var oRow = oContext && oContext.getObject();
+                var oRow = this._tableRowObject(oItem);
 
                 if (!oRow || !oRow.PurchaseOrder) {
                     return;
@@ -1580,7 +1593,7 @@ sap.ui.define([
                 } else {
                     delete oRowsByPurchaseOrder[oRow.PurchaseOrder];
                 }
-            });
+            }.bind(this));
 
             return Object.keys(oRowsByPurchaseOrder).map(function (sPurchaseOrder) {
                 return oRowsByPurchaseOrder[sPurchaseOrder];
@@ -1602,8 +1615,7 @@ sap.ui.define([
             }
 
             oTable.getItems().forEach(function (oItem) {
-                var oContext = oItem.getBindingContext();
-                var oRow = oContext && oContext.getObject();
+                var oRow = this._tableRowObject(oItem);
                 var bShouldBeSelected = !!(oRow && oRow.PurchaseOrder && oSelectedMap[oRow.PurchaseOrder]);
 
                 oTable.setSelectedItem(oItem, bShouldBeSelected);
@@ -1633,15 +1645,13 @@ sap.ui.define([
         },
 
         _loadedTableRows: function () {
-            return this._rowsFromContexts(this._table().getItems().map(function (oItem) {
-                return oItem.getBindingContext();
-            }).filter(Boolean));
+            return Promise.resolve(this._table().getItems().map(this._tableRowObject.bind(this)).filter(Boolean));
         },
 
         // Growing tables only render part of the result set. Bulk "select
         // filtered" asks the binding for all currently filtered contexts.
         _requestAllFilteredRows: function () {
-            var oBinding = this._tableBinding();
+            var oBinding = this._purchaseOrderListBinding || this._createPurchaseOrderListBinding();
             var iPageSize = 100;
             var aContexts = [];
             var that = this;
@@ -1805,7 +1815,6 @@ sap.ui.define([
 
         _onRouteMatched: function () {
             this._applyListState();
-            this.onRefresh();
         },
 
         // Builds server-side OData filters from quick search, fixed filters,
@@ -1982,20 +1991,109 @@ sap.ui.define([
             ];
         },
 
-        _applyListStateToTable: function (oTable) {
-            var oBinding = oTable && oTable.getBinding("items");
+        _createPurchaseOrderListBinding: function () {
+            var oModel = this.getOwnerComponent().getModel();
 
-            if (!oBinding) {
-                return;
+            if (this._purchaseOrderListBinding && this._purchaseOrderListBinding.destroy) {
+                this._purchaseOrderListBinding.destroy();
             }
 
-            oBinding.filter(this._buildFilters());
-            oBinding.sort(this._buildSorters());
+            this._purchaseOrderListBinding = oModel.bindList(
+                "/PurchaseOrder",
+                null,
+                this._buildSorters(),
+                this._buildFilters()
+            );
+
+            return this._purchaseOrderListBinding;
+        },
+
+        _setPaginationState: function (oState) {
+            var oPagination = Object.assign({}, this._uiModel().getProperty("/pagination") || {}, oState || {});
+
+            this._uiModel().setProperty("/pagination", oPagination);
+            this._updateVisibleCount();
+        },
+
+        _loadPurchaseOrderPage: function (iPageIndex) {
+            var oBinding = this._createPurchaseOrderListBinding();
+            var iPageSize = Number(this._uiModel().getProperty("/pagination/pageSize")) || 20;
+            var iNextPageIndex = Math.max(0, Number(iPageIndex) || 0);
+            var iStart = iNextPageIndex * iPageSize;
+            var iRequestId = (this._purchaseOrderPageRequestId || 0) + 1;
+            var that = this;
+
+            this._purchaseOrderPageRequestId = iRequestId;
+            this._setPaginationState({
+                loading: true,
+                pageIndex: iNextPageIndex,
+                pageNumber: iNextPageIndex + 1
+            });
+
+            return oBinding.requestContexts(iStart, iPageSize + 1)
+                .then(function (aContexts) {
+                    var aPageContexts;
+                    var bHasNext;
+                    var iKnownLength;
+                    var bLengthFinal;
+
+                    if (that._purchaseOrderPageRequestId !== iRequestId) {
+                        return null;
+                    }
+
+                    aContexts = aContexts || [];
+
+                    if (!aContexts.length && iNextPageIndex > 0) {
+                        return that._loadPurchaseOrderPage(iNextPageIndex - 1);
+                    }
+
+                    bHasNext = aContexts.length > iPageSize;
+                    aPageContexts = aContexts.slice(0, iPageSize);
+                    iKnownLength = oBinding.getLength && oBinding.getLength();
+                    bLengthFinal = oBinding.isLengthFinal && oBinding.isLengthFinal();
+
+                    return that._rowsFromContexts(aPageContexts).then(function (aRows) {
+                        var iEnd = iStart + aRows.length;
+                        var iTotal = bLengthFinal && typeof iKnownLength === "number" ?
+                            iKnownLength :
+                            iEnd + (bHasNext ? 1 : 0);
+
+                        that._setPaginationState({
+                            rows: aRows,
+                            pageIndex: iNextPageIndex,
+                            pageNumber: iNextPageIndex + 1,
+                            pageSize: iPageSize,
+                            startRow: aRows.length ? iStart + 1 : 0,
+                            endRow: iEnd,
+                            totalCount: iTotal,
+                            hasPrevious: iNextPageIndex > 0,
+                            hasNext: bHasNext,
+                            loading: false
+                        });
+                        that._syncTableSelectionFromModel(that._table());
+                        return aRows;
+                    });
+                })
+                .catch(function () {
+                    if (that._purchaseOrderPageRequestId === iRequestId) {
+                        that._setPaginationState({
+                            rows: [],
+                            startRow: 0,
+                            endRow: 0,
+                            totalCount: 0,
+                            hasPrevious: iNextPageIndex > 0,
+                            hasNext: false,
+                            loading: false
+                        });
+                        MessageToast.show(that._text("purchaseOrdersLoadError"));
+                    }
+
+                    return [];
+                });
         },
 
         _applyListState: function () {
-            this._applyListStateToTable(this._table());
-            this._updateVisibleCount();
+            return this._loadPurchaseOrderPage(0);
         },
 
         _setBulkEditMessage: function (sType, sText, bVisible) {
@@ -2109,7 +2207,10 @@ sap.ui.define([
         },
 
         onOpenPurchaseOrder: function (oEvent) {
-            this._navigateToPurchaseOrder(oEvent.getSource().getBindingContext().getObject().PurchaseOrder);
+            var oContext = oEvent.getSource().getBindingContext("purchaseOrders") || oEvent.getSource().getBindingContext();
+            var oRow = oContext && oContext.getObject();
+
+            this._navigateToPurchaseOrder(oRow && oRow.PurchaseOrder);
         },
 
         _navigateToPurchaseOrder: function (sPurchaseOrder) {
@@ -2141,12 +2242,26 @@ sap.ui.define([
         },
 
         onRefresh: function () {
-            var oBinding = this._tableBinding();
+            return this._loadPurchaseOrderPage(this._uiModel().getProperty("/pagination/pageIndex") || 0);
+        },
 
-            if (oBinding) {
-                oBinding.refresh();
-                this._applyListState();
-            }
+        onFirstPurchaseOrdersPage: function () {
+            return this._loadPurchaseOrderPage(0);
+        },
+
+        onPreviousPurchaseOrdersPage: function () {
+            return this._loadPurchaseOrderPage((this._uiModel().getProperty("/pagination/pageIndex") || 0) - 1);
+        },
+
+        onNextPurchaseOrdersPage: function () {
+            return this._loadPurchaseOrderPage((this._uiModel().getProperty("/pagination/pageIndex") || 0) + 1);
+        },
+
+        onPurchaseOrdersPageSizeChange: function (oEvent) {
+            var iPageSize = Number(oEvent.getParameter("selectedItem") && oEvent.getParameter("selectedItem").getKey() || oEvent.getSource().getSelectedKey()) || 20;
+
+            this._uiModel().setProperty("/pagination/pageSize", iPageSize);
+            return this._loadPurchaseOrderPage(0);
         },
 
         onTableUpdateFinished: function () {

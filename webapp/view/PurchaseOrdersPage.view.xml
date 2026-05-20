@@ -492,14 +492,12 @@
                     <!-- Purchase order list: switches from navigation-only rows to MultiSelect rows when Bulk Edit is enabled. -->
                     <Table
                         id="purchaseOrdersTable"
+                        busy="{purchaseOrders>/pagination/loading}"
                         mode="{= ${purchaseOrders>/bulkEdit/enabled} || ${purchaseOrders>/exportSelection/enabled} ? 'MultiSelect' : 'None' }"
                         includeItemInSelection="true"
                         selectionChange=".onPurchaseOrderSelectionChange"
                         updateFinished=".onTableUpdateFinished"
-                        growing="true"
-                        growingScrollToLoad="true"
-                        growingThreshold="20"
-                        items="{ path: '/PurchaseOrder' }"
+                        items="{purchaseOrders>/pagination/rows}"
                         noDataText="{i18n>purchaseOrdersNoData}"
                         class="historyTable">
                         <headerToolbar>
@@ -598,27 +596,64 @@
                             <ColumnListItem
                                 vAlign="Top"
                                 type="Navigation"
-                                highlight="{parts:[{path:'PurchaseOrder'},{path:'purchaseOrders>/bulkEdit/selectedMap'},{path:'purchaseOrders>/bulkEdit/enabled'},{path:'purchaseOrders>/bulkEdit/editingActive'}],formatter:'.rowHighlightForInlineEdit'}"
+                                highlight="{parts:[{path:'purchaseOrders>PurchaseOrder'},{path:'purchaseOrders>/bulkEdit/selectedMap'},{path:'purchaseOrders>/bulkEdit/enabled'},{path:'purchaseOrders>/bulkEdit/editingActive'}],formatter:'.rowHighlightForInlineEdit'}"
                                 press=".onOpenPurchaseOrder">
                                 <cells>
-                                    <ObjectIdentifier title="{PurchaseOrder}" />
-                                    <Text text="{PurchaseOrderType}" />
-                                    <Text text="{Supplier}" />
-                                    <Text text="{CompanyCode}" />
-                                    <Text text="{PurchasingOrganization}" />
-                                    <Text text="{PurchasingGroup}" />
-                                    <Text text="{CreatedByUser}" />
-                                    <Text text="{PurchaseOrderDate}" />
-                                    <Text text="{PaymentTerms}" />
-                                    <Text text="{IncotermsClassification}" />
-                                    <Text text="{IncotermsLocation1}" />
-                                    <Text text="{IncotermsLocation2}" />
-                                    <Text text="{LastChangeDateTime}" />
-                                    <Text text="{DocumentCurrency}" />
+                                    <ObjectIdentifier title="{purchaseOrders>PurchaseOrder}" />
+                                    <Text text="{purchaseOrders>PurchaseOrderType}" />
+                                    <Text text="{purchaseOrders>Supplier}" />
+                                    <Text text="{purchaseOrders>CompanyCode}" />
+                                    <Text text="{purchaseOrders>PurchasingOrganization}" />
+                                    <Text text="{purchaseOrders>PurchasingGroup}" />
+                                    <Text text="{purchaseOrders>CreatedByUser}" />
+                                    <Text text="{purchaseOrders>PurchaseOrderDate}" />
+                                    <Text text="{purchaseOrders>PaymentTerms}" />
+                                    <Text text="{purchaseOrders>IncotermsClassification}" />
+                                    <Text text="{purchaseOrders>IncotermsLocation1}" />
+                                    <Text text="{purchaseOrders>IncotermsLocation2}" />
+                                    <Text text="{purchaseOrders>LastChangeDateTime}" />
+                                    <Text text="{purchaseOrders>DocumentCurrency}" />
                                 </cells>
                             </ColumnListItem>
                         </items>
                     </Table>
+                    <OverflowToolbar class="sapUiSmallMarginTop">
+                        <Button
+                            icon="sap-icon://close-command-field"
+                            tooltip="{i18n>paginationFirstPage}"
+                            type="Transparent"
+                            press=".onFirstPurchaseOrdersPage"
+                            enabled="{= ${purchaseOrders>/pagination/hasPrevious} &amp;&amp; !${purchaseOrders>/pagination/loading} }" />
+                        <Button
+                            icon="sap-icon://navigation-left-arrow"
+                            tooltip="{i18n>paginationPreviousPage}"
+                            type="Transparent"
+                            press=".onPreviousPurchaseOrdersPage"
+                            enabled="{= ${purchaseOrders>/pagination/hasPrevious} &amp;&amp; !${purchaseOrders>/pagination/loading} }" />
+                        <ObjectStatus
+                            text="{= ${i18n>paginationPage} + ' ' + ${purchaseOrders>/pagination/pageNumber} + ' · ' + ${purchaseOrders>/pagination/startRow} + '-' + ${purchaseOrders>/pagination/endRow} + ' / ' + ${purchaseOrders>/pagination/totalCount} }"
+                            state="Information" />
+                        <Button
+                            icon="sap-icon://navigation-right-arrow"
+                            tooltip="{i18n>paginationNextPage}"
+                            type="Transparent"
+                            press=".onNextPurchaseOrdersPage"
+                            enabled="{= ${purchaseOrders>/pagination/hasNext} &amp;&amp; !${purchaseOrders>/pagination/loading} }" />
+                        <ToolbarSpacer />
+                        <Label text="{i18n>paginationPageSize}" labelFor="purchaseOrdersPageSize" />
+                        <Select
+                            id="purchaseOrdersPageSize"
+                            selectedKey="{purchaseOrders>/pagination/pageSize}"
+                            change=".onPurchaseOrdersPageSizeChange"
+                            enabled="{= !${purchaseOrders>/pagination/loading} }">
+                            <items>
+                                <core:Item key="10" text="10" />
+                                <core:Item key="20" text="20" />
+                                <core:Item key="50" text="50" />
+                                <core:Item key="100" text="100" />
+                            </items>
+                        </Select>
+                    </OverflowToolbar>
                 </VBox>
             </VBox>
 
