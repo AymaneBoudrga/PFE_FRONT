@@ -13,8 +13,8 @@
   },
   "devDependencies": {
     "@sap-ux/ui5-middleware-fe-mockserver": "^2.4.13",
-    "@sap/ux-ui5-tooling": "^1.24.0",
-    "@ui5/cli": "^4.0.53",
+    "@sap/ux-ui5-tooling": "^1.25.0",
+    "@ui5/cli": "^4.0.55",
     "rimraf": "^6.1.3"
   },
   "ui5": {
@@ -24,6 +24,8 @@
     "start": "fiori run --open \"test/flp.html?sap-ui-xx-viewCache=false#PurchaseOrder-massUpload\"",
     "start-local": "fiori run --config ./ui5-local.yaml --open \"test/flp.html?sap-ui-xx-viewCache=false#app-preview\"",
     "build": "ui5 build --config=ui5.yaml --clean-dest --dest dist",
+    "build:btp": "mbt build",
+    "deploy:btp": "npm run build:btp && cf deploy mta_archives/purchase-order-pfe_0.0.1.mtar",
     "start-mock": "fiori run --config ./ui5-mock.yaml --open \"test/flp.html?sap-ui-xx-viewCache=false#app-preview\"",
     "deploy": "npm run build && fiori deploy --config ui5-deploy.yaml",
     "deploy-config": "fiori add deploy-config",
@@ -34,5 +36,14 @@
     "deploy-test": "npm run build && fiori deploy --config ui5-deploy.yaml --testMode true"
   },
   "sapuxLayer": "CUSTOMER_BASE",
-  "sapux": true
+  "sapux": true,
+  "overrides": {
+    "qs": "6.15.2",
+    "express": {
+      "qs": "6.15.2"
+    },
+    "body-parser": {
+      "qs": "6.15.2"
+    }
+  }
 }

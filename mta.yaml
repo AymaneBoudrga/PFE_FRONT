@@ -1,0 +1,94 @@
+_schema-version: "3.3"
+ID: purchase-order-pfe
+version: 0.0.1
+description: Purchase Order Management SAPUI5 application
+
+parameters:
+  enable-parallel-deployments: true
+  deploy_mode: html5-repo
+
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+
+modules:
+  - name: purchase-order-pfe-app
+    type: html5
+    path: .
+    build-parameters:
+      builder: custom
+      commands:
+        - npm run build
+      build-result: dist
+      supported-platforms: []
+
+  - name: purchase-order-pfe-app-content
+    type: com.sap.application.content
+    path: .
+    requires:
+      - name: purchase-order-pfe-html5-repo-host
+        parameters:
+          content-target: true
+    build-parameters:
+      build-result: resources
+      requires:
+        - name: purchase-order-pfe-app
+          artifacts:
+            - purchase-order-pfe-app.zip
+          target-path: resources/
+
+  - name: purchase-order-pfe-destination-content
+    type: com.sap.application.content
+    requires:
+      - name: purchase-order-pfe-destination-service
+        parameters:
+          content-target: true
+      - name: purchase-order-pfe-html5-repo-host
+        parameters:
+          service-key:
+            name: purchase-order-pfe-html5-repo-host-key
+      - name: purchase-order-pfe-xsuaa
+        parameters:
+          service-key:
+            name: purchase-order-pfe-xsuaa-key
+    parameters:
+      content:
+        instance:
+          destinations:
+            - Name: purchase-order-pfe-html5-repo-host
+              ServiceInstanceName: purchase-order-pfe-html5-repo-host
+              ServiceKeyName: purchase-order-pfe-html5-repo-host-key
+              sap.cloud.service: purchase-order-pfe
+            - Name: purchase-order-pfe-xsuaa
+              Authentication: OAuth2UserTokenExchange
+              ServiceInstanceName: purchase-order-pfe-xsuaa
+              ServiceKeyName: purchase-order-pfe-xsuaa-key
+              sap.cloud.service: purchase-order-pfe
+          existing_destinations_policy: update
+    build-parameters:
+      no-source: true
+
+resources:
+  - name: purchase-order-pfe-html5-repo-host
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-plan: app-host
+
+  - name: purchase-order-pfe-destination-service
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: destination
+      service-plan: lite
+      config:
+        HTML5Runtime_enabled: true
+        version: 1.0.0
+
+  - name: purchase-order-pfe-xsuaa
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json

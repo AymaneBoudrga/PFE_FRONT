@@ -11,6 +11,7 @@ sap.ui.define([
     var PO_UPLOAD_SERVICE_URL = "/sap/bc/http/sap/zhttps_po_upload?sap-client=100";
     var DEFAULT_SERVICE_BASE_URL = PO_UPLOAD_SERVICE_URL;
     var MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024;
+    var EMPTY_UPLOAD_FILE_MESSAGE = "The file is empty. Please fill in the file before importing.";
     var SERVICE_CONFIG = {
         baseUrl: "",
         sapClient: "100",
@@ -1077,20 +1078,21 @@ sap.ui.define([
         // source metadata so failed rows can be traced back to line numbers.
         var aLines = sText.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
         var aHeaders;
+        var aRows;
 
         while (aLines.length && !aLines[aLines.length - 1].trim()) {
             aLines.pop();
         }
 
         if (aLines.length < 2) {
-            throw new Error("The file does not contain enough rows to preview.");
+            throw new Error(EMPTY_UPLOAD_FILE_MESSAGE);
         }
 
         aHeaders = _parseCsvLine(aLines[0]).map(function (sHeader) {
             return _toTrimmedString(sHeader);
         });
 
-        return aLines.slice(1).reduce(function (aRows, sLine, iIndex) {
+        aRows = aLines.slice(1).reduce(function (aRows, sLine, iIndex) {
             var aValues;
             var oRow = {};
             var bEmpty = true;
@@ -1126,6 +1128,12 @@ sap.ui.define([
 
             return aRows;
         }, []);
+
+        if (!aRows.length) {
+            throw new Error(EMPTY_UPLOAD_FILE_MESSAGE);
+        }
+
+        return aRows;
     }
 
     function _sheetMatrixToObjects(aMatrix, sSheetName) {
@@ -1276,27 +1284,43 @@ sap.ui.define([
                 if (!bIsTemplate) {
                     var sFirstSheet = oWorkbook.SheetNames[0];
                     var aGenericMatrix = _sheetToDisplayMatrix(XLSX, oWorkbook.Sheets[sFirstSheet]);
+                    var aRows;
 
                     if (!aGenericMatrix || aGenericMatrix.length < 2) {
-                        throw new Error("The Excel file is empty or has no data rows.");
+                        throw new Error(EMPTY_UPLOAD_FILE_MESSAGE);
+                    }
+
+                    aRows = _sheetMatrixToObjects(aGenericMatrix, sFirstSheet);
+
+                    if (!aRows.length) {
+                        throw new Error(EMPTY_UPLOAD_FILE_MESSAGE);
                     }
 
                     return {
                         mode: "generic",
                         sheetName: sFirstSheet,
-                        rows: _sheetMatrixToObjects(aGenericMatrix, sFirstSheet)
+                        rows: aRows
                     };
+                }
+
+                var oTemplateSheets = Object.keys(SHEET_CONFIG).reduce(function (oResult, sSheetName) {
+                    var sWorkbookSheetName = _findWorkbookSheetName(oWorkbook, sSheetName);
+
+                    oResult[SHEET_CONFIG[sSheetName].key] = sWorkbookSheetName && oWorkbook.Sheets[sWorkbookSheetName] ?
+                        _readTemplateSheetRows(XLSX, oWorkbook.Sheets[sWorkbookSheetName], sWorkbookSheetName) : [];
+                    return oResult;
+                }, {});
+                var iTemplateRowCount = Object.keys(oTemplateSheets).reduce(function (iTotal, sKey) {
+                    return iTotal + (oTemplateSheets[sKey] || []).length;
+                }, 0);
+
+                if (!iTemplateRowCount) {
+                    throw new Error(EMPTY_UPLOAD_FILE_MESSAGE);
                 }
 
                 return {
                     mode: "template",
-                    sheets: Object.keys(SHEET_CONFIG).reduce(function (oResult, sSheetName) {
-                        var sWorkbookSheetName = _findWorkbookSheetName(oWorkbook, sSheetName);
-
-                        oResult[SHEET_CONFIG[sSheetName].key] = sWorkbookSheetName && oWorkbook.Sheets[sWorkbookSheetName] ?
-                            _readTemplateSheetRows(XLSX, oWorkbook.Sheets[sWorkbookSheetName], sWorkbookSheetName) : [];
-                        return oResult;
-                    }, {})
+                    sheets: oTemplateSheets
                 };
             });
         });
@@ -2871,6 +2895,10 @@ sap.ui.define([
         var sExtension = _validateExtension(oFile.name);
 
         _validateFileSize(oFile);
+
+        if (!oFile || !oFile.size) {
+            throw new Error(EMPTY_UPLOAD_FILE_MESSAGE);
+        }
 
         if (sExtension === "csv") {
             return Promise.all([

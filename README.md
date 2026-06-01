@@ -80,6 +80,33 @@ Utility modules are where business rules live:
 - Purchase order reads, detail loads, value help, and PATCH saves use the OData V4 main service configured in `manifest.json`.
 - Bulk edits for upload-backed entities build the same flat payload shape consumed by `UploadService.uploadPurchaseOrders()`.
 
+## Deploy to SAP BTP
+
+This repository includes an MTA descriptor for Cloud Foundry deployment to the SAP BTP HTML5 Applications Repository.
+
+Prerequisites:
+
+- Cloud Foundry CLI installed and logged in with `cf login -a <api-endpoint>`.
+- MultiApps CF plugin installed: `cf install-plugin multiapps`.
+- MTA Build Tool installed: `npm install -g mbt`.
+- The subaccount has the `html5-apps-repo`, `destination`, and `xsuaa` entitlements.
+- Destination service destinations exist for the backend routes used by [webapp/xs-app.json](webapp/xs-app.json):
+  - `MY_ABAP_SYSTEM` for `/sap/bc/http/sap/zhttps_po_upload`.
+  - `ZPOS_BACKEND` for `/sap/opu/odata4/**` and `/sap/opu/odata/sap/**`.
+
+Build and deploy:
+
+```sh
+npm run build:btp
+cf deploy mta_archives/purchase-order-pfe_0.0.1.mtar
+```
+
+Or run both steps:
+
+```sh
+npm run deploy:btp
+```
+
 ## Flow From Every Page
 
 ### Upload Page

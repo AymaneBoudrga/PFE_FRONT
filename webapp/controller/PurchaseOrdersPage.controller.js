@@ -261,18 +261,19 @@ sap.ui.define([
 
         _initialActiveFilters: function () {
             return [
-                { key: "PurchaseOrder", property: "PurchaseOrder", type: "text", edmType: "Edm.String", value: "" },
-                { key: "Supplier", property: "Supplier", type: "text", edmType: "Edm.String", value: "" },
-                { key: "CompanyCode", property: "CompanyCode", type: "text", edmType: "Edm.String", value: "" },
-                { key: "PurchasingGroup", property: "PurchasingGroup", type: "text", edmType: "Edm.String", value: "" },
-                { key: "Plant", property: "Plant", type: "text", edmType: "Edm.String", value: "" },
-                { key: "PurchaseOrderDate", property: "PurchaseOrderDate", type: "date", edmType: "Edm.Date", value: "" },
-                { key: "PurchasingOrganization", property: "PurchasingOrganization", type: "text", edmType: "Edm.String", value: "" },
-                { key: "PurchaseOrderType", property: "PurchaseOrderType", type: "text", edmType: "Edm.String", value: "" },
-                { key: "CreatedByUser", property: "CreatedByUser", type: "text", edmType: "Edm.String", value: "" }
+                { key: "PurchaseOrder", property: "PurchaseOrder", type: "text", edmType: "Edm.String", value: "", valueFrom: "", valueTo: "" },
+                { key: "Supplier", property: "Supplier", type: "text", edmType: "Edm.String", value: "", valueFrom: "", valueTo: "" },
+                { key: "CompanyCode", property: "CompanyCode", type: "text", edmType: "Edm.String", value: "", valueFrom: "", valueTo: "" },
+                { key: "PurchasingGroup", property: "PurchasingGroup", type: "text", edmType: "Edm.String", value: "", valueFrom: "", valueTo: "" },
+                { key: "Plant", property: "Plant", type: "text", edmType: "Edm.String", value: "", valueFrom: "", valueTo: "" },
+                { key: "PurchaseOrderDate", property: "PurchaseOrderDate", type: "date", edmType: "Edm.Date", value: "", valueFrom: "", valueTo: "" },
+                { key: "PurchasingOrganization", property: "PurchasingOrganization", type: "text", edmType: "Edm.String", value: "", valueFrom: "", valueTo: "" },
+                { key: "PurchaseOrderType", property: "PurchaseOrderType", type: "text", edmType: "Edm.String", value: "", valueFrom: "", valueTo: "" },
+                { key: "CreatedByUser", property: "CreatedByUser", type: "text", edmType: "Edm.String", value: "", valueFrom: "", valueTo: "" }
             ].map(function (oFilter) {
                 return Object.assign({}, oFilter, {
-                    label: this._fieldLabel(oFilter.property)
+                    label: this._fieldLabel(oFilter.property),
+                    isNumeric: this._isNumericEdmType(oFilter.edmType)
                 });
             }.bind(this));
         },
@@ -290,13 +291,15 @@ sap.ui.define([
                 property: "PurchaseOrder",
                 label: this._fieldLabel("PurchaseOrder"),
                 type: "text",
-                edmType: "Edm.String"
+                edmType: "Edm.String",
+                isNumeric: false
             }, {
                 key: "Plant",
                 property: "Plant",
                 label: this._fieldLabel("Plant"),
                 type: "text",
-                edmType: "Edm.String"
+                edmType: "Edm.String",
+                isNumeric: false
             }];
 
             aHeaderFields.forEach(function (oField) {
@@ -310,7 +313,8 @@ sap.ui.define([
                     property: oField.property,
                     label: this._fieldLabel(oField.property, oField.label || oField.property),
                     type: oField.type || "text",
-                    edmType: oField.edmType || "Edm.String"
+                    edmType: oField.edmType || "Edm.String",
+                    isNumeric: this._isNumericEdmType(oField.edmType || "Edm.String")
                 });
             }.bind(this));
 
@@ -1875,9 +1879,62 @@ sap.ui.define([
             (this._uiModel().getProperty("/filters/activeFilters") || []).forEach(function (oActiveFilter) {
                 var sValue = this._normalizedFilterValue(oActiveFilter.value);
                 var vFilterValue = this._typedFilterValue(oActiveFilter, sValue);
+                var sFromValue;
+                var sToValue;
+                var vFromValue;
+                var vToValue;
+                var vSwapValue;
+                var aRangeFilters;
                 var oDateTimeFilter;
 
-                if (!oActiveFilter.property || !sValue) {
+                if (!oActiveFilter.property) {
+                    return;
+                }
+
+                if (oActiveFilter.isNumeric || this._isNumericEdmType(oActiveFilter.edmType)) {
+                    sFromValue = this._normalizedFilterValue(oActiveFilter.valueFrom);
+                    sToValue = this._normalizedFilterValue(oActiveFilter.valueTo);
+
+                    if (!sFromValue && !sToValue) {
+                        return;
+                    }
+
+                    vFromValue = sFromValue ? this._typedFilterValue(oActiveFilter, sFromValue) : null;
+                    vToValue = sToValue ? this._typedFilterValue(oActiveFilter, sToValue) : null;
+
+                    if ((sFromValue && vFromValue === null) || (sToValue && vToValue === null)) {
+                        return;
+                    }
+
+                    if (sFromValue && sToValue && vFromValue > vToValue) {
+                        vSwapValue = vFromValue;
+                        vFromValue = vToValue;
+                        vToValue = vSwapValue;
+                    }
+
+                    aRangeFilters = [];
+
+                    if (sFromValue) {
+                        aRangeFilters.push(new Filter(oActiveFilter.property, FilterOperator.GE, vFromValue));
+                    }
+
+                    if (sToValue) {
+                        aRangeFilters.push(new Filter(oActiveFilter.property, FilterOperator.LE, vToValue));
+                    }
+
+                    if (aRangeFilters.length === 1) {
+                        aFilters.push(aRangeFilters[0]);
+                    } else if (aRangeFilters.length > 1) {
+                        aFilters.push(new Filter({
+                            filters: aRangeFilters,
+                            and: true
+                        }));
+                    }
+
+                    return;
+                }
+
+                if (!sValue) {
                     return;
                 }
 
@@ -1909,13 +1966,8 @@ sap.ui.define([
             return oActiveFilter && (oActiveFilter.edmType === "Edm.Date" || oActiveFilter.edmType === "Edm.DateTimeOffset" || oActiveFilter.type === "date");
         },
 
-        _normalizedFilterValue: function (vValue) {
-            return String(vValue === undefined || vValue === null ? "" : vValue).trim();
-        },
-
-        _typedFilterValue: function (oActiveFilter, sValue) {
-            var sLowerValue = String(sValue || "").toLowerCase();
-            var aNumericTypes = [
+        _isNumericEdmType: function (sEdmType) {
+            return [
                 "Edm.Byte",
                 "Edm.SByte",
                 "Edm.Int16",
@@ -1924,7 +1976,15 @@ sap.ui.define([
                 "Edm.Decimal",
                 "Edm.Double",
                 "Edm.Single"
-            ];
+            ].indexOf(sEdmType) > -1;
+        },
+
+        _normalizedFilterValue: function (vValue) {
+            return String(vValue === undefined || vValue === null ? "" : vValue).trim();
+        },
+
+        _typedFilterValue: function (oActiveFilter, sValue) {
+            var sLowerValue = String(sValue || "").toLowerCase();
             var fNumber;
 
             if (oActiveFilter.edmType === "Edm.Boolean") {
@@ -1939,7 +1999,7 @@ sap.ui.define([
                 return null;
             }
 
-            if (aNumericTypes.indexOf(oActiveFilter.edmType) > -1) {
+            if (this._isNumericEdmType(oActiveFilter.edmType)) {
                 fNumber = Number(sValue);
                 return Number.isFinite(fNumber) ? fNumber : null;
             }
@@ -2143,7 +2203,10 @@ sap.ui.define([
                     label: oConfig.label,
                     type: oConfig.type,
                     edmType: oConfig.edmType,
-                    value: oCurrent.value || ""
+                    isNumeric: oConfig.isNumeric || this._isNumericEdmType(oConfig.edmType),
+                    value: oCurrent.value || "",
+                    valueFrom: oCurrent.valueFrom || "",
+                    valueTo: oCurrent.valueTo || ""
                 };
             }.bind(this)).filter(function (oFilter) {
                 return !!oFilter.key;
@@ -2164,6 +2227,22 @@ sap.ui.define([
                 this._uiModel().setProperty(
                     oContext.getPath() + "/value",
                     oEvent.getParameter("newValue") !== undefined ? oEvent.getParameter("newValue") : oEvent.getSource().getValue()
+                );
+            }
+
+            this._applyListState();
+            this._refreshBulkEditRecordOptions();
+        },
+
+        onTableFilterRangeValueChange: function (oEvent) {
+            var oSource = oEvent && oEvent.getSource();
+            var oContext = oSource && oSource.getBindingContext("purchaseOrders");
+            var sRangeKey = oSource && oSource.data("rangeKey");
+
+            if (oContext && sRangeKey) {
+                this._uiModel().setProperty(
+                    oContext.getPath() + "/" + sRangeKey,
+                    oEvent.getParameter("newValue") !== undefined ? oEvent.getParameter("newValue") : oSource.getValue()
                 );
             }
 
@@ -2195,7 +2274,9 @@ sap.ui.define([
             }, {});
             var aClearedActiveFilters = (oFilters.activeFilters || []).map(function (oFilter) {
                 return Object.assign({}, oFilter, {
-                    value: ""
+                    value: "",
+                    valueFrom: "",
+                    valueTo: ""
                 });
             });
 

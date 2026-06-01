@@ -1,0 +1,25 @@
+{
+  "xsappname": "purchase-order-pfe",
+  "tenant-mode": "dedicated",
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.User",
+      "description": "Access the Purchase Order Management application"
+    }
+  ],
+  "role-templates": [
+    {
+      "name": "User",
+      "description": "Purchase Order Management user",
+      "scope-references": [
+        "$XSAPPNAME.User"
+      ]
+    }
+  ],
+  "oauth2-configuration": {
+    "redirect-uris": [
+      "https://*.hana.ondemand.com/**",
+      "https://*.applicationstudio.cloud.sap/**"
+    ]
+  }
+}

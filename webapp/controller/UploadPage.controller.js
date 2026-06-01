@@ -305,6 +305,10 @@ sap.ui.define([
                 return sFallback || "Please review the row and try again.";
             }
 
+            if (/file is empty|empty file|no data rows|not contain enough rows/.test(sLower)) {
+                return this._text("uploadEmptyFile");
+            }
+
             if (/backend connectivity|authorization issue/.test(sLower)) {
                 return sFallback || sText;
             }

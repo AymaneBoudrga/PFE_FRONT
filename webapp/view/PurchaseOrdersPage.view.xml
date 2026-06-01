@@ -475,7 +475,34 @@
                                         value="{purchaseOrders>value}"
                                         liveChange=".onTableFilterValueChange"
                                         change=".onTableFilterValueChange"
-                                        visible="{= ${purchaseOrders>edmType} !== 'Edm.Date' &amp;&amp; ${purchaseOrders>edmType} !== 'Edm.DateTimeOffset' &amp;&amp; ${purchaseOrders>type} !== 'date' }" />
+                                        placeholder="{i18n>filterContainsPlaceholder}"
+                                        visible="{= !${purchaseOrders>isNumeric} &amp;&amp; ${purchaseOrders>edmType} !== 'Edm.Date' &amp;&amp; ${purchaseOrders>edmType} !== 'Edm.DateTimeOffset' &amp;&amp; ${purchaseOrders>type} !== 'date' }" />
+                                    <HBox
+                                        width="100%"
+                                        visible="{purchaseOrders>isNumeric}">
+                                        <Input
+                                            width="50%"
+                                            value="{purchaseOrders>valueFrom}"
+                                            type="Number"
+                                            liveChange=".onTableFilterRangeValueChange"
+                                            change=".onTableFilterRangeValueChange"
+                                            placeholder="{i18n>filterFromPlaceholder}">
+                                            <customData>
+                                                <core:CustomData key="rangeKey" value="valueFrom" />
+                                            </customData>
+                                        </Input>
+                                        <Input
+                                            width="50%"
+                                            value="{purchaseOrders>valueTo}"
+                                            type="Number"
+                                            liveChange=".onTableFilterRangeValueChange"
+                                            change=".onTableFilterRangeValueChange"
+                                            placeholder="{i18n>filterToPlaceholder}">
+                                            <customData>
+                                                <core:CustomData key="rangeKey" value="valueTo" />
+                                            </customData>
+                                        </Input>
+                                    </HBox>
                                     <DatePicker
                                         width="100%"
                                         value="{purchaseOrders>value}"
