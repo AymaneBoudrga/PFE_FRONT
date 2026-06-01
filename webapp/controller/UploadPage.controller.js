@@ -376,7 +376,7 @@ sap.ui.define([
         },
 
         _isGenericSapFieldMessage: function (sMessage) {
-            return /SAP a détecté une erreur sur le champ|SAP detected an error on field/i.test(String(sMessage || ""));
+            return /SAP a détecté une erreur sur le champ|SAP detected an error on field|SAP a retourné une erreur|SAP returned an error/i.test(String(sMessage || ""));
         },
 
         _parseSapErrorPayload: function (sText) {

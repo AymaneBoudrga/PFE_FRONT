@@ -1678,7 +1678,7 @@ sap.ui.define([
             poInput: oResult.purchaseOrderInput || "",
             poCreated: oResult.purchaseOrderCreated || "",
             userMessage: sReadableMessage,
-            message: oResult.message || "",
+            message: sReadableMessage,
             technicalMessage: oResult.message || "",
             fixHint: _buildFixHint(oResult),
             httpStatus: oResult.httpStatus || "",
@@ -1768,7 +1768,7 @@ sap.ui.define([
 
         if (sDirect && sParsedMessage && (
             /faulty account assignments|\[SAP code:|\[Target:|History persistence warning:/i.test(sDirect) ||
-            /SAP a détecté une erreur sur le champ|SAP detected an error on field/i.test(sDirect)
+            /SAP a détecté une erreur sur le champ|SAP detected an error on field|SAP a retourné une erreur|SAP returned an error/i.test(sDirect)
         )) {
             return sParsedMessage;
         }
@@ -1860,6 +1860,10 @@ sap.ui.define([
 
     function _deriveGroupKey(oRow) {
         return _deriveFlowType(oRow) === "UPDATE" ? _toTrimmedString(oRow["Purchase Order"]) : _toTrimmedString(oRow.ID);
+    }
+
+    function _isPayloadEligibleRow(oRow) {
+        return _deriveFlowType(oRow) !== "INVALID";
     }
 
     function _normalizeIdForPayload(oRow) {
@@ -2063,7 +2067,7 @@ sap.ui.define([
 
                 sRawValue = _customFieldValueFromRow(oRow, oMetadata);
 
-                if (sRawValue === undefined) {
+                if (sRawValue === undefined || !_isPayloadEligibleRow(oRow)) {
                     return;
                 }
 
@@ -2293,17 +2297,19 @@ sap.ui.define([
         var aErrors = [];
         var aWarnings = [];
 
-        if (!oRow.ID && !_toTrimmedString(oRow["Purchase Order"])) {
-            aErrors.push("Blank ID and blank Purchase Order. CREATE needs ID, UPDATE needs Purchase Order.");
+        if (sFlowType === "INVALID") {
+            aWarnings.push("Row ignored: values were filled, but no ID was provided for CREATE and no Purchase Order was provided for UPDATE.");
+            return {
+                flowType: sFlowType,
+                groupKey: sGroupKey,
+                errors: aErrors,
+                warnings: aWarnings
+            };
         }
 
         if (oRow.__sheetKey !== "headers") {
             if (sFlowType === "CREATE" && !oIndex.createHeaders[sGroupKey]) {
                 aErrors.push("This CREATE child row does not match any CREATE header group with the same ID.");
-            }
-
-            if (sFlowType === "UPDATE" && !oIndex.updateHeaders[sGroupKey]) {
-                aWarnings.push("This UPDATE child row does not match any uploaded header row with the same Purchase Order.");
             }
         }
 
@@ -2312,8 +2318,6 @@ sap.ui.define([
                 aErrors.push("This row requires Item Number.");
             } else if (sFlowType === "CREATE" && !oIndex.createItems[sGroupKey + "::" + sItemNumber]) {
                 aErrors.push("This CREATE child row does not match any CREATE item row with the same ID and Item Number.");
-            } else if (sFlowType === "UPDATE" && !oIndex.updateItems[sGroupKey + "::" + sItemNumber]) {
-                aWarnings.push("This UPDATE child row does not match any uploaded item row with the same Purchase Order and Item Number.");
             }
         }
 
@@ -2699,22 +2703,22 @@ sap.ui.define([
         var oCustomFieldLookup = _customFieldLookup(aAvailableCustomFields);
 
         return _attachOriginalRows({
-            headers: (oTemplateRowsByKey.headers || []).map(function (oRow) {
+            headers: (oTemplateRowsByKey.headers || []).filter(_isPayloadEligibleRow).map(function (oRow) {
                 return _mapHeaderRow(oRow, oCustomFieldLookup);
             }),
-            items: (oTemplateRowsByKey.items || []).map(function (oRow) {
+            items: (oTemplateRowsByKey.items || []).filter(_isPayloadEligibleRow).map(function (oRow) {
                 return _mapItemRow(oRow, oCustomFieldLookup);
             }),
-            schedule_lines: (oTemplateRowsByKey.schedule_lines || []).map(function (oRow) {
+            schedule_lines: (oTemplateRowsByKey.schedule_lines || []).filter(_isPayloadEligibleRow).map(function (oRow) {
                 return _mapScheduleRow(oRow, oCustomFieldLookup);
             }),
-            account_assign: (oTemplateRowsByKey.account_assign || []).map(function (oRow) {
+            account_assign: (oTemplateRowsByKey.account_assign || []).filter(_isPayloadEligibleRow).map(function (oRow) {
                 return _mapAccountAssignmentRow(oRow, oCustomFieldLookup);
             }),
-            po_notes: (oTemplateRowsByKey.po_notes || []).map(function (oRow) {
+            po_notes: (oTemplateRowsByKey.po_notes || []).filter(_isPayloadEligibleRow).map(function (oRow) {
                 return _mapPoNoteRow(oRow, oCustomFieldLookup);
             }),
-            item_notes: (oTemplateRowsByKey.item_notes || []).map(function (oRow) {
+            item_notes: (oTemplateRowsByKey.item_notes || []).filter(_isPayloadEligibleRow).map(function (oRow) {
                 return _mapItemNoteRow(oRow, oCustomFieldLookup);
             })
         });
