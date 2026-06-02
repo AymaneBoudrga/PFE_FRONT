@@ -307,13 +307,13 @@ sap.ui.define([
 
     function friendlyEntityName(sEntitySet) {
         return {
-            PurchaseOrder: "Header",
-            PurchaseOrderItem: "Item",
-            PurchaseOrderScheduleLine: "Schedule Line",
-            PurchaseOrderAccountAssignment: "Account Assignment",
-            PurchaseOrderNote: "Header Text",
-            PurchaseOrderItemNote: "Item Text"
-        }[sEntitySet] || "Purchase Order";
+            PurchaseOrder: _text("Header", "En-tête"),
+            PurchaseOrderItem: _text("Item", "Poste"),
+            PurchaseOrderScheduleLine: _text("Schedule Line", "Échéance"),
+            PurchaseOrderAccountAssignment: _text("Account Assignment", "Imputation"),
+            PurchaseOrderNote: _text("Header Text", "Texte d'en-tête"),
+            PurchaseOrderItemNote: _text("Item Text", "Texte de poste")
+        }[sEntitySet] || _text("Purchase Order", "Commande d'achat");
     }
 
     function friendlyErrorMessage(sMessage) {
@@ -324,39 +324,42 @@ sap.ui.define([
         var oInvalidPropertyMatch = /Property\s+'([^']+)'\s+is\s+invalid/i.exec(sText);
 
         if (!sText) {
-            return "We could not save this change. Please review the values and try again.";
+            return _text(
+                "We could not save this change. Please review the values and try again.",
+                "Impossible d'enregistrer cette modification. Vérifiez les valeurs, puis réessayez."
+            );
         }
 
         if (oInvalidPropertyMatch) {
-            return "SAP rejected invalid property '" + oInvalidPropertyMatch[1] + "'.";
+            return _text("SAP rejected invalid property", "SAP a rejeté la propriété invalide") + " '" + oInvalidPropertyMatch[1] + "'.";
         }
 
         if (/purchaseorderquantityunit/.test(sLower)) {
-            return "Please choose the quantity unit together with the quantity.";
+            return _text("Please choose the quantity unit together with the quantity.", "Choisissez l'unité de quantité avec la quantité.");
         }
 
         if (/openpurchaseorderquantity/.test(sLower)) {
-            return "Please review the open quantity and unit, then try again.";
+            return _text("Please review the open quantity and unit, then try again.", "Vérifiez la quantité ouverte et l'unité, puis réessayez.");
         }
 
         if (/schedulelineorderquantity/.test(sLower)) {
-            return "Please review the delivery quantity and unit, then try again.";
+            return _text("Please review the delivery quantity and unit, then try again.", "Vérifiez la quantité de livraison et l'unité, puis réessayez.");
         }
 
         if (/netpricequantity/.test(sLower) && /orderpriceunit/.test(sLower)) {
-            return "Please provide the order price unit together with the net price quantity.";
+            return _text("Please provide the order price unit together with the net price quantity.", "Renseignez l'unité de prix de commande avec la quantité de prix net.");
         }
 
         if (/xml stream|cx_sxml_parse_error|malformed syntax|bad request/.test(sLower)) {
-            return "This change could not be understood by the backend. Please review the values and try again.";
+            return _text("This change could not be understood by the backend. Please review the values and try again.", "Le backend n'a pas pu interpréter cette modification. Vérifiez les valeurs, puis réessayez.");
         }
 
         if (/unauthorized|forbidden|csrf|authorization|authenticate/.test(sLower)) {
-            return "You do not currently have access to save this change.";
+            return _text("You do not currently have access to save this change.", "Vous n'avez pas l'autorisation d'enregistrer cette modification.");
         }
 
         if (/timeout|gateway|destination|refused|connect/.test(sLower)) {
-            return "The system is temporarily unavailable. Please try again in a moment.";
+            return _text("The system is temporarily unavailable. Please try again in a moment.", "Le système est temporairement indisponible. Réessayez dans un instant.");
         }
 
         return sText
@@ -434,7 +437,7 @@ sap.ui.define([
             return Object.assign({}, oResult, {
                 areaLabel: friendlyEntityName(oResult.entitySet),
                 targetLabel: friendlyResultTarget(oResult.entitySet, oResult.recordLabel),
-                message: oResult.success ? "Saved successfully." : friendlyErrorMessage(oResult.message)
+                message: oResult.success ? _text("Saved successfully.", "Enregistré avec succès.") : friendlyErrorMessage(oResult.message)
             });
         });
     }
@@ -726,7 +729,10 @@ sap.ui.define([
                         return sKey + "=" + oUpdate.keys[sKey];
                     }).join(", "),
                     success: false,
-                    message: "Together with property 'NetPriceQuantity' also property 'OrderPriceUnit' needs to be provided."
+                    message: _text(
+                        "Together with property 'NetPriceQuantity' also property 'OrderPriceUnit' needs to be provided.",
+                        "Avec la propriété 'NetPriceQuantity', la propriété 'OrderPriceUnit' doit aussi être renseignée."
+                    )
                 });
             }
         });

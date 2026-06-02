@@ -190,70 +190,68 @@ sap.ui.define([
                 CreationDate: "colCreationDate",
                 LastChangeDateTime: "colLastChanged"
             };
-            var oFrenchLabels = {
-                CashDiscount1Days: "Jours escompte 1",
-                CashDiscount1Percent: "Pourcentage escompte 1",
-                CashDiscount2Days: "Jours escompte 2",
-                CashDiscount2Percent: "Pourcentage escompte 2",
-                CorrespncExternalReference: "Référence externe de correspondance",
-                CorrespncInternalReference: "Référence interne de correspondance",
-                CreatedByUser: "Créé par",
-                Customer: "Client",
-                DownPaymentAmount: "Montant de l'acompte",
-                DownPaymentDueDate: "Date d'échéance de l'acompte",
-                DownPaymentPercentageOfTotAmt: "Pourcentage d'acompte",
-                DownPaymentType: "Type d'acompte",
-                ExchangeRate: "Taux de change",
-                ExchangeRateIsFixed: "Taux de change fixe",
-                IncotermsTransferLocation: "Lieu de transfert Incoterms",
-                IncotermsVersion: "Version Incoterms",
-                InvoicingParty: "Partie facturante",
-                IsIntrastatReportingExcluded: "Exclu de la déclaration Intrastat",
-                IsIntrastatReportingRelevant: "Pertinent pour la déclaration Intrastat",
-                ItemNumberIntervalForSubItems: "Intervalle de numérotation des sous-postes",
-                Language: "Langue",
-                ManualSupplierAddressID: "ID adresse fournisseur manuelle",
-                MsgOnGoodsReceiptIsRequested: "Message demandé à la réception marchandises",
-                NetPaymentDays: "Jours net",
-                PricingDocument: "Document de détermination du prix",
-                PricingProcedure: "Procédure de prix",
-                PurchaseContract: "Contrat d'achat",
-                PurchaseOrderDeletionCode: "Code de suppression de commande",
-                PurchaseOrderSubtype: "Sous-type de commande",
-                PurchasingCollectiveNumber: "Numéro collectif d'achat",
-                PurchasingCompletenessStatus: "Statut de complétude achat",
-                PurchasingDocumentOrigin: "Origine du document d'achat",
-                PurchasingDocumentProcessCode: "Code processus du document d'achat",
-                PurchasingProcessingStatus: "Statut de traitement achat",
-                PurchasingReleaseStrategy: "Stratégie de lancement achat",
-                PurgAggrgdProdCmplncSuplrSts: "Statut fournisseur conformité produit agrégé",
-                PurgAggrgdProdMarketabilitySts: "Statut commercialisation produit agrégé",
-                PurgAggrgdSftyDataSheetStatus: "Statut fiche de sécurité agrégé",
-                PurgProdCmplncTotDngrsGoodsSts: "Statut marchandises dangereuses conformité produit",
-                PurgReasonForDocCancellation: "Motif d'annulation du document d'achat",
-                PurgReleaseSequenceStatus: "Statut de séquence de lancement achat",
-                QuotationSubmissionDate: "Date de soumission de l'offre",
-                ReleaseCode: "Code de lancement",
-                ReleaseIsNotCompleted: "Lancement non terminé",
-                SupplierAddressID: "ID adresse fournisseur",
-                SupplierPhoneNumber: "Téléphone fournisseur",
-                SupplierQuotationExternalID: "ID externe de l'offre fournisseur",
-                SupplierRespSalesPersonName: "Commercial responsable fournisseur",
-                SupplyingPlant: "Division livrante",
-                SupplyingSupplier: "Fournisseur livreur",
-                TaxReturnCountry: "Pays de déclaration fiscale",
-                ValidityEndDate: "Date de fin de validité",
-                ValidityStartDate: "Date de début de validité",
-                VATRegistrationCountry: "Pays d'immatriculation TVA"
+            var oExtraKeys = {
+                CashDiscount1Days: "detailFieldCashDiscount1Days",
+                CashDiscount1Percent: "detailFieldCashDiscount1Percent",
+                CashDiscount2Days: "detailFieldCashDiscount2Days",
+                CashDiscount2Percent: "detailFieldCashDiscount2Percent",
+                CorrespncExternalReference: "fieldCorrespncExternalReference",
+                CorrespncInternalReference: "fieldCorrespncInternalReference",
+                Customer: "fieldCustomer",
+                DownPaymentAmount: "fieldDownPaymentAmount",
+                DownPaymentDueDate: "fieldDownPaymentDueDate",
+                DownPaymentPercentageOfTotAmt: "fieldDownPaymentPercentageOfTotAmt",
+                DownPaymentType: "fieldDownPaymentType",
+                ExchangeRate: "detailFieldExchangeRate",
+                ExchangeRateIsFixed: "detailFieldExchangeRateIsFixed",
+                IncotermsTransferLocation: "detailFieldIncotermsTransferLocation",
+                IncotermsVersion: "fieldIncotermsVersion",
+                InvoicingParty: "fieldInvoicingParty",
+                IsIntrastatReportingExcluded: "fieldIsIntrastatReportingExcluded",
+                IsIntrastatReportingRelevant: "fieldIsIntrastatReportingRelevant",
+                ItemNumberIntervalForSubItems: "detailFieldItemNumberIntervalForSubItems",
+                Language: "colLanguage",
+                ManualSupplierAddressID: "fieldManualSupplierAddressID",
+                MsgOnGoodsReceiptIsRequested: "fieldMsgOnGoodsReceiptIsRequested",
+                NetPaymentDays: "fieldNetPaymentDays",
+                PricingDocument: "detailFieldPricingDocument",
+                PricingProcedure: "detailFieldPricingProcedure",
+                PurchaseContract: "fieldPurchaseContract",
+                PurchaseOrderDeletionCode: "fieldPurchaseOrderDeletionCode",
+                PurchaseOrderSubtype: "fieldPurchaseOrderSubtype",
+                PurchasingCollectiveNumber: "fieldPurchasingCollectiveNumber",
+                PurchasingCompletenessStatus: "fieldPurchasingCompletenessStatus",
+                PurchasingDocumentOrigin: "detailFieldPurchasingDocumentOrigin",
+                PurchasingDocumentProcessCode: "fieldPurchasingDocumentProcessCode",
+                PurchasingProcessingStatus: "detailFieldPurchasingProcessingStatus",
+                PurchasingReleaseStrategy: "fieldPurchasingReleaseStrategy",
+                PurgAggrgdProdCmplncSuplrSts: "fieldPurgAggrgdProdCmplncSuplrSts",
+                PurgAggrgdProdMarketabilitySts: "fieldPurgAggrgdProdMarketabilitySts",
+                PurgAggrgdSftyDataSheetStatus: "fieldPurgAggrgdSftyDataSheetStatus",
+                PurgProdCmplncTotDngrsGoodsSts: "fieldPurgProdCmplncTotDngrsGoodsSts",
+                PurgReasonForDocCancellation: "fieldPurgReasonForDocCancellation",
+                PurgReleaseSequenceStatus: "fieldPurgReleaseSequenceStatus",
+                QuotationSubmissionDate: "fieldQuotationSubmissionDate",
+                ReleaseCode: "fieldReleaseCode",
+                ReleaseIsNotCompleted: "fieldReleaseIsNotCompleted",
+                SupplierAddressID: "fieldSupplierAddressID",
+                SupplierPhoneNumber: "fieldSupplierPhoneNumber",
+                SupplierQuotationExternalID: "fieldSupplierQuotationExternalID",
+                SupplierRespSalesPersonName: "fieldSupplierRespSalesPersonName",
+                SupplyingPlant: "fieldSupplyingPlant",
+                SupplyingSupplier: "fieldSupplyingSupplier",
+                TaxReturnCountry: "fieldTaxReturnCountry",
+                ValidityEndDate: "fieldValidityEndDate",
+                ValidityStartDate: "fieldValidityStartDate",
+                VATRegistrationCountry: "fieldVATRegistrationCountry"
             };
-            var sLanguage = String(sap.ui.getCore().getConfiguration().getLanguage && sap.ui.getCore().getConfiguration().getLanguage() || "").toLowerCase();
 
             if (oKeys[sProperty]) {
                 return this._text(oKeys[sProperty]);
             }
 
-            if (sLanguage.indexOf("fr") === 0 && oFrenchLabels[sProperty]) {
-                return oFrenchLabels[sProperty];
+            if (oExtraKeys[sProperty]) {
+                return this._text(oExtraKeys[sProperty]);
             }
 
             return sFallbackLabel || sProperty;
@@ -1307,6 +1305,7 @@ sap.ui.define([
         // Converts upload-backed bulk-edit updates into the flat section arrays
         // expected by UploadService.uploadPurchaseOrders().
         _uploadBulkEditUpdates: function (aUpdates) {
+            var that = this;
             var oPayload = {
                 headers: [],
                 items: [],
@@ -1352,7 +1351,7 @@ sap.ui.define([
                             return sKey + "=" + oUpdate.keys[sKey];
                         }).join(", "),
                         success: bSuccess,
-                        message: bSuccess ? "Updated successfully." : (sMessage || "Could not save bulk edit value."),
+                        message: bSuccess ? that._text("bulkEditUpdatedSuccessfully") : (sMessage || that._text("bulkEditSaveValueError")),
                         changeEntries: bSuccess ? (oUpdate.changeEntries || []) : []
                     };
                 });
@@ -1365,7 +1364,7 @@ sap.ui.define([
                             return sKey + "=" + oUpdate.keys[sKey];
                         }).join(", "),
                         success: false,
-                        message: oError.message || "Could not save bulk edit value."
+                        message: oError.message || that._text("bulkEditSaveValueError")
                     };
                 });
             });

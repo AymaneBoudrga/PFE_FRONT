@@ -657,8 +657,8 @@ sap.ui.define([
             this._set("/customFieldPanelVisible", true);
             this._setCustomFieldCountText();
             this._set("/selectedFileName", oFile.name);
-            this._set("/fileMetaText", this._formatFileSize(oFile.size) + " · parsing");
-            this._setStatus("Information", "Reading " + oFile.name + ".", true);
+            this._set("/fileMetaText", this._formatFileSize(oFile.size) + " · " + this._text("uploadFileParsing"));
+            this._setStatus("Information", this._text("uploadReadingFile", [oFile.name]), true);
 
             UploadService.parseFile(oFile)
                 .then(function (oResult) {
@@ -1350,7 +1350,7 @@ sap.ui.define([
                     MessageToast.show(this._text("uploadTemplateDownloadStarted"));
                 }.bind(this))
                 .catch(function () {
-                    this._setStatus("Warning", "Could not load SAP custom fields. Standard template/upload is still available.", true);
+                    this._setStatus("Warning", this._text("uploadCustomFieldsLoadWarning"), true);
                     MessageToast.show(this._text("uploadTemplateDownloadStarted"));
                 }.bind(this));
         },

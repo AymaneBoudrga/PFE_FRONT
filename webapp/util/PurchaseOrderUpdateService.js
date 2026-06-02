@@ -36,6 +36,14 @@ sap.ui.define([
             ("HTTP " + iStatus + ": " + String(sText || "").slice(0, 300));
     }
 
+    function _currentLanguage() {
+        return String(LanguageHeaders.getCurrentLanguage && LanguageHeaders.getCurrentLanguage() || "").toLowerCase();
+    }
+
+    function _text(sEnglish, sFrench) {
+        return _currentLanguage().indexOf("fr") === 0 ? sFrench : sEnglish;
+    }
+
     function _fetchCsrfToken(sRoot) {
         return fetch(sRoot, {
             method: "GET",
@@ -240,7 +248,7 @@ sap.ui.define([
                         return {
                             purchaseOrder: sPurchaseOrderId,
                             success: true,
-                            message: "Updated successfully."
+                            message: _text("Updated successfully.", "Mis à jour avec succès.")
                         };
                     });
                 }).catch(function (oError) {
@@ -297,7 +305,7 @@ sap.ui.define([
                         return {
                             purchaseOrder: oRowUpdate.purchaseOrder,
                             success: true,
-                            message: "Updated successfully."
+                            message: _text("Updated successfully.", "Mis à jour avec succès.")
                         };
                     });
                 }).catch(function (oError) {
@@ -386,7 +394,7 @@ sap.ui.define([
                             entitySet: oRecordUpdate.entitySet,
                             recordLabel: _extractRecordLabel(oRecordUpdate),
                             success: true,
-                            message: "Updated successfully.",
+                            message: _text("Updated successfully.", "Mis à jour avec succès."),
                             changeEntries: oRecordUpdate.changeEntries || []
                         };
                     });

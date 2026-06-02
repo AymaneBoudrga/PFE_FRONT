@@ -1364,7 +1364,9 @@ sap.ui.define([
             missing: "(missing)",
             supported: "Supported",
             customFieldTargetUpdate: "UPDATE - PO {0}",
-            customFieldTargetCreate: "CREATE - ID {0}"
+            customFieldTargetCreate: "CREATE - ID {0}",
+            customFieldsLoadWarning: "Could not load SAP custom fields. Standard template/upload is still available.",
+            customFieldColumnsWarning: "Could not add SAP custom field columns. Standard template downloaded."
         };
         var oFrench = {
             customFieldsSummary: " Champs personnalis\u00e9s : {0} probl\u00e8mes bloquants, {1} avertissements.",
@@ -1375,7 +1377,9 @@ sap.ui.define([
             missing: "(manquant)",
             supported: "Pris en charge",
             customFieldTargetUpdate: "UPDATE - commande {0}",
-            customFieldTargetCreate: "CREATE - ID {0}"
+            customFieldTargetCreate: "CREATE - ID {0}",
+            customFieldsLoadWarning: "Impossible de charger les champs personnalis\u00e9s SAP. Le mod\u00e8le standard et le chargement restent disponibles.",
+            customFieldColumnsWarning: "Impossible d'ajouter les colonnes de champs personnalis\u00e9s SAP. Mod\u00e8le standard t\u00e9l\u00e9charg\u00e9."
         };
 
         return (_isFrenchUiLanguage() ? oFrench : oEnglish)[sKey] || oEnglish[sKey] || sKey;
@@ -2879,7 +2883,7 @@ sap.ui.define([
         }).catch(function () {
             return {
                 fields: [],
-                warning: "Could not load SAP custom fields. Standard template/upload is still available."
+                warning: _uiText("customFieldsLoadWarning")
             };
         });
     }
@@ -5152,7 +5156,7 @@ sap.ui.define([
                 aAvailableCustomFields = aFields;
             })
             .catch(function () {
-                sWarning = "Could not load SAP custom fields. Standard template/upload is still available.";
+                sWarning = _uiText("customFieldsLoadWarning");
                 aAvailableCustomFields = [];
             })
             .then(function () {
@@ -5197,7 +5201,7 @@ sap.ui.define([
                     availableCustomFieldCount: 0,
                     language: _normalizeTemplateLanguage(sLanguage) || "en",
                     fileName: sFileName,
-                    warning: sWarning || "Could not add SAP custom field columns. Standard template downloaded."
+                    warning: sWarning || _uiText("customFieldColumnsWarning")
                 };
             });
     }
