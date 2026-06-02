@@ -20,9 +20,9 @@ builder:
           client: '080'
           scp: true
         app:
-          name: AYMANE_NADA
-          package: $TMP
-          transport: ''
+          name: ZIMPORT_PO
+          package: ZPOS_EXCEL_PFE
+          transport: H01K900004
         exclude:
           - /test/
 

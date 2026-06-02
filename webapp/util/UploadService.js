@@ -8,13 +8,13 @@ sap.ui.define([
     // Handles the full upload pipeline: parse CSV/XLSX, normalize template rows,
     // validate CREATE/UPDATE grouping rules, call the ABAP HTTP endpoint, and
     // return UI-ready result/history structures.
-    var PO_UPLOAD_SERVICE_URL = "/sap/bc/http/sap/zhttps_po_upload?sap-client=100";
+    var PO_UPLOAD_SERVICE_URL = "/sap/bc/http/sap/zhttps_po_upload?sap-client=080";
     var DEFAULT_SERVICE_BASE_URL = PO_UPLOAD_SERVICE_URL;
     var MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024;
     var EMPTY_UPLOAD_FILE_MESSAGE = "The file is empty. Please fill in the file before importing.";
     var SERVICE_CONFIG = {
         baseUrl: "",
-        sapClient: "100",
+        sapClient: "080",
         useBasicAuthDevOnly: false,
         basicAuthUser: "",
         basicAuthPassword: ""

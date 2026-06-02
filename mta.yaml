@@ -21,6 +21,7 @@ modules:
       builder: custom
       commands:
         - npm run build
+        - sh -c "cd dist && zip -qr purchase-order-pfe-app.zip ."
       build-result: dist
       supported-platforms: []
 

@@ -74,7 +74,7 @@ Utility modules are where business rules live:
 
 ## Runtime Services
 
-- Uploads call the ABAP HTTP endpoint `zhttps_po_upload` through `/sap/bc/http/sap/zhttps_po_upload?sap-client=100`.
+- Uploads call the ABAP HTTP endpoint `zhttps_po_upload` through `/sap/bc/http/sap/zhttps_po_upload?sap-client=080`.
 - The local proxy target is `https://8bfa82b9-0ee4-455e-9b3b-1986c18999ef.abap.eu10.hana.ondemand.com`.
 - Upload requests pass the selected file name in the `X-Filename` request header.
 - Purchase order reads, detail loads, value help, and PATCH saves use the OData V4 main service configured in `manifest.json`.
