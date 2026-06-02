@@ -265,7 +265,6 @@
                                                 <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colInputPo}" /></Column>
                                                 <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colCreatedUpdatedPo}" /></Column>
                                                 <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colArea}" /></Column>
-                                                <Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>colFileLocation}" /></Column>
                                                 <Column><Text text="{i18n>colMessage}" /></Column>
                                             </columns>
                                             <items>
@@ -277,7 +276,6 @@
                                                         <Text text="{upload>poInput}" />
                                                         <Text text="{upload>poCreated}" />
                                                         <Text text="{upload>sourceEntity}" />
-                                                        <Text text="{ parts: [{ path: 'upload>sourceSheet' }, { path: 'upload>sourceLine' }, { path: 'upload>sourceItem' }], formatter: '.formatSourceReference' }" wrapping="true" />
                                                         <Text text="{upload>userMessage}" wrapping="true" />
                                                     </cells>
                                                 </ColumnListItem>
