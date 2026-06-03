@@ -65,8 +65,7 @@ sap.ui.define([
         themeMode: "light"
     };
 
-    var SUPPORTED_LANGUAGES = ["en", "fr"];
-    var FALLBACK_LANGUAGE = "en";
+    var FALLBACK_LANGUAGE = "fr";
 
     return UIComponent.extend("com.universap.po.purchaseorderpfe.Component", {
         metadata: {
@@ -134,28 +133,54 @@ sap.ui.define([
             return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         },
 
-        // Resolve the user's system/browser language against the bundles the
-        // app ships. URL/bootstrap defaults should not outrank the system.
+        _normalizeApplicationLanguage: function (sRawLanguage) {
+            return String(sRawLanguage || "").toLowerCase().split(/[-_]/)[0] === "en" ? "en" : FALLBACK_LANGUAGE;
+        },
+
+        _getUrlLanguage: function () {
+            var oParams;
+
+            if (!window.location || !window.location.search) {
+                return "";
+            }
+
+            oParams = new URLSearchParams(window.location.search);
+            return oParams.get("sap-language") || oParams.get("sap-ui-language") || "";
+        },
+
+        _getConfiguredLanguage: function () {
+            var oConfiguration = sap.ui && sap.ui.getCore && sap.ui.getCore().getConfiguration &&
+                sap.ui.getCore().getConfiguration();
+
+            return (Localization.getLanguage && Localization.getLanguage()) ||
+                (oConfiguration && oConfiguration.getLanguageTag && oConfiguration.getLanguageTag()) ||
+                (oConfiguration && oConfiguration.getLanguage && oConfiguration.getLanguage()) ||
+                "";
+        },
+
+        // Resolve the user's explicit UI5/SAP language setting first, then the
+        // browser/OS language. English stays English; every other language uses
+        // the French bundle.
         _getSystemLanguage: function () {
-            var aLanguages = (navigator.languages && navigator.languages.length ? navigator.languages : [
+            var sUrlLanguage = this._getUrlLanguage();
+            var sConfiguredLanguage = this._getConfiguredLanguage();
+            var aLanguages;
+
+            if (sUrlLanguage) {
+                return this._normalizeApplicationLanguage(sUrlLanguage);
+            }
+
+            if (sConfiguredLanguage) {
+                return this._normalizeApplicationLanguage(sConfiguredLanguage);
+            }
+
+            aLanguages = (navigator.languages && navigator.languages.length ? navigator.languages : [
                 navigator.language,
                 navigator.userLanguage,
                 navigator.browserLanguage
             ]).filter(Boolean);
-            var sLanguage;
 
-            aLanguages.some(function (sRawLanguage) {
-                var sNormalizedLanguage = String(sRawLanguage).toLowerCase().split(/[-_]/)[0];
-
-                if (SUPPORTED_LANGUAGES.indexOf(sNormalizedLanguage) !== -1) {
-                    sLanguage = sNormalizedLanguage;
-                    return true;
-                }
-
-                return false;
-            });
-
-            return sLanguage || FALLBACK_LANGUAGE;
+            return aLanguages.length ? this._normalizeApplicationLanguage(aLanguages[0]) : FALLBACK_LANGUAGE;
         },
 
         // Apply the resolved language before ResourceModel text bundles are
